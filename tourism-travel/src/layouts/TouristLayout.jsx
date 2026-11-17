@@ -862,7 +862,9 @@ export default function TouristLayout() {
 
       {/* Main Outlet */}
       <main className="flex-1 w-full">
-        <Outlet />
+        <div key={location.pathname} className="page-transition">
+          <Outlet />
+        </div>
       </main>
 
       {/* Footer */}

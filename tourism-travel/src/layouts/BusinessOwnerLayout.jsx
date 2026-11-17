@@ -111,14 +111,16 @@ export default function BusinessOwnerLayout() {
           />
 
           <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
-            <Outlet
-              context={{
-                selectedBusiness,
-                businesses,
-                refreshBusinesses,
-                setSelectedBusiness,
-              }}
-            />
+            <div key={location.pathname} className="page-transition min-h-full">
+              <Outlet
+                context={{
+                  selectedBusiness,
+                  businesses,
+                  refreshBusinesses,
+                  setSelectedBusiness,
+                }}
+              />
+            </div>
           </main>
 
           <BusinessFooter />
