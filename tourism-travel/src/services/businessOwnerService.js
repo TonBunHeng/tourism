@@ -240,6 +240,62 @@ export const businessOwnerService = {
     return await businessApi.patch(`/bookings/${id}/status`, payload);
   },
 
+  async assignBookingStaff(id, assignedUserId, role = 'staff', notes = '') {
+    return await businessApi.post(`/bookings/${id}/assign`, {
+      assigned_user_id: assignedUserId,
+      role,
+      notes,
+    });
+  },
+
+  async updateOperationalStatus(id, operationalStatus, reason = '') {
+    return await businessApi.put(`/bookings/${id}/operational-status`, {
+      operational_status: operationalStatus,
+      reason,
+    });
+  },
+
+  async verifyQrCode(token) {
+    return await businessApi.post('/bookings/verify-qr', { qr_code_token: token });
+  },
+
+  async reviewRefundRequest(bookingId, action = 'approve', rejectionReason = '') {
+    return await businessApi.post(`/bookings/${bookingId}/refund-review`, {
+      action,
+      rejection_reason: rejectionReason,
+    });
+  },
+
+  // Staff Management
+  async getStaff(params = {}) {
+    return await businessApi.get('/staff', { params });
+  },
+
+  async addStaff(data) {
+    return await businessApi.post('/staff', data);
+  },
+
+  async updateStaff(id, data) {
+    return await businessApi.put(`/staff/${id}`, data);
+  },
+
+  async deleteStaff(id) {
+    return await businessApi.delete(`/staff/${id}`);
+  },
+
+  // Finances & Payouts
+  async getFinances(businessId = null) {
+    return await businessApi.get('/finances', { params: businessId ? { business_id: businessId } : {} });
+  },
+
+  async getPayouts(businessId = null) {
+    return await businessApi.get('/payouts', { params: businessId ? { business_id: businessId } : {} });
+  },
+
+  async requestPayout(data) {
+    return await businessApi.post('/payouts', data);
+  },
+
   // Reports & Financial Analytics
   async getReports(params = {}) {
     return await businessApi.get('/reports', { params });

@@ -10,8 +10,11 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\BusinessService;
 use App\Models\Notification;
+use App\Models\Refund;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\BookingEngineService;
+use App\Services\RefundService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +25,15 @@ class TravelBookingController extends Controller
 {
     use ApiResponse;
 
+    protected BookingEngineService $bookingEngine;
+    protected RefundService $refundService;
+
+    public function __construct(BookingEngineService $bookingEngine, RefundService $refundService)
+    {
+        $this->bookingEngine = $bookingEngine;
+        $this->refundService = $refundService;
+    }
+
     /**
      * List authenticated traveler's bookings.
      */
@@ -29,11 +41,30 @@ class TravelBookingController extends Controller
     {
         $user = $request->user();
 
-        $query = Booking::with(['business.province', 'business.category', 'business.images', 'service'])
-            ->where('user_id', $user->id);
+        $query = Booking::with([
+            'business.province',
+            'business.category',
+            'business.images',
+            'service',
+            'items',
+            'assignments.assignedUser',
+            'payments',
+            'invoices',
+            'refunds',
+        ])->where('user_id', $user->id);
 
         if ($status = $request->input('status')) {
-            $query->where('status', $status);
+            if ($status !== 'all') {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($type = $request->input('booking_type')) {
+            $query->where('booking_type', $type);
+        }
+
+        if ($paymentStatus = $request->input('payment_status')) {
+            $query->where('payment_status', $paymentStatus);
         }
 
         if ($businessId = $request->input('business_id')) {
@@ -70,11 +101,11 @@ class TravelBookingController extends Controller
 
         $statistics = [
             'total' => Booking::where('user_id', $user->id)->count(),
-            'pending' => Booking::where('user_id', $user->id)->where('status', Booking::STATUS_PENDING)->count(),
+            'pending' => Booking::where('user_id', $user->id)->whereIn('status', [Booking::STATUS_PENDING, Booking::STATUS_AWAITING_PAYMENT, Booking::STATUS_PENDING_CONFIRMATION])->count(),
             'confirmed' => Booking::where('user_id', $user->id)->where('status', Booking::STATUS_CONFIRMED)->count(),
             'completed' => Booking::where('user_id', $user->id)->where('status', Booking::STATUS_COMPLETED)->count(),
             'cancelled' => Booking::where('user_id', $user->id)->where('status', Booking::STATUS_CANCELLED)->count(),
-            'rejected' => Booking::where('user_id', $user->id)->where('status', Booking::STATUS_REJECTED)->count(),
+            'refunded' => Booking::where('user_id', $user->id)->whereIn('status', [Booking::STATUS_REFUND_PENDING, Booking::STATUS_REFUNDED])->count(),
         ];
 
         return $this->successResponse([
@@ -90,13 +121,13 @@ class TravelBookingController extends Controller
     }
 
     /**
-     * Create a new booking for a business or guide package.
+     * Create a new booking using the Centralized Booking Engine.
      */
-    public function store(StoreBookingRequest $request, ?int $id = null): JsonResponse
+    public function store(Request $request, ?int $id = null): JsonResponse
     {
         $user = auth('sanctum')->user() ?? $request->user();
 
-        // If traveler is booking as a guest without prior login, associate or create a tourist record
+        // Guest booking fallback if not logged in
         if (!$user) {
             $customerEmail = $request->input('customer_email') ?: 'guest.' . time() . '@angkorverses.kh';
             $customerName  = $request->input('customer_name') ?: 'Guest Explorer';
@@ -117,8 +148,6 @@ class TravelBookingController extends Controller
         }
 
         $businessId = $id ?? $request->input('business_id');
-
-        // Fallback to primary operator if businessId is omitted (e.g. standalone guide reservation)
         if (!$businessId) {
             $fallbackBiz = Business::where('status', 'active')->first();
             $businessId = $fallbackBiz?->id;
@@ -130,7 +159,6 @@ class TravelBookingController extends Controller
 
         $business = Business::find($businessId);
         if (!$business) {
-            // If specific business was not found, try fallback active business
             $business = Business::where('status', 'active')->first();
             if (!$business) {
                 return $this->errorResponse('Business not found or no active operators available.', 404);
@@ -149,99 +177,26 @@ class TravelBookingController extends Controller
             return $this->errorResponse('You cannot book your own business.', 422);
         }
 
-        $service = null;
-        if ($serviceId = $request->input('service_id')) {
-            $service = BusinessService::find($serviceId);
-            if (!$service || $service->business_id !== $business->id) {
-                return $this->errorResponse('The selected service does not belong to this business.', 422);
-            }
-            if (!$service->is_available) {
-                return $this->errorResponse('The selected service is currently unavailable for booking.', 422);
-            }
-        }
+        try {
+            $booking = $this->bookingEngine->createBooking($user, $business, $request->all());
 
-        $guests = max(1, (int) ($request->input('number_of_guests') ?? $request->input('guests_count') ?? 1));
-
-        $totalPrice = 0.00;
-        if ($request->has('total_price') && $request->input('total_price') !== null) {
-            $totalPrice = (float) $request->input('total_price');
-        } elseif ($request->has('total_amount') && $request->input('total_amount') !== null) {
-            $totalPrice = (float) $request->input('total_amount');
-        } elseif ($service && $service->price !== null) {
-            $totalPrice = (float) ($service->price * $guests);
-        }
-
-        $currency = $request->input('currency') ?: ($service?->currency ?: 'USD');
-
-        $booking = Booking::create([
-            'user_id' => $user->id,
-            'business_id' => $business->id,
-            'service_id' => $service?->id,
-            'customer_name' => $request->input('customer_name') ?: $user->name,
-            'customer_email' => $request->input('customer_email') ?: $user->email,
-            'customer_phone' => $request->input('customer_phone') ?: $user->phone,
-            'booking_date' => $request->input('booking_date'),
-            'booking_time' => $request->input('booking_time'),
-            'number_of_guests' => $guests,
-            'total_price' => $totalPrice,
-            'currency' => $currency,
-            'status' => Booking::STATUS_PENDING,
-            'payment_status' => Booking::PAYMENT_UNPAID,
-            'special_requests' => $request->input('special_requests'),
-        ]);
-
-        // 1. Notify the Business Owner
-        if ($business->owner_id) {
-            Notification::createNotification([
-                'user_id' => $business->owner_id,
-                'type' => 'booking_received',
-                'category' => 'Booking',
-                'title' => 'New Booking Request',
-                'description' => "New booking (#{$booking->booking_reference}) received from {$booking->customer_name} for {$business->name}.",
-                'link' => "/business/bookings/{$booking->id}",
-                'data' => [
-                    'booking_id' => $booking->id,
-                    'booking_reference' => $booking->booking_reference,
-                    'business_id' => $business->id,
-                    'business_name' => $business->name,
-                    'customer_name' => $booking->customer_name,
-                    'booking_date' => $booking->booking_date?->format('Y-m-d'),
-                    'guests' => $booking->number_of_guests,
-                    'total_price' => $booking->total_price,
-                ],
+            $booking->load([
+                'business.province',
+                'business.category',
+                'business.images',
+                'service',
+                'items',
+                'assignments.assignedUser',
+                'payments',
+                'invoices',
             ]);
+
+            return $this->createdResponse(new BookingResource($booking), 'Booking reservation placed successfully.');
+        } catch (\InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), 422);
+        } catch (\Exception $e) {
+            return $this->errorResponse('Failed to create booking: ' . $e->getMessage(), 500);
         }
-
-        // 2. Notify the Traveler
-        Notification::createNotification([
-            'user_id' => $user->id,
-            'type' => 'booking_created',
-            'category' => 'Booking',
-            'title' => 'Booking Request Submitted',
-            'description' => "Your booking request (#{$booking->booking_reference}) for {$business->name} has been placed and is awaiting confirmation.",
-            'link' => "/bookings/{$booking->id}",
-            'data' => [
-                'booking_id' => $booking->id,
-                'booking_reference' => $booking->booking_reference,
-                'business_id' => $business->id,
-                'business_name' => $business->name,
-                'booking_date' => $booking->booking_date?->format('Y-m-d'),
-            ],
-        ]);
-
-        // Audit Log
-        AuditLogger::log(
-            action: 'booking_created',
-            entityType: 'Booking',
-            entityId: $booking->id,
-            description: "Traveler {$user->name} created booking {$booking->booking_reference} for business {$business->name}.",
-            newValues: $booking->toArray(),
-            userId: $user->id
-        );
-
-        $booking->load(['business.province', 'business.category', 'business.images', 'service']);
-
-        return $this->createdResponse(new BookingResource($booking), 'Booking request created successfully.');
     }
 
     /**
@@ -251,14 +206,24 @@ class TravelBookingController extends Controller
     {
         $user = $request->user();
 
-        $booking = Booking::with(['business.province', 'business.category', 'business.images', 'service'])
-            ->find($id);
+        $booking = Booking::with([
+            'business.province',
+            'business.category',
+            'business.images',
+            'service',
+            'items',
+            'assignments.assignedUser',
+            'payments',
+            'invoices',
+            'refunds',
+            'statusHistory.changedBy',
+        ])->find($id);
 
         if (!$booking) {
             return $this->errorResponse('Booking not found.', 404);
         }
 
-        if ($booking->user_id !== $user->id && !$user->isAdmin()) {
+        if ($user && $booking->user_id !== $user->id && !$user->isAdmin()) {
             return $this->errorResponse('Unauthorized to view this booking.', 403);
         }
 
@@ -271,7 +236,6 @@ class TravelBookingController extends Controller
     public function cancel(CancelBookingRequest $request, int|string $id): JsonResponse
     {
         $user = $request->user();
-
         $booking = Booking::with(['business', 'service'])->find($id);
 
         if (!$booking) {
@@ -286,14 +250,8 @@ class TravelBookingController extends Controller
             return $this->errorResponse("This booking cannot be cancelled because its status is already '{$booking->status}'.", 422);
         }
 
-        $oldStatus = $booking->status;
         $reason = $request->input('cancellation_reason') ?: 'Cancelled by traveler';
-
-        $booking->update([
-            'status' => Booking::STATUS_CANCELLED,
-            'cancellation_reason' => $reason,
-            'cancelled_at' => now(),
-        ]);
+        $booking->transitionToStatus(Booking::STATUS_CANCELLED, $user->id, $reason);
 
         // Notify Business Owner
         if ($booking->business && $booking->business->owner_id) {
@@ -303,7 +261,7 @@ class TravelBookingController extends Controller
                 'category' => 'Booking',
                 'title' => 'Booking Cancelled',
                 'description' => "Booking (#{$booking->booking_reference}) was cancelled by {$booking->customer_name}.",
-                'link' => "/business/bookings/{$booking->id}",
+                'link' => "/business/bookings",
                 'data' => [
                     'booking_id' => $booking->id,
                     'booking_reference' => $booking->booking_reference,
@@ -312,19 +270,118 @@ class TravelBookingController extends Controller
             ]);
         }
 
-        // Audit Log
-        AuditLogger::log(
-            action: 'booking_cancelled',
-            entityType: 'Booking',
-            entityId: $booking->id,
-            description: "Traveler {$user->name} cancelled booking {$booking->booking_reference}.",
-            oldValues: ['status' => $oldStatus],
-            newValues: ['status' => Booking::STATUS_CANCELLED, 'cancellation_reason' => $reason],
-            userId: $user->id
-        );
-
-        $booking->load(['business.province', 'business.category', 'business.images', 'service']);
+        $booking->load(['business.province', 'business.category', 'business.images', 'service', 'items']);
 
         return $this->successResponse(new BookingResource($booking), 'Booking cancelled successfully.');
+    }
+
+    /**
+     * Request a refund for a paid booking according to policy.
+     */
+    public function refundRequest(Request $request, int|string $id): JsonResponse
+    {
+        $user = $request->user();
+        $booking = Booking::with('business')->find($id);
+
+        if (!$booking) {
+            return $this->errorResponse('Booking not found.', 404);
+        }
+
+        if ($booking->user_id !== $user->id && !$user->isAdmin()) {
+            return $this->errorResponse('Unauthorized to request refund for this booking.', 403);
+        }
+
+        if ((float) $booking->paid_amount <= 0) {
+            return $this->errorResponse('No payments have been recorded for this booking to refund.', 422);
+        }
+
+        $reason = $request->input('reason', 'Traveler requested cancellation and refund');
+
+        try {
+            $refund = $this->refundService->requestRefund($booking, $user, $reason);
+
+            return $this->successResponse([
+                'refund' => $refund,
+                'booking' => new BookingResource($booking->fresh([
+                    'business',
+                    'service',
+                    'items',
+                    'payments',
+                    'refunds',
+                ])),
+            ], 'Refund request submitted successfully. It will be reviewed by the host.');
+        } catch (\Exception $e) {
+            return $this->errorResponse('Failed to request refund: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Retrieve digital booking voucher & QR token details.
+     */
+    public function voucher(Request $request, int|string $id): JsonResponse
+    {
+        $user = $request->user();
+        $booking = Booking::with(['business.province', 'service', 'items', 'assignments.assignedUser', 'invoices'])
+            ->find($id);
+
+        if (!$booking) {
+            return $this->errorResponse('Booking voucher not found.', 404);
+        }
+
+        if ($user && $booking->user_id !== $user->id && !$user->isAdmin()) {
+            return $this->errorResponse('Unauthorized to access this voucher.', 403);
+        }
+
+        return $this->successResponse([
+            'voucher' => [
+                'booking_reference' => $booking->booking_reference,
+                'qr_code_token' => $booking->qr_code_token,
+                'business_name' => $booking->business?->name,
+                'business_address' => $booking->business?->address,
+                'business_phone' => $booking->business?->phone,
+                'customer_name' => $booking->customer_name,
+                'booking_date' => $booking->booking_date?->format('Y-m-d'),
+                'booking_time' => $booking->booking_time,
+                'check_in_date' => $booking->check_in_date?->format('Y-m-d'),
+                'check_out_date' => $booking->check_out_date?->format('Y-m-d'),
+                'guests' => $booking->number_of_guests,
+                'booking_type' => $booking->booking_type,
+                'status' => $booking->status,
+                'payment_status' => $booking->payment_status,
+                'total_price' => $booking->total_price,
+                'paid_amount' => $booking->paid_amount,
+                'operational_status' => $booking->operational_status,
+                'items' => $booking->items,
+                'qr_scanned_at' => $booking->qr_scanned_at?->toIso8601String(),
+            ]
+        ], 'Booking voucher generated successfully.');
+    }
+
+    /**
+     * Get business service inventory for hotels, restaurants, tours, transport, tickets.
+     */
+    public function inventory(int|string $id): JsonResponse
+    {
+        $business = Business::with([
+            'rooms' => fn ($q) => $q->where('is_active', true),
+            'tables' => fn ($q) => $q->where('is_available', true),
+            'vehicles' => fn ($q) => $q->where('is_active', true),
+            'tickets' => fn ($q) => $q->where('is_active', true),
+            'services' => fn ($q) => $q->where('is_available', true),
+        ])->find($id);
+
+        if (!$business) {
+            return $this->errorResponse('Business not found.', 404);
+        }
+
+        return $this->successResponse([
+            'business_id' => $business->id,
+            'name' => $business->name,
+            'rooms' => $business->rooms,
+            'tables' => $business->tables,
+            'vehicles' => $business->vehicles,
+            'tickets' => $business->tickets,
+            'services' => $business->services,
+        ], 'Business inventory retrieved.');
     }
 }

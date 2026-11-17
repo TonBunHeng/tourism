@@ -20,8 +20,28 @@ const Reports = {
   statTotalDownloads: "Total Downloads",
   subtextTotalDownloads: "CSV / PDF exports generated",
 
+  // Financial Stats
+  statGrossVolume: "Gross Payment Volume",
+  subtextGrossVolume: "From {count} transactions",
+  statSettledRevenue: "Settled Platform Revenue",
+  subtextSettledRevenue: "{rate}% clearance rate",
+  statAveragePayment: "Average Ticket Size",
+  subtextAveragePayment: "Average payment per tourist order",
+  statTotalPayouts: "Total Settlement Capital",
+  subtextTotalPayouts: "{count} requests submitted",
+  statDisbursedPayouts: "Disbursed to Businesses",
+  subtextDisbursedPayouts: "{rate}% approved & transferred",
+  statPendingPayouts: "Pending Moderation",
+  subtextPendingPayouts: "Awaiting administrative sign-off",
+  statTotalBookings: "Total Reservations",
+  subtextTotalBookings: "Bookings across all service categories",
+  statGrossBookingValue: "Gross Booking Value",
+  subtextGrossBookingValue: "Cumulative guest reservations",
+
   // Tabs
   tabAllRecords: "All Records",
+  tabPayments: "Payments & Revenue",
+  tabPayouts: "Payout Settlements",
   tabPlaces: "Places Report",
   tabEvents: "Events Report",
   tabTours: "Tours Report",
@@ -64,6 +84,12 @@ const Reports = {
   thDuration: "Duration",
   thPricePerson: "Price / Person",
 
+  thPaymentRef: "Payment Reference & Customer",
+  thPaymentMethod: "Method / Gateway",
+  thPayoutRef: "Payout Reference & Business",
+  thPartnerBusiness: "Partner Business",
+  thBank: "Bank / Gateway",
+  thAccount: "Account Details",
   thBookingCodeGuest: "Booking Code & Guest",
   thServiceBusiness: "Service & Business",
   thBookingDate: "Booking Date",
@@ -81,6 +107,8 @@ const Reports = {
   thTotalPlaces: "Total Places",
 
   // Badges & Entity Types
+  entityPayment: "Payment",
+  entityPayout: "Payout",
   entityPlace: "Place",
   entityEvent: "Event",
   entityTour: "Tour",
@@ -133,6 +161,8 @@ const Reports = {
 
   // Search Placeholders
   searchAllPlaceholder: "Search all records across platform...",
+  searchPaymentsPlaceholder: "Search payments & revenue report...",
+  searchPayoutsPlaceholder: "Search business payouts report...",
   searchPlacesPlaceholder: "Search places report...",
   searchEventsPlaceholder: "Search events report...",
   searchToursPlaceholder: "Search tours report...",
@@ -142,9 +172,27 @@ const Reports = {
   searchCategoriesPlaceholder: "Search categories report...",
   searchPlaceholder: "Search reports...",
 
+  // Analytics Datasets
+  datasetAll: "All Datasets (Global)",
+  datasetPayments: "Payments & Revenue",
+  datasetPayouts: "Payout Settlements",
+  datasetBookings: "Bookings & Reservations",
+  datasetPlaces: "Places & Attractions",
+  datasetEvents: "Events & Festivals",
+  datasetUsers: "Users & Accounts",
+  datasetReviews: "Ratings & Reviews",
+  datasetCategories: "Categories",
+
   // Modal Details
   detailedView: "Detailed Record View",
   recordId: "Record ID: #{id}",
+  modalPaymentRef: "Payment Reference",
+  modalPaymentMethod: "Method / Gateway",
+  modalPayoutRef: "Payout Reference",
+  modalDisbursedAmount: "Disbursed Amount",
+  modalBank: "Bank / Gateway",
+  modalBeneficiary: "Beneficiary Account & Partner",
+  modalBookingInfo: "Linked Booking & Guest",
   modalProvinceLocation: "Province / Location",
   modalCategory: "Category",
   modalRatingScore: "Rating Score",

@@ -115,6 +115,10 @@ export const travelService = {
     return await api.get(`/businesses/${id}/reviews`);
   },
 
+  async getBusinessInventory(id) {
+    return await api.get(`/businesses/${id}/inventory`);
+  },
+
   async postBusinessReview(id, data) {
     return await api.post(`/businesses/${id}/reviews`, data);
   },
@@ -180,6 +184,31 @@ export const travelService = {
 
   async cancelBooking(id, reason = '') {
     return await api.post(`/bookings/${id}/cancel`, { cancellation_reason: reason });
+  },
+
+  async requestBookingRefund(id, reason = '') {
+    return await api.post(`/bookings/${id}/refund-request`, { reason });
+  },
+
+  async getBookingVoucher(id) {
+    return await api.get(`/bookings/${id}/voucher`);
+  },
+
+  // Payments & Checkouts
+  async getPayments(params = {}) {
+    return await api.get('/payments', { params });
+  },
+
+  async getPayment(id) {
+    return await api.get(`/payments/${id}`);
+  },
+
+  async initiateBookingPayment(bookingId, data) {
+    return await api.post(`/bookings/${bookingId}/payments`, data);
+  },
+
+  async verifyPayment(paymentId, data = {}) {
+    return await api.post(`/payments/${paymentId}/verify`, data);
   },
 
   // Trip Planner

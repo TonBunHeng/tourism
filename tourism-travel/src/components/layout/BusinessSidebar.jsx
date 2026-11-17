@@ -38,6 +38,7 @@ const NAV_SECTIONS = [
     items: [
       { name: 'Listings & Services', icon: Package, path: '/business/listings' },
       { name: 'Bookings', icon: CalendarCheck, path: '/business/bookings' },
+      { name: 'Staff Management', icon: Users, path: '/business/staff' },
       { name: 'Operating Hours', icon: Clock, path: '/business/availability' },
     ],
   },
@@ -45,6 +46,7 @@ const NAV_SECTIONS = [
     title: 'Engagement & Analytics',
     items: [
       { name: 'Customer Reviews', icon: Star, path: '/business/reviews' },
+      { name: 'Payouts & Earnings', icon: DollarSign, path: '/business/payouts' },
       { name: 'Sales & Reports', icon: FileText, path: '/business/reports' },
       { name: 'Notifications', icon: Bell, path: '/business/notifications' },
     ],

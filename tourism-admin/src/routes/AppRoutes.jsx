@@ -35,9 +35,12 @@ import Bookings from '../pages/bookings/Bookings';
 import Tours from '../pages/tours/Tours';
 import Guides from '../pages/guides/Guides';
 import UsersTracking from '../pages/tracking/UsersTracking';
+import Payments from '../pages/payments/Payments';
+import Payouts from '../pages/payouts/Payouts';
+import Refunds from '../pages/refunds/Refunds';
+import Commissions from '../pages/commissions/Commissions';
 
 import { SearchProvider } from '../context/SearchContext';
-import RouteLoadingOverlay from '../components/common/RouteLoadingOverlay';
 
 // Role Groups
 const ALL_ADMIN_ROLES = ['super_admin', 'admin', 'guide_editor', 'Super Admin', 'Admin', 'Guide / Editor', 'Tourism Content Editor'];
@@ -91,6 +94,10 @@ const AppRoutes = () => {
               <Route path="/settings" element={<Settings />} />
               <Route path="/security" element={<Security />} />
               <Route path="/tracking-users" element={<UsersTracking />} />
+              <Route path="/payments" element={<Payments />} />
+              <Route path="/payouts" element={<Payouts />} />
+              <Route path="/refunds" element={<Refunds />} />
+              <Route path="/commissions" element={<Commissions />} />
             </Route>
 
             {/* Restricted Pages: Super Admin Only */}
@@ -106,7 +113,6 @@ const AppRoutes = () => {
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
 
       </Routes>
-        <RouteLoadingOverlay />
       </SearchProvider>
     </BrowserRouter>
   );

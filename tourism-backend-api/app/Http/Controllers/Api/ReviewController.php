@@ -226,9 +226,12 @@ class ReviewController extends Controller
             $monthBaseQuery->whereYear('created_at', $targetYear);
         }
 
+        $isSqlite = DB::connection()->getDriverName() === 'sqlite';
+        $monthExpr = $isSqlite ? "CAST(strftime('%m', created_at) AS INTEGER)" : 'MONTH(created_at)';
+
         $monthlyRows = (clone $monthBaseQuery)
-            ->selectRaw('MONTH(created_at) as m_num, COUNT(*) as count, COALESCE(SUM(rating), 0) as rating_sum, AVG(rating) as month_avg')
-            ->groupBy(DB::raw('MONTH(created_at)'))
+            ->selectRaw("{$monthExpr} as m_num, COUNT(*) as count, COALESCE(SUM(rating), 0) as rating_sum, AVG(rating) as month_avg")
+            ->groupBy(DB::raw($monthExpr))
             ->get()
             ->keyBy('m_num');
 

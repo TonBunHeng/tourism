@@ -120,9 +120,9 @@ class FavoriteController extends Controller
 
         if ($timeframe !== 'ALL' && is_numeric($timeframe)) {
             $query->where(function ($q) use ($targetYear) {
-                $q->whereYear('saved_date', $targetYear)
+                $q->whereYear('favorites.saved_date', $targetYear)
                   ->orWhere(function ($sq) use ($targetYear) {
-                      $sq->whereNull('saved_date')->whereYear('created_at', $targetYear);
+                      $sq->whereNull('favorites.saved_date')->whereYear('favorites.created_at', $targetYear);
                   });
             });
         }
@@ -286,9 +286,12 @@ class FavoriteController extends Controller
             });
         }
 
+        $isSqlite = DB::connection()->getDriverName() === 'sqlite';
+        $monthExpr = $isSqlite ? "CAST(strftime('%m', COALESCE(saved_date, created_at)) AS INTEGER)" : 'MONTH(COALESCE(saved_date, created_at))';
+
         $monthlyRows = (clone $monthBaseQuery)
-            ->selectRaw('MONTH(COALESCE(saved_date, created_at)) as m_num, COUNT(*) as count, SUM(CASE WHEN visited = 1 THEN 1 ELSE 0 END) as visited_count')
-            ->groupBy(DB::raw('MONTH(COALESCE(saved_date, created_at))'))
+            ->selectRaw("{$monthExpr} as m_num, COUNT(*) as count, SUM(CASE WHEN visited = 1 THEN 1 ELSE 0 END) as visited_count")
+            ->groupBy(DB::raw($monthExpr))
             ->get()
             ->keyBy('m_num');
 

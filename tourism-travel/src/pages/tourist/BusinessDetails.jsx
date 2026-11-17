@@ -18,7 +18,17 @@ import {
   Images, 
   X,
   Sparkles,
-  Share2
+  Share2,
+  Bed,
+  Utensils,
+  Compass,
+  Car,
+  Ticket,
+  CreditCard,
+  ShieldCheck,
+  QrCode,
+  ArrowRight,
+  Info
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAuth } from '../../context/AuthContext';
@@ -27,6 +37,8 @@ import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { setPageTitle } from '../../utils/PagesTitle';
+import CheckoutModal from '../../components/booking/CheckoutModal';
+import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
 
 export default function BusinessDetails() {
   const { id } = useParams();
@@ -44,8 +56,9 @@ export default function BusinessDetails() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('services'); // 'services' | 'hours' | 'promotions' | 'events' | 'gallery' | 'reviews'
 
-  // Booking Modal
+  // Booking Modal & Inventory
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [inventory, setInventory] = useState({ rooms: [], tables: [], vehicles: [], tickets: [], services: [] });
   const [selectedService, setSelectedService] = useState(null);
   const [customerName, setCustomerName] = useState(user?.name || '');
   const [customerEmail, setCustomerEmail] = useState(user?.email || '');
@@ -55,6 +68,23 @@ export default function BusinessDetails() {
   const [guestsCount, setGuestsCount] = useState(1);
   const [specialRequests, setSpecialRequests] = useState('');
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
+
+  // Category Specific Booking State
+  const [hotelCheckIn, setHotelCheckIn] = useState('');
+  const [hotelCheckOut, setHotelCheckOut] = useState('');
+  const [selectedRoomId, setSelectedRoomId] = useState('');
+  const [roomUnits, setRoomUnits] = useState(1);
+  const [selectedTableId, setSelectedTableId] = useState('');
+  const [tourLanguage, setTourLanguage] = useState('English');
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [pickupLocation, setPickupLocation] = useState('');
+  const [dropoffLocation, setDropoffLocation] = useState('');
+  const [selectedTicketId, setSelectedTicketId] = useState('');
+  const [ticketUnits, setTicketUnits] = useState(1);
+
+  // Active Post-Booking Modals
+  const [activeCheckoutBooking, setActiveCheckoutBooking] = useState(null);
+  const [activeVoucherBooking, setActiveVoucherBooking] = useState(null);
 
   // Review Modal
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
@@ -93,8 +123,9 @@ export default function BusinessDetails() {
       travelService.getBusinessEvents(id),
       travelService.getBusinessReviews(id),
       travelService.getBusinessGallery(id),
+      travelService.getServiceInventory(id),
     ])
-      .then(([bRes, sRes, hRes, pRes, eRes, rRes, gRes]) => {
+      .then(([bRes, sRes, hRes, pRes, eRes, rRes, gRes, invRes]) => {
         if (bRes.status === 'fulfilled' && bRes.value?.success) {
           const b = bRes.value.data?.business || bRes.value.data;
           setBusiness(b);
@@ -133,6 +164,17 @@ export default function BusinessDetails() {
           const g = gRes.value.data?.images || gRes.value.data;
           if (Array.isArray(g)) setGallery(g);
         }
+
+        if (invRes?.status === 'fulfilled' && invRes.value?.success) {
+          const inv = invRes.value.data || {};
+          setInventory({
+            rooms: Array.isArray(inv.rooms) ? inv.rooms : [],
+            tables: Array.isArray(inv.tables) ? inv.tables : [],
+            vehicles: Array.isArray(inv.vehicles) ? inv.vehicles : [],
+            tickets: Array.isArray(inv.tickets) ? inv.tickets : [],
+            services: Array.isArray(inv.services) ? inv.services : [],
+          });
+        }
       })
       .catch((err) => {
         console.warn('Failed to load business details:', err);
@@ -153,51 +195,124 @@ export default function BusinessDetails() {
     ['review_updated', 'business_updated']
   );
 
+  const getCategoryType = () => {
+    const cat = (business?.category?.name || business?.category?.slug || business?.type || '').toLowerCase();
+    if (cat.includes('hotel') || cat.includes('resort') || cat.includes('accommodation') || cat.includes('stay') || cat.includes('guesthouse') || cat.includes('villa')) {
+      return 'hotel';
+    }
+    if (cat.includes('restaurant') || cat.includes('cafe') || cat.includes('dining') || cat.includes('food') || cat.includes('bistro') || cat.includes('eatery')) {
+      return 'restaurant';
+    }
+    if (cat.includes('tour') || cat.includes('guide') || cat.includes('adventure') || cat.includes('package') || cat.includes('trip')) {
+      return 'tour';
+    }
+    if (cat.includes('transport') || cat.includes('driver') || cat.includes('car') || cat.includes('taxi') || cat.includes('vehicle') || cat.includes('rental')) {
+      return 'transport';
+    }
+    if (cat.includes('attraction') || cat.includes('ticket') || cat.includes('temple') || cat.includes('museum') || cat.includes('park') || cat.includes('monument')) {
+      return 'attraction';
+    }
+    return 'restaurant';
+  };
+
   const handleOpenBooking = (service = null) => {
     setSelectedService(service || services[0] || null);
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    if (!bookingDate) setBookingDate(today);
+    if (!hotelCheckIn) setHotelCheckIn(today);
+    if (!hotelCheckOut) setHotelCheckOut(tomorrow);
     setIsBookingModalOpen(true);
   };
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
-    if (!bookingDate) {
+    const type = getCategoryType();
+
+    if (type === 'hotel' && (!hotelCheckIn || !hotelCheckOut)) {
+      showError('Please select check-in and check-out dates.');
+      return;
+    }
+    if (type !== 'hotel' && !bookingDate) {
       showError('Please choose your reservation date.');
       return;
     }
 
-    const pricePerPerson = Number(selectedService?.price || 0);
-    const guestNum = Number(guestsCount) || 1;
-    const totalAmount = pricePerPerson * guestNum;
+    // Calculate Total based on category
+    let totalAmount = 0;
+    if (type === 'hotel') {
+      const room = inventory.rooms?.find((r) => String(r.id) === String(selectedRoomId)) || inventory.rooms?.[0] || selectedService;
+      const rate = Number(room?.price_per_night || room?.price || 85);
+      const nights = Math.max(1, Math.round((new Date(hotelCheckOut) - new Date(hotelCheckIn)) / (1000 * 60 * 60 * 24)));
+      totalAmount = rate * nights * (Number(roomUnits) || 1);
+    } else if (type === 'restaurant') {
+      const table = inventory.tables?.find((t) => String(t.id) === String(selectedTableId));
+      const servicePrice = Number(selectedService?.price || 0);
+      const guests = Number(guestsCount) || 1;
+      if (servicePrice > 0) {
+        totalAmount = servicePrice * guests;
+      } else if (table && table.requires_deposit) {
+        totalAmount = Number(table.deposit_amount || 10);
+      } else {
+        totalAmount = 0;
+      }
+    } else if (type === 'tour') {
+      const price = Number(selectedService?.price || 35);
+      totalAmount = price * (Number(guestsCount) || 1);
+    } else if (type === 'transport') {
+      const vehicle = inventory.vehicles?.find((v) => String(v.id) === String(selectedVehicleId)) || inventory.vehicles?.[0];
+      totalAmount = Number(vehicle?.base_rate || selectedService?.price || 25);
+    } else if (type === 'attraction') {
+      const ticket = inventory.tickets?.find((t) => String(t.id) === String(selectedTicketId)) || inventory.tickets?.[0];
+      const price = Number(ticket?.price || selectedService?.price || 20);
+      totalAmount = price * (Number(ticketUnits) || 1);
+    }
 
     setIsSubmittingBooking(true);
     try {
       const payload = {
         business_id: Number(id),
+        booking_type: type,
         service_id: selectedService?.id ? Number(selectedService.id) : undefined,
         customer_name: customerName.trim() || undefined,
         customer_email: customerEmail.trim() || undefined,
         customer_phone: customerPhone.trim() || undefined,
-        booking_date: bookingDate,
+        booking_date: type === 'hotel' ? hotelCheckIn : bookingDate,
         booking_time: bookingTime || '10:00',
-        number_of_guests: guestNum,
-        guests_count: guestNum,
+        number_of_guests: Number(guestsCount) || 1,
+        guests_count: Number(guestsCount) || 1,
+        check_in_date: type === 'hotel' ? hotelCheckIn : undefined,
+        check_out_date: type === 'hotel' ? hotelCheckOut : undefined,
+        room_id: type === 'hotel' ? (selectedRoomId ? Number(selectedRoomId) : (inventory.rooms?.[0]?.id || undefined)) : undefined,
+        table_id: type === 'restaurant' ? (selectedTableId ? Number(selectedTableId) : undefined) : undefined,
+        vehicle_id: type === 'transport' ? (selectedVehicleId ? Number(selectedVehicleId) : (inventory.vehicles?.[0]?.id || undefined)) : undefined,
+        ticket_id: type === 'attraction' ? (selectedTicketId ? Number(selectedTicketId) : (inventory.tickets?.[0]?.id || undefined)) : undefined,
+        unit_count: type === 'hotel' ? Number(roomUnits) : (type === 'attraction' ? Number(ticketUnits) : 1),
+        pickup_location: type === 'transport' ? (pickupLocation.trim() || 'Hotel Lobby') : undefined,
+        dropoff_location: type === 'transport' ? (dropoffLocation.trim() || 'Angkor Archaeological Park') : undefined,
+        preferred_language: type === 'tour' ? tourLanguage : undefined,
+        special_requests: specialRequests.trim() || undefined,
         total_price: totalAmount,
         total_amount: totalAmount,
         currency: 'USD',
-        special_requests: specialRequests.trim() || undefined,
       };
 
       const res = await travelService.createBusinessBooking(id, payload);
       if (res?.success) {
+        const createdBooking = res.data?.booking;
         showSuccess(
-          `Your reservation has been placed successfully! Reference: ${res.data?.booking?.booking_reference || 'Confirmed'}.`,
+          `Your reservation has been placed successfully! Reference: ${createdBooking?.booking_reference || 'Confirmed'}.`,
           'Booking Confirmed'
         );
-        realtimeHub.emit('booking_updated', { bookingId: res.data?.booking?.id, businessId: id });
+        realtimeHub.emit('booking_updated', { bookingId: createdBooking?.id, businessId: id });
         setIsBookingModalOpen(false);
         setSpecialRequests('');
-        if (isAuthenticated) {
-          navigate('/bookings');
+
+        // If amount > 0, offer instant checkout modal!
+        if (totalAmount > 0 && createdBooking) {
+          setActiveCheckoutBooking(createdBooking);
+        } else if (createdBooking) {
+          setActiveVoucherBooking(createdBooking);
         }
       } else {
         showError(res?.message || 'Failed to submit reservation.');
@@ -776,131 +891,401 @@ export default function BusinessDetails() {
       {/* Booking Modal */}
       {isBookingModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <div>
-                <span className="text-[11px] font-bold text-[#002D62] dark:text-blue-400 uppercase tracking-wider">
-                  Reservation Form
-                </span>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white line-clamp-1">
-                  Book at {business.name}
-                </h3>
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-sm bg-[#002D62]/10 dark:bg-blue-500/10 text-[#002D62] dark:text-blue-400">
+                  {getCategoryType() === 'hotel' && <Bed size={18} />}
+                  {getCategoryType() === 'restaurant' && <Utensils size={18} />}
+                  {getCategoryType() === 'tour' && <Compass size={18} />}
+                  {getCategoryType() === 'transport' && <Car size={18} />}
+                  {getCategoryType() === 'attraction' && <Ticket size={18} />}
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-[#002D62] dark:text-blue-400 uppercase tracking-wider block">
+                    {getCategoryType().toUpperCase()} RESERVATION ENGINE
+                  </span>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white line-clamp-1">
+                    Book at {business.name}
+                  </h3>
+                </div>
               </div>
-              <button onClick={() => setIsBookingModalOpen(false)}>
+              <button onClick={() => setIsBookingModalOpen(false)} className="cursor-pointer">
                 <X size={18} className="text-slate-400 hover:text-slate-700 dark:hover:text-white" />
               </button>
             </div>
 
             <form onSubmit={handleBookingSubmit} className="space-y-4">
-              {/* Service Selection */}
-              {services.length > 0 && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Select Experience / Service
-                  </label>
-                  <select
-                    value={selectedService?.id || ''}
-                    onChange={(e) => {
-                      const svc = services.find((s) => String(s.id) === e.target.value);
-                      setSelectedService(svc || null);
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  >
-                    <option value="">General Visit / Standard Reservation</option>
-                    {services.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} — ${Number(s.price || 0).toFixed(2)}
-                      </option>
-                    ))}
-                  </select>
+              {/* Hotel Flow: Room & Dates */}
+              {getCategoryType() === 'hotel' && (
+                <div className="space-y-3.5 p-3.5 rounded-sm bg-blue-50/40 dark:bg-zinc-800/60 border border-blue-100 dark:border-zinc-700">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Select Room Type / Suite
+                    </label>
+                    <select
+                      value={selectedRoomId}
+                      onChange={(e) => setSelectedRoomId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-sm bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                    >
+                      {inventory.rooms?.length > 0 ? (
+                        inventory.rooms.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name} ({r.room_type}) — ${Number(r.price_per_night).toFixed(2)}/night (Max {r.capacity} guests)
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">Standard Deluxe Room — $85.00/night</option>
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Check-in Date <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        min={new Date().toISOString().split('T')[0]}
+                        value={hotelCheckIn}
+                        onChange={(e) => setHotelCheckIn(e.target.value)}
+                        className="w-full px-3 py-2 rounded-sm bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Check-out Date <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        min={hotelCheckIn || new Date().toISOString().split('T')[0]}
+                        value={hotelCheckOut}
+                        onChange={(e) => setHotelCheckOut(e.target.value)}
+                        className="w-full px-3 py-2 rounded-sm bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Rooms
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={roomUnits}
+                        onChange={(e) => setRoomUnits(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        className="w-full px-3 py-2 rounded-sm bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Guests
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        value={guestsCount}
+                        onChange={(e) => setGuestsCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        className="w-full px-3 py-2 rounded-sm bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {/* Guest Information */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Your Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Full Name"
-                    className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  />
+              {/* Restaurant Flow: Dining Experience & Table */}
+              {getCategoryType() === 'restaurant' && (
+                <div className="space-y-3.5">
+                  {services.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Select Experience / Menu Set
+                      </label>
+                      <select
+                        value={selectedService?.id || ''}
+                        onChange={(e) => {
+                          const svc = services.find((s) => String(s.id) === e.target.value);
+                          setSelectedService(svc || null);
+                        }}
+                        className="w-full px-3.5 py-2.5 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs font-medium text-slate-900 dark:text-white"
+                      >
+                        <option value="">General Table Reservation (Pay at venue)</option>
+                        {services.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} — ${Number(s.price || 0).toFixed(2)}/guest
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {inventory.tables?.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Table & Seating Zone Preference
+                      </label>
+                      <select
+                        value={selectedTableId}
+                        onChange={(e) => setSelectedTableId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      >
+                        <option value="">Best Available Seating</option>
+                        {inventory.tables.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            Table #{t.table_number} ({t.location_zone}) — Capacity: {t.capacity} {t.requires_deposit ? `(Deposit: $${Number(t.deposit_amount).toFixed(2)})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
+              )}
+
+              {/* Tour Flow: Tour Package & Language */}
+              {getCategoryType() === 'tour' && (
+                <div className="space-y-3.5">
+                  {services.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Select Tour Package
+                      </label>
+                      <select
+                        value={selectedService?.id || ''}
+                        onChange={(e) => {
+                          const svc = services.find((s) => String(s.id) === e.target.value);
+                          setSelectedService(svc || null);
+                        }}
+                        className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      >
+                        {services.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} — ${Number(s.price || 0).toFixed(2)}/person
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Preferred Tour Language
+                    </label>
+                    <select
+                      value={tourLanguage}
+                      onChange={(e) => setTourLanguage(e.target.value)}
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                    >
+                      <option value="English">English</option>
+                      <option value="Khmer">Khmer (ភាសាខ្មែរ)</option>
+                      <option value="French">French (Français)</option>
+                      <option value="Mandarin">Mandarin (中文)</option>
+                      <option value="Japanese">Japanese (日本語)</option>
+                      <option value="German">German (Deutsch)</option>
+                      <option value="Spanish">Spanish (Español)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {/* Transport Flow: Vehicle & Route */}
+              {getCategoryType() === 'transport' && (
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Vehicle Type
+                    </label>
+                    <select
+                      value={selectedVehicleId}
+                      onChange={(e) => setSelectedVehicleId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                    >
+                      {inventory.vehicles?.length > 0 ? (
+                        inventory.vehicles.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.model_name} ({v.vehicle_type.toUpperCase()}) — ${Number(v.base_rate).toFixed(2)} Flat (Seats {v.capacity})
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="1">Traditional Remorque (Tuk-Tuk) — $20.00 Flat</option>
+                          <option value="2">Private Air-conditioned SUV / Lexus 4x4 — $45.00 Flat</option>
+                          <option value="3">VIP Luxury Van (Ford Transit / Alphard) — $75.00 Flat</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Pickup Location <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={pickupLocation}
+                        onChange={(e) => setPickupLocation(e.target.value)}
+                        placeholder="e.g. Hotel Lobby, Airport, Pub Street..."
+                        className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                        Drop-off Destination <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={dropoffLocation}
+                        onChange={(e) => setDropoffLocation(e.target.value)}
+                        placeholder="e.g. Angkor Wat, Banteay Srei, Phnom Penh..."
+                        className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Attraction Flow: Ticket Tiers */}
+              {getCategoryType() === 'attraction' && (
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Ticket Type / Access Pass
+                    </label>
+                    <select
+                      value={selectedTicketId}
+                      onChange={(e) => setSelectedTicketId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                    >
+                      {inventory.tickets?.length > 0 ? (
+                        inventory.tickets.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name} ({t.ticket_type}) — ${Number(t.price).toFixed(2)} (Valid {t.validity_days} day(s))
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="1">Standard Adult Pass — $25.00</option>
+                          <option value="2">Child / Student Pass — $15.00</option>
+                          <option value="3">VIP Expedited Pass — $45.00</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Number of Tickets
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="30"
+                      value={ticketUnits}
+                      onChange={(e) => setTicketUnits(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Customer Contact Details */}
+              <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Your Name <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Full Name"
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Phone Contact <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="+855 12 345 678"
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Phone Contact <span className="text-red-500">*</span>
+                    Email Address
                   </label>
                   <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="+855 12 345 678"
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="your.email@example.com"
                     className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="your.email@example.com"
-                  className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                />
-              </div>
+              {/* Date, Time, Guests (For non-hotel) */}
+              {getCategoryType() !== 'hotel' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Date <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={new Date().toISOString().split('T')[0]}
+                      value={bookingDate}
+                      onChange={(e) => setBookingDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    />
+                  </div>
 
-              {/* Date, Time, Guests */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Date <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    min={new Date().toISOString().split('T')[0]}
-                    value={bookingDate}
-                    onChange={(e) => setBookingDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  />
-                </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Time
+                    </label>
+                    <input
+                      type="time"
+                      value={bookingTime}
+                      onChange={(e) => setBookingTime(e.target.value)}
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Time
-                  </label>
-                  <input
-                    type="time"
-                    value={bookingTime}
-                    onChange={(e) => setBookingTime(e.target.value)}
-                    className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Guests
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="50"
+                      value={guestsCount}
+                      onChange={(e) => setGuestsCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    />
+                  </div>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Guests
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="50"
-                    value={guestsCount}
-                    onChange={(e) => setGuestsCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  />
-                </div>
-              </div>
+              )}
 
               {/* Special Requests */}
               <div>
@@ -908,7 +1293,7 @@ export default function BusinessDetails() {
                   Special Notes or Dietary Requests
                 </label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={specialRequests}
                   onChange={(e) => setSpecialRequests(e.target.value)}
                   placeholder="Seating preferences, allergies, celebrations, pickup notes..."
@@ -917,36 +1302,84 @@ export default function BusinessDetails() {
               </div>
 
               {/* Price Calculation Box */}
-              {selectedService?.price && (
-                <div className="p-3.5 rounded-sm bg-slate-50 dark:bg-zinc-800 flex items-center justify-between text-xs">
-                  <span className="text-slate-600 dark:text-zinc-400">
-                    ${Number(selectedService.price).toFixed(2)} × {guestsCount} guest{guestsCount > 1 ? 's' : ''}
+              <div className="p-3.5 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/60 flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Pricing Breakdown</span>
+                  <span className="text-slate-600 dark:text-zinc-300 font-medium">
+                    {getCategoryType() === 'hotel' && `Hotel stay (${Math.max(1, Math.round(((new Date(hotelCheckOut || Date.now()) - new Date(hotelCheckIn || Date.now())) / (1000 * 60 * 60 * 24))))} night(s), ${roomUnits} room(s))`}
+                    {getCategoryType() === 'restaurant' && (selectedService?.price ? `$${Number(selectedService.price).toFixed(2)} × ${guestsCount} guest(s)` : 'Standard Reservation')}
+                    {getCategoryType() === 'tour' && `$${Number(selectedService?.price || 35).toFixed(2)} × ${guestsCount} person(s)`}
+                    {getCategoryType() === 'transport' && 'Flat Trip Fare'}
+                    {getCategoryType() === 'attraction' && `${ticketUnits} ticket(s)`}
                   </span>
-                  <div className="font-black text-slate-900 dark:text-white text-sm">
-                    Total: ${(Number(selectedService.price) * guestsCount).toFixed(2)} USD
+                </div>
+                <div className="text-right">
+                  <div className="font-mono text-sm sm:text-base font-black text-[#002D62] dark:text-blue-400">
+                    Total Due: $
+                    {getCategoryType() === 'hotel'
+                      ? (
+                          Number(inventory.rooms?.find((r) => String(r.id) === String(selectedRoomId))?.price_per_night || 85) *
+                          Math.max(1, Math.round((new Date(hotelCheckOut || Date.now()) - new Date(hotelCheckIn || Date.now())) / (1000 * 60 * 60 * 24))) *
+                          (Number(roomUnits) || 1)
+                        ).toFixed(2)
+                      : getCategoryType() === 'restaurant'
+                      ? (Number(selectedService?.price || 0) * (Number(guestsCount) || 1)).toFixed(2)
+                      : getCategoryType() === 'tour'
+                      ? (Number(selectedService?.price || 35) * (Number(guestsCount) || 1)).toFixed(2)
+                      : getCategoryType() === 'transport'
+                      ? Number(inventory.vehicles?.find((v) => String(v.id) === String(selectedVehicleId))?.base_rate || 25).toFixed(2)
+                      : (Number(inventory.tickets?.find((t) => String(t.id) === String(selectedTicketId))?.price || 20) * (Number(ticketUnits) || 1)).toFixed(2)} USD
                   </div>
                 </div>
-              )}
+              </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsBookingModalOpen(false)}
-                  className="px-4 py-2 rounded-sm text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                  className="px-4 py-2 rounded-sm text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingBooking}
-                  className="px-5 py-2 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
+                  className="px-5 py-2 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
-                  {isSubmittingBooking ? 'Submitting to Database...' : 'Confirm Reservation'}
+                  <CreditCard size={13} />
+                  <span>{isSubmittingBooking ? 'Submitting to Database...' : 'Confirm & Proceed to Payment'}</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* Checkout Modal (KHQR Bakong, ABA PayWay, Cards) */}
+      {activeCheckoutBooking && (
+        <CheckoutModal
+          booking={activeCheckoutBooking}
+          onClose={() => {
+            setActiveCheckoutBooking(null);
+            navigate('/bookings');
+          }}
+          onPaymentSuccess={(payment) => {
+            showSuccess('Payment confirmed successfully! Your booking voucher is now ready.');
+            setActiveCheckoutBooking(null);
+            setActiveVoucherBooking(activeCheckoutBooking);
+          }}
+        />
+      )}
+
+      {/* Booking Voucher & QR Modal */}
+      {activeVoucherBooking && (
+        <BookingVoucherModal
+          booking={activeVoucherBooking}
+          onClose={() => {
+            setActiveVoucherBooking(null);
+            navigate('/bookings');
+          }}
+        />
       )}
 
       {/* Review Modal */}

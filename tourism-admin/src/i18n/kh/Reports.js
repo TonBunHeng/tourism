@@ -20,8 +20,28 @@ const Reports = {
   statTotalDownloads: "ការទាញយកសរុប",
   subtextTotalDownloads: "ការទាញយកឯកសារ CSV / PDF",
 
+  // Financial Stats
+  statGrossVolume: "បរិមាណទូទាត់សរុប",
+  subtextGrossVolume: "ពីប្រតិបត្តិការ {count}",
+  statSettledRevenue: "ចំណូលប្រព័ន្ធដែលបានទូទាត់រួច",
+  subtextSettledRevenue: "អត្រាទូទាត់ជោគជ័យ {rate}%",
+  statAveragePayment: "ទំហំប្រតិបត្តិការមធ្យម",
+  subtextAveragePayment: "ការទូទាត់ជាមធ្យមក្នុងមួយការកក់",
+  statTotalPayouts: "មូលនិធិទូទាត់ជូនអាជីវកម្មសរុប",
+  subtextTotalPayouts: "{count} សំណើត្រូវបានដាក់ជូន",
+  statDisbursedPayouts: "បានទូទាត់ជូនអាជីវកម្មរួច",
+  subtextDisbursedPayouts: "{rate}% បានអនុម័ត និងផ្ទេររួច",
+  statPendingPayouts: "កំពុងរង់ចាំការពិនិត្យ",
+  subtextPendingPayouts: "រង់ចាំការអនុម័តពីរដ្ឋបាល",
+  statTotalBookings: "ការកក់សរុប",
+  subtextTotalBookings: "ការកក់នៅគ្រប់ប្រភេទសេវាកម្ម",
+  statGrossBookingValue: "តម្លៃការកក់សរុប",
+  subtextGrossBookingValue: "តម្លៃការកក់សរុបរបស់ភ្ញៀវទេសចរ",
+
   // Tabs
   tabAllRecords: "កំណត់ត្រាទាំងអស់",
+  tabPayments: "ការទូទាត់ និងចំណូល",
+  tabPayouts: "ការទូទាត់ប្រាក់ជូនអាជីវកម្ម",
   tabPlaces: "របាយការណ៍ទីកន្លែង",
   tabEvents: "របាយការណ៍ព្រឹត្តិការណ៍",
   tabTours: "របាយការណ៍ដំណើរកម្សាន្ត",
@@ -64,6 +84,12 @@ const Reports = {
   thDuration: "រយៈពេល",
   thPricePerson: "តម្លៃ / ម្នាក់",
 
+  thPaymentRef: "លេខយោងទូទាត់ និងអតិថិជន",
+  thPaymentMethod: "វិធីសាស្ត្រទូទាត់",
+  thPayoutRef: "លេខយោងទូទាត់ និងអាជីវកម្ម",
+  thPartnerBusiness: "អាជីវកម្មដៃគូ",
+  thBank: "ធនាគារ / ច្រកទូទាត់",
+  thAccount: "ព័ត៌មានលម្អិតគណនី",
   thBookingCodeGuest: "លេខកូដកក់ និងភ្ញៀវ",
   thServiceBusiness: "សេវាកម្ម និងអាជីវកម្ម",
   thBookingDate: "កាលបរិច្ឆេទកក់",
@@ -81,6 +107,8 @@ const Reports = {
   thTotalPlaces: "ទីកន្លែងសរុប",
 
   // Badges & Entity Types
+  entityPayment: "ការទូទាត់",
+  entityPayout: "ការទូទាត់ប្រាក់",
   entityPlace: "ទីកន្លែង",
   entityEvent: "ព្រឹត្តិការណ៍",
   entityTour: "ដំណើរកម្សាន្ត",
@@ -133,6 +161,8 @@ const Reports = {
 
   // Search Placeholders
   searchAllPlaceholder: "ស្វែងរកកំណត់ត្រាទាំងអស់លើប្រព័ន្ធ...",
+  searchPaymentsPlaceholder: "ស្វែងរករបាយការណ៍ការទូទាត់ និងចំណូល...",
+  searchPayoutsPlaceholder: "ស្វែងរករបាយការណ៍ទូទាត់ប្រាក់ជូនអាជីវកម្ម...",
   searchPlacesPlaceholder: "ស្វែងរករបាយការណ៍ទីកន្លែង...",
   searchEventsPlaceholder: "ស្វែងរករបាយការណ៍ព្រឹត្តិការណ៍...",
   searchToursPlaceholder: "ស្វែងរករបាយការណ៍ដំណើរកម្សាន្ត...",
@@ -142,9 +172,27 @@ const Reports = {
   searchCategoriesPlaceholder: "ស្វែងរករបាយការណ៍ប្រភេទ...",
   searchPlaceholder: "ស្វែងរករបាយការណ៍...",
 
+  // Analytics Datasets
+  datasetAll: "ទិន្នន័យទាំងអស់ (សកល)",
+  datasetPayments: "ការទូទាត់ និងចំណូល",
+  datasetPayouts: "ការទូទាត់ប្រាក់ជូនអាជីវកម្ម",
+  datasetBookings: "ការកក់ និងការកក់ទុក",
+  datasetPlaces: "ទីកន្លែង និងរមណីយដ្ឋាន",
+  datasetEvents: "ព្រឹត្តិការណ៍ និងពិធីបុណ្យ",
+  datasetUsers: "អ្នកប្រើប្រាស់ និងគណនី",
+  datasetReviews: "ការវាយតម្លៃ និងមតិកែលម្អ",
+  datasetCategories: "ប្រភេទ",
+
   // Modal Details
   detailedView: "ទិដ្ឋភាពលម្អិតនៃកំណត់ត្រា",
   recordId: "លេខសម្គាល់កំណត់ត្រា៖ #{id}",
+  modalPaymentRef: "លេខយោងទូទាត់",
+  modalPaymentMethod: "វិធីសាស្ត្រទូទាត់",
+  modalPayoutRef: "លេខយោងទូទាត់ប្រាក់",
+  modalDisbursedAmount: "ចំនួនទឹកប្រាក់ដែលបានទូទាត់",
+  modalBank: "ធនាគារ / ច្រកទូទាត់",
+  modalBeneficiary: "គណនីទទួលផល និងដៃគូ",
+  modalBookingInfo: "ការកក់ និងភ្ញៀវដែលបានភ្ជាប់",
   modalProvinceLocation: "ខេត្ត / ទីតាំង",
   modalCategory: "ប្រភេទ",
   modalRatingScore: "ពិន្ទុវាយតម្លៃ",

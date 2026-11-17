@@ -126,6 +126,7 @@ class DatabaseSeeder extends Seeder
         // 12. Bookings & Reservations
         // ----------------------------------------------------------------------
         $this->call(BookingSeeder::class);
+        $this->call(BookingAndPaymentSeeder::class);
 
         // ----------------------------------------------------------------------
         // 13. Curated Tour Packages

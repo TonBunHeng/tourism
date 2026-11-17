@@ -112,6 +112,26 @@ class User extends Authenticatable
         return $this->hasMany(Business::class, 'owner_id');
     }
 
+    public function businessMemberships()
+    {
+        return $this->hasMany(BusinessMember::class, 'user_id');
+    }
+
+    public function assignments()
+    {
+        return $this->hasMany(BookingAssignment::class, 'assigned_user_id');
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class, 'user_id');
+    }
+
+    public function refunds()
+    {
+        return $this->hasMany(Refund::class, 'requested_by');
+    }
+
     public function bookings()
     {
         return $this->hasMany(Booking::class, 'user_id');

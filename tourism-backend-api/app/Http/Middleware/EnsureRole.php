@@ -48,6 +48,11 @@ class EnsureRole
             return $next($request);
         }
 
+        // Business staff members with active memberships have access to business operations
+        if (in_array(User::ROLE_BUSINESS_OWNER, $allowedRoles, true) && $user->businessMemberships()->where('is_active', true)->exists()) {
+            return $next($request);
+        }
+
         if (!in_array($userRole, $allowedRoles, true)) {
             return $this->errorResponse('Access denied. You do not have the required role permissions.', 403);
         }

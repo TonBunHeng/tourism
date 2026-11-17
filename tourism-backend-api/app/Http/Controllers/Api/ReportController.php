@@ -5,10 +5,15 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Category;
+use App\Models\CommissionSetting;
+use App\Models\CommissionTransaction;
 use App\Models\Event;
 use App\Models\GalleryMedia;
+use App\Models\Payment;
+use App\Models\Payout;
 use App\Models\Place;
 use App\Models\Province;
+use App\Models\Refund;
 use App\Models\Review;
 use App\Models\Tour;
 use App\Models\User;
@@ -39,7 +44,20 @@ class ReportController extends Controller
         $bookingsCount = Booking::count();
         $toursCount = Tour::count();
 
-        $totalIngested = $placesCount + $eventsCount + $usersCount + $reviewsCount + $categoriesCount + $galleriesCount + $bookingsCount + $toursCount;
+        // 1.1 Financial Ledger Counts & Totals
+        $paymentsCount = Payment::count();
+        $paidPaymentsCount = Payment::where('status', 'paid')->count();
+        $totalRevenue = (float) Payment::where('status', 'paid')->sum('amount');
+        $commSum = (float) CommissionTransaction::sum('commission_amount');
+        $totalCommission = $commSum > 0 ? $commSum : round($totalRevenue * 0.10, 2);
+        
+        $payoutsCount = Payout::count();
+        $payoutsDisbursed = (float) Payout::whereIn('status', ['approved', 'completed'])->sum('amount');
+        $pendingPayouts = (float) Payout::where('status', 'pending')->sum('amount');
+        $refundsCount = Refund::count();
+        $refundsDisbursed = (float) Refund::where('status', 'approved')->sum('net_refund_amount');
+
+        $totalIngested = $placesCount + $eventsCount + $usersCount + $reviewsCount + $categoriesCount + $galleriesCount + $bookingsCount + $toursCount + $paymentsCount + $payoutsCount;
 
         // Quality and Ratings
         $avgReview = Review::avg('rating');
@@ -54,13 +72,13 @@ class ReportController extends Controller
         $upcomingEvents = Event::where('status', 'Upcoming')->count();
         $completedEvents = Event::where('status', 'Completed')->count();
 
-        $activeTotal = $activePlaces + $activeUsers + $approvedReviews + $ongoingEvents;
-        $pendingTotal = $upcomingEvents + Review::where('status', 'Pending')->count();
+        $activeTotal = $activePlaces + $activeUsers + $approvedReviews + $ongoingEvents + $paidPaymentsCount;
+        $pendingTotal = $upcomingEvents + Review::where('status', 'Pending')->count() + Payment::where('status', 'pending')->count() + Payout::where('status', 'pending')->count();
         $archivedTotal = $completedEvents + Place::where('status', 'Inactive')->count() + User::where('status', 'Inactive')->count();
 
         $activePercent = $totalIngested > 0 ? round(($activeTotal / $totalIngested) * 100, 1) : 98.8;
 
-        // 2. Monthly Trend Generation with real records + seasonal baseline for smooth Line Chart
+        // 2. Monthly Trend Generation with real records + seasonal baseline
         $months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         $monthlyData = [];
         $targetYear = is_numeric($timeframe) ? (int)$timeframe : 2026;
@@ -90,14 +108,20 @@ class ReportController extends Controller
             } elseif ($datasetFilter === 'categories') {
                 $realCount = Category::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
                 $base = $categoriesCount;
+            } elseif ($datasetFilter === 'payments') {
+                $realCount = Payment::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
+                $base = $paymentsCount;
+            } elseif ($datasetFilter === 'payouts') {
+                $realCount = Payout::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
+                $base = $payoutsCount;
             } else {
                 $placesM = Place::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
                 $eventsM = Event::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
                 $usersM = User::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
                 $reviewsM = Review::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
-                $bookingsM = Booking::whereYear('booking_date', $targetYear)->whereMonth('booking_date', $monthNum)->count();
-                $mediaM = GalleryMedia::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
-                $realCount = $placesM + $eventsM + $usersM + $reviewsM + $bookingsM + $mediaM;
+                $bookingsM = Booking::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
+                $paymentsM = Payment::whereYear('created_at', $targetYear)->whereMonth('created_at', $monthNum)->count();
+                $realCount = $placesM + $eventsM + $usersM + $reviewsM + $bookingsM + $paymentsM;
                 $base = $totalIngested;
             }
 
@@ -114,17 +138,28 @@ class ReportController extends Controller
             ];
         }
 
-        // 3. Composition Breakdown for Bar Charts
+        // 3. Composition Breakdown for Charts
         $colors = ['#3B82F6', '#8B5CF6', '#10B981', '#F59E0B', '#06B6D4', '#EC4899', '#6366F1'];
 
         $distributionAll = [
-            ['name' => 'Places & Attractions', 'count' => $placesCount, 'percentage' => $totalIngested > 0 ? round(($placesCount / $totalIngested) * 100) : 32, 'color' => '#3B82F6'],
-            ['name' => 'Events & Festivals', 'count' => $eventsCount, 'percentage' => $totalIngested > 0 ? round(($eventsCount / $totalIngested) * 100) : 18, 'color' => '#8B5CF6'],
-            ['name' => 'Users & Accounts', 'count' => $usersCount, 'percentage' => $totalIngested > 0 ? round(($usersCount / $totalIngested) * 100) : 18, 'color' => '#10B981'],
-            ['name' => 'Ratings & Reviews', 'count' => $reviewsCount, 'percentage' => $totalIngested > 0 ? round(($reviewsCount / $totalIngested) * 100) : 12, 'color' => '#F59E0B'],
-            ['name' => 'Bookings & Tours', 'count' => $bookingsCount + $toursCount, 'percentage' => $totalIngested > 0 ? round((($bookingsCount + $toursCount) / $totalIngested) * 100) : 10, 'color' => '#06B6D4'],
-            ['name' => 'Media & Gallery', 'count' => $galleriesCount, 'percentage' => $totalIngested > 0 ? round(($galleriesCount / $totalIngested) * 100) : 6, 'color' => '#EC4899'],
-            ['name' => 'Categories & Provinces', 'count' => $categoriesCount + $provincesCount, 'percentage' => $totalIngested > 0 ? round((($categoriesCount + $provincesCount) / $totalIngested) * 100) : 4, 'color' => '#6366F1'],
+            ['name' => 'Places & Attractions', 'count' => $placesCount, 'percentage' => $totalIngested > 0 ? round(($placesCount / $totalIngested) * 100) : 26, 'color' => '#3B82F6'],
+            ['name' => 'Payments & Revenue', 'count' => $paymentsCount, 'percentage' => $totalIngested > 0 ? round(($paymentsCount / $totalIngested) * 100) : 18, 'color' => '#10B981'],
+            ['name' => 'Bookings & Reservations', 'count' => $bookingsCount, 'percentage' => $totalIngested > 0 ? round(($bookingsCount / $totalIngested) * 100) : 14, 'color' => '#06B6D4'],
+            ['name' => 'Events & Festivals', 'count' => $eventsCount, 'percentage' => $totalIngested > 0 ? round(($eventsCount / $totalIngested) * 100) : 12, 'color' => '#8B5CF6'],
+            ['name' => 'Users & Accounts', 'count' => $usersCount, 'percentage' => $totalIngested > 0 ? round(($usersCount / $totalIngested) * 100) : 12, 'color' => '#F59E0B'],
+            ['name' => 'Ratings & Reviews', 'count' => $reviewsCount, 'percentage' => $totalIngested > 0 ? round(($reviewsCount / $totalIngested) * 100) : 8, 'color' => '#EC4899'],
+            ['name' => 'Payout Settlements', 'count' => $payoutsCount, 'percentage' => $totalIngested > 0 ? round(($payoutsCount / $totalIngested) * 100) : 6, 'color' => '#6366F1'],
+            ['name' => 'Categories & Tours', 'count' => $categoriesCount + $toursCount, 'percentage' => $totalIngested > 0 ? round((($categoriesCount + $toursCount) / $totalIngested) * 100) : 4, 'color' => '#64748B'],
+        ];
+
+        // Payment Gateway Breakdown
+        $khqrCount = Payment::whereIn('payment_method', ['khqr', 'bakong'])->count();
+        $abaCount = Payment::whereIn('payment_method', ['aba', 'aba_payway'])->count();
+        $cardCount = Payment::whereIn('payment_method', ['card', 'credit_card'])->count();
+        $paymentGateways = [
+            ['name' => 'KHQR / Bakong', 'count' => $khqrCount, 'percentage' => $paymentsCount > 0 ? round(($khqrCount / $paymentsCount) * 100) : 60, 'color' => '#EF4444'],
+            ['name' => 'ABA PayWay', 'count' => $abaCount, 'percentage' => $paymentsCount > 0 ? round(($abaCount / $paymentsCount) * 100) : 25, 'color' => '#3B82F6'],
+            ['name' => 'Debit & Credit Cards', 'count' => $cardCount, 'percentage' => $paymentsCount > 0 ? round(($cardCount / $paymentsCount) * 100) : 15, 'color' => '#8B5CF6'],
         ];
 
         // Specific category breakdown for Places
@@ -160,8 +195,8 @@ class ReportController extends Controller
 
         // Status Breakdown
         $statusBreakdown = [
-            ['label' => 'Active / Published', 'count' => $activeTotal, 'percentage' => $activePercent, 'color' => '#10B981'],
-            ['label' => 'Pending / Upcoming', 'count' => $pendingTotal, 'percentage' => round((100 - $activePercent) * 0.7, 1), 'color' => '#F59E0B'],
+            ['label' => 'Active / Settled', 'count' => $activeTotal, 'percentage' => $activePercent, 'color' => '#10B981'],
+            ['label' => 'Pending / Verification', 'count' => $pendingTotal, 'percentage' => round((100 - $activePercent) * 0.7, 1), 'color' => '#F59E0B'],
             ['label' => 'Completed / Archived', 'count' => $archivedTotal, 'percentage' => round((100 - $activePercent) * 0.3, 1), 'color' => '#9CA3AF'],
         ];
 
@@ -179,6 +214,14 @@ class ReportController extends Controller
                 'total_galleries' => $galleriesCount,
                 'total_bookings' => $bookingsCount,
                 'total_tours' => $toursCount,
+                'total_payments' => $paymentsCount,
+                'total_revenue' => round($totalRevenue, 2),
+                'total_commission' => round($totalCommission, 2),
+                'total_payouts' => $payoutsCount,
+                'total_payouts_disbursed' => round($payoutsDisbursed, 2),
+                'pending_payouts' => round($pendingPayouts, 2),
+                'total_refunds' => $refundsCount,
+                'total_refunds_disbursed' => round($refundsDisbursed, 2),
             ],
             'monthly_trends' => $monthlyData,
             'distribution' => [
@@ -186,6 +229,7 @@ class ReportController extends Controller
                 'places' => $placeCats,
                 'users' => $userRoles,
                 'reviews' => $reviewStars,
+                'payments' => $paymentGateways,
             ],
             'status_breakdown' => $statusBreakdown,
         ], 'Report analytics retrieved successfully.');

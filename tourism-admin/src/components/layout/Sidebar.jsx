@@ -6,7 +6,8 @@ import {
   LayoutGrid, MapPinned, Tags, Images, CalendarDays,
   Star, Heart, Trash2, Settings, LogOut,
   Users, User, X, FileText, ShieldCheck, Bell, Globe, Building2,
-  CalendarCheck, Sparkles, UserCheck, ChevronDown, Compass, Activity
+  CalendarCheck, Sparkles, UserCheck, ChevronDown, Compass, Activity,
+  CreditCard, DollarSign, ArrowUpRight, RotateCcw, Percent
 } from "lucide-react";
 import LogoutAlert from './LogoutAlert';
 import { isFullAdminRole, normalizeRole } from '../../services/authService';
@@ -33,6 +34,18 @@ const NAV_SECTIONS = [
           { name: 'Bookings', key: 'sidebar.bookings', icon: CalendarCheck, path: '/bookings' },
           { name: 'Tour Packages', key: 'sidebar.tourPackages', icon: Sparkles, path: '/tours' },
           { name: 'Tour Guides', key: 'sidebar.tourGuides', icon: UserCheck, path: '/guides' },
+        ],
+      },
+      {
+        name: 'Finance & Payments',
+        key: 'sidebar.financePayments',
+        icon: DollarSign,
+        requires: 'privileged',
+        children: [
+          { name: 'Payments Ledger', key: 'sidebar.payments', icon: CreditCard, path: '/payments' },
+          { name: 'Merchant Payouts', key: 'sidebar.payouts', icon: ArrowUpRight, path: '/payouts' },
+          { name: 'Refund Claims', key: 'sidebar.refunds', icon: RotateCcw, path: '/refunds' },
+          { name: 'Commission Rates', key: 'sidebar.commissions', icon: Percent, path: '/commissions' },
         ],
       },
       {

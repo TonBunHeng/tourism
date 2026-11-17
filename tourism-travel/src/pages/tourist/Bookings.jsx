@@ -5,7 +5,15 @@ import {
   Clock, 
   Users, 
   Star,
-  X
+  X,
+  CreditCard,
+  QrCode,
+  AlertTriangle,
+  ShieldCheck,
+  Printer,
+  ArrowRight,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
@@ -15,6 +23,9 @@ import Badge from '../../components/common/Badge';
 import Pagination from '../../components/common/Pagination';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
+import CheckoutModal from '../../components/booking/CheckoutModal';
+import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
+import RefundRequestModal from '../../components/booking/RefundRequestModal';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -28,6 +39,11 @@ export default function Bookings() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [activeBookingDetails, setActiveBookingDetails] = useState(null);
+
+  // New Booking Management Modals
+  const [selectedBookingForCheckout, setSelectedBookingForCheckout] = useState(null);
+  const [selectedBookingForVoucher, setSelectedBookingForVoucher] = useState(null);
+  const [selectedBookingForRefund, setSelectedBookingForRefund] = useState(null);
 
   // Review Modal
   const [selectedBookingForReview, setSelectedBookingForReview] = useState(null);
@@ -183,6 +199,7 @@ export default function Bookings() {
           { key: 'pending', label: `Pending (${bookingStats.pending ?? 0})` },
           { key: 'confirmed', label: `Confirmed (${bookingStats.confirmed ?? 0})` },
           { key: 'completed', label: `Completed (${bookingStats.completed ?? 0})` },
+          { key: 'refunded', label: `Refunded (${bookingStats.refunded ?? 0})` },
           { key: 'cancelled', label: `Cancelled (${bookingStats.cancelled ?? 0})` },
         ].map((tab) => (
           <button
@@ -233,9 +250,29 @@ export default function Bookings() {
                     <span className="text-[11px] font-mono font-bold text-slate-400">
                       #{b.booking_reference || `BK-${b.id}`}
                     </span>
-                    <Badge variant={getStatusBadgeVariant(b.status)}>
-                      {b.status || 'pending'}
-                    </Badge>
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      <Badge variant={getStatusBadgeVariant(b.status)}>
+                        {b.status || 'pending'}
+                      </Badge>
+                      {b.payment_status === 'paid' ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
+                          Paid
+                        </span>
+                      ) : b.payment_status === 'refunded' ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400">
+                          Refunded
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400">
+                          {b.payment_status || 'Unpaid'}
+                        </span>
+                      )}
+                      {b.operational_status && b.operational_status !== 'pending' && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                          {b.operational_status.replace('_', ' ')}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <h3 className="font-extrabold text-base text-slate-900 dark:text-white line-clamp-1">
@@ -245,12 +282,12 @@ export default function Bookings() {
                   <div className="mt-3.5 space-y-2 text-xs text-slate-600 dark:text-zinc-400">
                     <div className="flex items-center gap-2">
                       <Calendar size={14} className="text-[#002D62] dark:text-blue-400 shrink-0" />
-                      <span><strong>Date:</strong> {b.booking_date}</span>
+                      <span><strong>Date:</strong> {b.check_in_date || b.booking_date}</span>
                     </div>
-                    {b.booking_time && (
+                    {(b.check_out_date || b.booking_time) && (
                       <div className="flex items-center gap-2">
                         <Clock size={14} className="text-[#002D62] dark:text-blue-400 shrink-0" />
-                        <span><strong>Time:</strong> {b.booking_time}</span>
+                        <span><strong>{b.check_out_date ? 'Check-out:' : 'Time:'}</strong> {b.check_out_date || b.booking_time}</span>
                       </div>
                     )}
                     <div className="flex items-center gap-2">
@@ -275,23 +312,58 @@ export default function Bookings() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {/* Pay Now Button (If unpaid and not cancelled/refunded) */}
+                    {b.payment_status !== 'paid' && b.status !== 'cancelled' && b.status !== 'refunded' && Number(b.total_amount || b.total_price || 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBookingForCheckout(b)}
+                        className="px-2.5 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1 transition cursor-pointer text-xs shadow-xs"
+                      >
+                        <CreditCard size={12} />
+                        <span>Pay KHQR</span>
+                      </button>
+                    )}
+
+                    {/* Voucher & QR Pass Button */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBookingForVoucher(b)}
+                      className="px-2.5 py-1.5 rounded-sm border border-[#002D62] dark:border-blue-500 text-[#002D62] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-bold flex items-center gap-1 transition cursor-pointer text-xs"
+                      title="View Digital Pass & QR Code"
+                    >
+                      <QrCode size={12} />
+                      <span>Pass / QR</span>
+                    </button>
+
+                    {/* Request Refund (If paid and not cancelled/refunded) */}
+                    {b.payment_status === 'paid' && b.status !== 'cancelled' && b.status !== 'refunded' && b.status !== 'refund_pending' && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBookingForRefund(b)}
+                        className="px-2.5 py-1.5 rounded-sm border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-semibold transition cursor-pointer text-xs"
+                        title="Request Cancellation Refund"
+                      >
+                        Refund
+                      </button>
+                    )}
+
                     {b.status === 'completed' && (
                       <button
                         type="button"
                         onClick={() => setSelectedBookingForReview(b)}
-                        className="px-3 py-1.5 rounded-sm bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 font-bold flex items-center gap-1 transition cursor-pointer text-xs"
+                        className="px-2.5 py-1.5 rounded-sm bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 font-bold flex items-center gap-1 transition cursor-pointer text-xs"
                       >
                         <Star size={12} className="fill-amber-400 text-amber-400" />
                         <span>Review</span>
                       </button>
                     )}
 
-                    {(b.status === 'pending' || b.status === 'confirmed') && (
+                    {(b.status === 'pending' || b.status === 'awaiting_payment') && (
                       <button
                         type="button"
                         onClick={() => handleCancelBooking(b.id)}
-                        className="px-3 py-1.5 rounded-sm border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold transition cursor-pointer text-xs"
+                        className="px-2.5 py-1.5 rounded-sm border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold transition cursor-pointer text-xs"
                       >
                         Cancel
                       </button>
@@ -300,7 +372,7 @@ export default function Bookings() {
                     <button
                       type="button"
                       onClick={() => setActiveBookingDetails(b)}
-                      className="px-3.5 py-1.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition shadow-xs text-xs cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-sm bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-white font-bold transition text-xs cursor-pointer"
                     >
                       Details
                     </button>
@@ -444,6 +516,39 @@ export default function Bookings() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Checkout Modal */}
+      {selectedBookingForCheckout && (
+        <CheckoutModal
+          booking={selectedBookingForCheckout}
+          onClose={() => setSelectedBookingForCheckout(null)}
+          onPaymentSuccess={() => {
+            fetchBookings(true);
+            setSelectedBookingForCheckout(null);
+            setSelectedBookingForVoucher(selectedBookingForCheckout);
+          }}
+        />
+      )}
+
+      {/* Booking Voucher & QR Modal */}
+      {selectedBookingForVoucher && (
+        <BookingVoucherModal
+          booking={selectedBookingForVoucher}
+          onClose={() => setSelectedBookingForVoucher(null)}
+        />
+      )}
+
+      {/* Refund Request Modal */}
+      {selectedBookingForRefund && (
+        <RefundRequestModal
+          booking={selectedBookingForRefund}
+          onClose={() => setSelectedBookingForRefund(null)}
+          onSuccess={() => {
+            fetchBookings(true);
+            setSelectedBookingForRefund(null);
+          }}
+        />
       )}
     </div>
   );

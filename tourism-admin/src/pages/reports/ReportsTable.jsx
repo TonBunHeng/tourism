@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Star, ChevronDown, MapPin, Calendar, Users, FolderTree, Eye,
-  Landmark, User, X, Database, Compass, CalendarCheck, DollarSign
+  Landmark, User, X, Database, Compass, CalendarCheck, DollarSign,
+  ArrowUpRight, CreditCard
 } from 'lucide-react';
 import SimplePagination from '../../components/common/SimplePagination';
 import { useLanguage } from '../../i18n';
@@ -51,10 +52,12 @@ export default function ReportsTable({
 
   const tabs = [
     { id: 'all', label: t('reports.tabAllRecords', 'All Records'), icon: Database },
+    { id: 'payments', label: t('reports.tabPayments', 'Payments & Revenue'), icon: DollarSign },
+    { id: 'payouts', label: t('reports.tabPayouts', 'Payout Settlements'), icon: ArrowUpRight },
+    { id: 'bookings', label: t('reports.tabBookings', 'Bookings Report'), icon: CalendarCheck },
     { id: 'places', label: t('reports.tabPlaces', 'Places Report'), icon: MapPin },
     { id: 'events', label: t('reports.tabEvents', 'Events Report'), icon: Calendar },
     { id: 'tours', label: t('reports.tabTours', 'Tours Report'), icon: Compass },
-    { id: 'bookings', label: t('reports.tabBookings', 'Bookings Report'), icon: CalendarCheck },
     { id: 'users', label: t('reports.tabUsers', 'Users Report'), icon: Users },
     { id: 'reviews', label: t('reports.tabReviews', 'Reviews Report'), icon: Star },
     { id: 'categories', label: t('reports.tabCategories', 'Categories Report'), icon: FolderTree }
@@ -141,6 +144,20 @@ export default function ReportsTable({
           <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/40">
             <Calendar className="w-3 h-3 shrink-0" />
             {t('reports.entityEvent', 'Event')}
+          </span>
+        );
+      case 'Payment':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40">
+            <DollarSign className="w-3 h-3 shrink-0" />
+            {t('reports.entityPayment', 'Payment')}
+          </span>
+        );
+      case 'Payout':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/40">
+            <ArrowUpRight className="w-3 h-3 shrink-0" />
+            {t('reports.entityPayout', 'Payout')}
           </span>
         );
       case 'Tour':
@@ -267,7 +284,7 @@ export default function ReportsTable({
               </div>
 
               {/* Master All Data View Mobile */}
-              {(!['places', 'events', 'tours', 'bookings', 'users', 'reviews', 'categories'].includes(activeTab)) && (
+              {(!['payments', 'payouts', 'places', 'events', 'tours', 'bookings', 'users', 'reviews', 'categories'].includes(activeTab)) && (
                 <>
                   <h4 className="font-bold text-sm text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
                     {safeText(row.primaryName || row.name || row.title || row.booking_code || row.userName, 'Unnamed Record')}
@@ -275,6 +292,34 @@ export default function ReportsTable({
                   <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
                     <div><span className="font-semibold text-[var(--color-text-muted-light)]">{t('reports.labelDetail', 'Detail:')}</span> {safeText(row.secondaryDetail || row.category || row.destination || row.province || row.role, 'N/A')}</div>
                     <div><span className="font-semibold text-[var(--color-text-muted-light)]">{t('reports.labelDate', 'Date:')}</span> {safeText(row.date || row.createdAt || row.startDate, 'N/A')}</div>
+                  </div>
+                </>
+              )}
+
+              {activeTab === 'payments' && (
+                <>
+                  <h4 className="font-bold text-sm text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
+                    #{safeText(row.payment_reference)}
+                  </h4>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Customer:</span> {safeText(row.customer_name)}</div>
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Method:</span> {safeText(row.payment_method)}</div>
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Amount:</span> <span className="font-bold text-emerald-600">${Number(row.amount || 0).toFixed(2)}</span></div>
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Date:</span> {safeText(row.date)}</div>
+                  </div>
+                </>
+              )}
+
+              {activeTab === 'payouts' && (
+                <>
+                  <h4 className="font-bold text-sm text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
+                    #{safeText(row.payout_reference)}
+                  </h4>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Business:</span> {safeText(row.business_name)}</div>
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Bank:</span> {safeText(row.bank_name)}</div>
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Disbursed:</span> <span className="font-bold text-indigo-600">${Number(row.amount || 0).toFixed(2)}</span></div>
+                    <div><span className="font-semibold text-[var(--color-text-muted-light)]">Date:</span> {safeText(row.date)}</div>
                   </div>
                 </>
               )}
@@ -416,7 +461,7 @@ export default function ReportsTable({
       <div className="hidden sm:block overflow-x-auto">
         <table className="w-full text-left text-xs md:text-sm text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
           <thead className="bg-[var(--color-surface-hover-light)]/50 dark:bg-[var(--color-surface-hover-dark)]/50 text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] uppercase tracking-wider text-xs font-medium">
-            {(!['places', 'events', 'tours', 'bookings', 'users', 'reviews', 'categories'].includes(activeTab)) && (
+            {(!['payments', 'payouts', 'places', 'events', 'tours', 'bookings', 'users', 'reviews', 'categories'].includes(activeTab)) && (
               <tr>
                 <th className="pl-4 pr-2 py-3.5 text-xs font-medium uppercase tracking-wider w-12 text-center">{t('reports.thIndex', '#')}</th>
                 <th className="px-3 py-3.5 whitespace-nowrap w-32">{t('reports.thType', 'Type')}</th>
@@ -424,6 +469,30 @@ export default function ReportsTable({
                 <th className="px-3 py-3.5 whitespace-nowrap w-48">{t('reports.thDetailScope', 'Detail / Scope')}</th>
                 <th className="px-3 py-3.5 whitespace-nowrap w-28">{t('reports.thStatus', 'Status')}</th>
                 <th className="px-3 py-3.5 whitespace-nowrap w-32">{t('reports.thDate', 'Date')}</th>
+                <th className="pl-3 pr-4 py-3.5 text-right w-20 whitespace-nowrap">{t('reports.thActions', 'Actions')}</th>
+              </tr>
+            )}
+            {activeTab === 'payments' && (
+              <tr>
+                <th className="pl-4 pr-2 py-3.5 text-xs font-medium uppercase tracking-wider w-12 text-center">{t('reports.thIndex', '#')}</th>
+                <th className="px-4 py-3.5">{t('reports.thPaymentRef', 'Payment Reference & Customer')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-44">{t('reports.thPartnerBusiness', 'Partner Business')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-32">{t('reports.thPaymentMethod', 'Method / Gateway')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-32">{t('reports.thDate', 'Payment Date')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-28">{t('reports.thAmount', 'Amount ($)')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-28">{t('reports.thStatus', 'Status')}</th>
+                <th className="pl-3 pr-4 py-3.5 text-right w-20 whitespace-nowrap">{t('reports.thActions', 'Actions')}</th>
+              </tr>
+            )}
+            {activeTab === 'payouts' && (
+              <tr>
+                <th className="pl-4 pr-2 py-3.5 text-xs font-medium uppercase tracking-wider w-12 text-center">{t('reports.thIndex', '#')}</th>
+                <th className="px-4 py-3.5">{t('reports.thPayoutRef', 'Payout Reference & Business')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-40">{t('reports.thBank', 'Bank / Gateway')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-40">{t('reports.thAccount', 'Account Details')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-32">{t('reports.thDate', 'Request Date')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-28">{t('reports.thAmount', 'Disbursed ($)')}</th>
+                <th className="px-3 py-3.5 whitespace-nowrap w-28">{t('reports.thStatus', 'Status')}</th>
                 <th className="pl-3 pr-4 py-3.5 text-right w-20 whitespace-nowrap">{t('reports.thActions', 'Actions')}</th>
               </tr>
             )}
@@ -531,7 +600,7 @@ export default function ReportsTable({
                 <tr key={i} className="hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)]/40 transition-colors">
                   
                   {/* Master All Data View */}
-                  {(!['places', 'events', 'tours', 'bookings', 'users', 'reviews', 'categories'].includes(activeTab)) && (
+                  {(!['payments', 'payouts', 'places', 'events', 'tours', 'bookings', 'users', 'reviews', 'categories'].includes(activeTab)) && (
                     <>
                       <td className="pl-4 pr-2 py-3.5 whitespace-nowrap text-xs font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono text-center">
                         {startIndex + i + 1}
@@ -557,6 +626,102 @@ export default function ReportsTable({
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono">
                         {safeText(row.date || row.createdAt || row.startDate || row.joinedDate || row.booking_date, 'N/A')}
+                      </td>
+                      <td className="pl-3 pr-4 py-3.5 whitespace-nowrap text-right text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedItem(row)}
+                          className="p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
+                          title={t('reports.tooltipViewDetails', 'View Details')}
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </>
+                  )}
+
+                  {/* Payments Tab */}
+                  {activeTab === 'payments' && (
+                    <>
+                      <td className="pl-4 pr-2 py-3.5 whitespace-nowrap text-xs font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono text-center">
+                        {startIndex + i + 1}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="min-w-0">
+                          <p className="text-xs md:text-sm font-semibold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] truncate">
+                            #{safeText(row.payment_reference)}
+                          </p>
+                          <span className="text-[11px] text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] truncate block font-mono">
+                            {safeText(row.customer_name)} • {safeText(row.booking_code)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+                        <span className="font-medium text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] truncate block max-w-[160px]">
+                          {safeText(row.business_name)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 font-mono">
+                          <CreditCard className="w-3 h-3 text-slate-500" />
+                          {safeText(row.payment_method)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono">
+                        {safeText(row.date)}
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                        ${Number(row.amount || 0).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap">
+                        {getStatusBadge(row.status)}
+                      </td>
+                      <td className="pl-3 pr-4 py-3.5 whitespace-nowrap text-right text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedItem(row)}
+                          className="p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
+                          title={t('reports.tooltipViewDetails', 'View Details')}
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </>
+                  )}
+
+                  {/* Payouts Tab */}
+                  {activeTab === 'payouts' && (
+                    <>
+                      <td className="pl-4 pr-2 py-3.5 whitespace-nowrap text-xs font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono text-center">
+                        {startIndex + i + 1}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="min-w-0">
+                          <p className="text-xs md:text-sm font-semibold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] truncate">
+                            #{safeText(row.payout_reference)}
+                          </p>
+                          <span className="text-[11px] text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] truncate block font-mono">
+                            {safeText(row.business_name)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+                        <span className="font-semibold text-slate-700 dark:text-zinc-200">
+                          {safeText(row.bank_name)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono">
+                        <div>{safeText(row.account_name)}</div>
+                        <div className="text-[10px] text-[var(--color-text-muted-light)]">{safeText(row.account_number)}</div>
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono">
+                        {safeText(row.date)}
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap text-xs font-bold text-indigo-600 dark:text-indigo-400 font-mono">
+                        ${Number(row.amount || 0).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3.5 whitespace-nowrap">
+                        {getStatusBadge(row.status)}
                       </td>
                       <td className="pl-3 pr-4 py-3.5 whitespace-nowrap text-right text-xs">
                         <button
@@ -956,7 +1121,11 @@ export default function ReportsTable({
             <div className="flex items-center justify-between border-b border-[var(--color-border-subtle-light)] dark:border-zinc-800 pb-4 mb-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/40 flex items-center justify-center shrink-0">
-                  {selectedItem.entityType === 'Tour' || activeTab === 'tours' ? (
+                  {selectedItem.entityType === 'Payment' || activeTab === 'payments' ? (
+                    <DollarSign className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  ) : selectedItem.entityType === 'Payout' || activeTab === 'payouts' ? (
+                    <ArrowUpRight className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  ) : selectedItem.entityType === 'Tour' || activeTab === 'tours' ? (
                     <Compass className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                   ) : selectedItem.entityType === 'Booking' || activeTab === 'bookings' ? (
                     <CalendarCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -993,6 +1162,74 @@ export default function ReportsTable({
 
             {/* Modal Body with Specific Tab/Entity Details */}
             <div className="space-y-4 text-xs sm:text-sm max-h-[60vh] overflow-y-auto pr-1">
+              {/* Payment Entity */}
+              {(selectedItem.entityType === 'Payment' || activeTab === 'payments') && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3 p-3 rounded-md bg-[var(--color-surface-hover-light)]/40 dark:bg-zinc-900/40 border border-[var(--color-border-subtle-light)] dark:border-zinc-800">
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalPaymentRef', 'Payment Reference')}</span>
+                      <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400">#{selectedItem.payment_reference}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalStatus', 'Status')}</span>
+                      <div className="mt-0.5">{getStatusBadge(selectedItem.status)}</div>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalTotalAmount', 'Paid Amount')}</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400 text-base">${Number(selectedItem.amount || 0).toFixed(2)} {selectedItem.currency || 'USD'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalPaymentMethod', 'Method / Gateway')}</span>
+                      <span className="font-semibold text-[var(--color-text-primary-light)] dark:text-white font-mono">{selectedItem.payment_method}</span>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-md bg-[var(--color-surface-hover-light)]/40 dark:bg-zinc-900/40 border border-[var(--color-border-subtle-light)] dark:border-zinc-800 space-y-1">
+                    <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalBookingInfo', 'Linked Booking & Guest')}</span>
+                    <p className="font-semibold text-[var(--color-text-primary-light)] dark:text-white">{selectedItem.customer_name} • Booking #{selectedItem.booking_code}</p>
+                    <p className="text-xs text-[var(--color-text-muted-light)] dark:text-zinc-400">
+                      Partner: {selectedItem.business_name} {selectedItem.service_name ? `• ${selectedItem.service_name}` : ''}
+                    </p>
+                    <span className="text-[11px] text-[var(--color-text-muted-light)] dark:text-zinc-400 block pt-1 font-mono">
+                      Timestamp: {selectedItem.date || selectedItem.createdAt}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Payout Entity */}
+              {(selectedItem.entityType === 'Payout' || activeTab === 'payouts') && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3 p-3 rounded-md bg-[var(--color-surface-hover-light)]/40 dark:bg-zinc-900/40 border border-[var(--color-border-subtle-light)] dark:border-zinc-800">
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalPayoutRef', 'Payout Reference')}</span>
+                      <span className="font-bold font-mono text-indigo-600 dark:text-indigo-400">#{selectedItem.payout_reference}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalStatus', 'Status')}</span>
+                      <div className="mt-0.5">{getStatusBadge(selectedItem.status)}</div>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalDisbursedAmount', 'Disbursed Amount')}</span>
+                      <span className="font-bold text-indigo-600 dark:text-indigo-400 text-base">${Number(selectedItem.amount || 0).toFixed(2)} USD</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalBank', 'Bank / Gateway')}</span>
+                      <span className="font-semibold text-[var(--color-text-primary-light)] dark:text-white">{selectedItem.bank_name}</span>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-md bg-[var(--color-surface-hover-light)]/40 dark:bg-zinc-900/40 border border-[var(--color-border-subtle-light)] dark:border-zinc-800 space-y-1">
+                    <span className="text-[11px] font-medium text-[var(--color-text-muted-light)] dark:text-zinc-400 block">{t('reports.modalBeneficiary', 'Beneficiary Account & Partner')}</span>
+                    <p className="font-semibold text-[var(--color-text-primary-light)] dark:text-white">{selectedItem.business_name}</p>
+                    <p className="text-xs text-[var(--color-text-muted-light)] dark:text-zinc-400 font-mono">
+                      Account: {selectedItem.account_name} ({selectedItem.account_number})
+                    </p>
+                    <span className="text-[11px] text-[var(--color-text-muted-light)] dark:text-zinc-400 block pt-1 font-mono">
+                      Settlement Date: {selectedItem.date || selectedItem.createdAt}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Place Entity */}
               {(selectedItem.entityType === 'Place' || activeTab === 'places') && (
                 <div className="space-y-3">

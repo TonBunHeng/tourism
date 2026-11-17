@@ -127,6 +127,65 @@ class Business extends Model
         return $this->hasMany(Booking::class, 'business_id');
     }
 
+    public function members(): HasMany
+    {
+        return $this->hasMany(BusinessMember::class, 'business_id');
+    }
+
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(HotelRoom::class, 'business_id');
+    }
+
+    public function tables(): HasMany
+    {
+        return $this->hasMany(RestaurantTable::class, 'business_id');
+    }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(TransportVehicle::class, 'business_id');
+    }
+
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(AttractionTicket::class, 'business_id');
+    }
+
+    public function balance(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(BusinessBalance::class, 'business_id');
+    }
+
+    public function payouts(): HasMany
+    {
+        return $this->hasMany(Payout::class, 'business_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'business_id');
+    }
+
+    public function commissionTransactions(): HasMany
+    {
+        return $this->hasMany(CommissionTransaction::class, 'business_id');
+    }
+
+    public function isOwnerOrMember(User $user): bool
+    {
+        if ($this->owner_id === $user->id) {
+            return true;
+        }
+
+        return $this->members()->where('user_id', $user->id)->where('is_active', true)->exists();
+    }
+
+    public function getMemberForUser(User $user): ?BusinessMember
+    {
+        return $this->members()->where('user_id', $user->id)->where('is_active', true)->first();
+    }
+
     public function scopeApproved($query)
     {
         return $query->where('verification_status', 'approved');

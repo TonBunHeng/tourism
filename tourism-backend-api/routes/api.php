@@ -2,10 +2,16 @@
 
 use App\Http\Controllers\Api\Admin\AdminBookingController;
 use App\Http\Controllers\Api\Admin\AdminBusinessController;
+use App\Http\Controllers\Api\Admin\AdminCommissionController;
+use App\Http\Controllers\Api\Admin\AdminPaymentController;
+use App\Http\Controllers\Api\Admin\AdminPayoutController;
+use App\Http\Controllers\Api\Admin\AdminRefundController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Business\BusinessBookingController;
+use App\Http\Controllers\Api\Business\BusinessFinanceController;
 use App\Http\Controllers\Api\Business\BusinessOwnerController;
 use App\Http\Controllers\Api\Business\BusinessReportController;
+use App\Http\Controllers\Api\Business\BusinessStaffController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DeletionRequestController;
@@ -28,6 +34,7 @@ use App\Http\Controllers\Api\Travel\TravelAiChatController;
 use App\Http\Controllers\Api\Travel\TravelAuthController;
 use App\Http\Controllers\Api\Travel\TravelBookingController;
 use App\Http\Controllers\Api\Travel\TravelBusinessController;
+use App\Http\Controllers\Api\Travel\TravelPaymentController;
 use App\Http\Controllers\Api\Travel\TravelCategoryController;
 use App\Http\Controllers\Api\Travel\TravelContactController;
 use App\Http\Controllers\Api\Travel\TravelDeletionRequestController;
@@ -133,6 +140,7 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         // Businesses & Directory
         Route::get('/businesses', [TravelBusinessController::class, 'index']);
         Route::get('/businesses/{id}', [TravelBusinessController::class, 'show']);
+        Route::get('/businesses/{id}/inventory', [TravelBookingController::class, 'inventory']);
         Route::get('/businesses/{id}/services', [TravelBusinessController::class, 'services']);
         Route::get('/businesses/{id}/hours', [TravelBusinessController::class, 'hours']);
         Route::get('/businesses/{id}/gallery', [TravelBusinessController::class, 'gallery']);
@@ -196,6 +204,7 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
     Route::middleware('throttle:15,1')->group(function () {
         Route::post('/bookings', [TravelBookingController::class, 'store']);
         Route::post('/businesses/{id}/bookings', [TravelBookingController::class, 'store']);
+        Route::post('/payments/webhook', [TravelPaymentController::class, 'webhook']);
     });
 
     // Public Gallery View Recording (Strictly throttled to prevent view spoofing)
@@ -275,8 +284,16 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         Route::post('/bookings', [TravelBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::post('/businesses/{id}/bookings', [TravelBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/bookings/{id}', [TravelBookingController::class, 'show']);
+        Route::get('/bookings/{id}/voucher', [TravelBookingController::class, 'voucher']);
         Route::post('/bookings/{id}/cancel', [TravelBookingController::class, 'cancel']);
         Route::put('/bookings/{id}/cancel', [TravelBookingController::class, 'cancel']);
+        Route::post('/bookings/{id}/refund-request', [TravelBookingController::class, 'refundRequest']);
+
+        // Tourist Payments & Checkouts
+        Route::get('/payments', [TravelPaymentController::class, 'index']);
+        Route::post('/bookings/{id}/payments', [TravelPaymentController::class, 'initiate']);
+        Route::get('/payments/{id}', [TravelPaymentController::class, 'show']);
+        Route::post('/payments/{id}/verify', [TravelPaymentController::class, 'verify']);
 
         // Tourist AI Chat History (Constrained sessionId to alphanumeric/UUID/dash)
         Route::get('/ai/conversations', [TravelAiChatController::class, 'conversations']);
@@ -368,6 +385,21 @@ Route::prefix('business')
         Route::put('/bookings/{id}/complete', [BusinessBookingController::class, 'complete']);
         Route::patch('/bookings/{id}/status', [BusinessBookingController::class, 'updateStatus']);
         Route::put('/bookings/{id}/status', [BusinessBookingController::class, 'updateStatus']);
+        Route::post('/bookings/{id}/assign', [BusinessBookingController::class, 'assign']);
+        Route::put('/bookings/{id}/operational-status', [BusinessBookingController::class, 'updateOperationalStatus']);
+        Route::post('/bookings/verify-qr', [BusinessBookingController::class, 'verifyQr']);
+        Route::post('/bookings/{id}/refund-review', [BusinessBookingController::class, 'reviewRefund']);
+
+        // Staff Management
+        Route::get('/staff', [BusinessStaffController::class, 'index']);
+        Route::post('/staff', [BusinessStaffController::class, 'store']);
+        Route::put('/staff/{id}', [BusinessStaffController::class, 'update']);
+        Route::delete('/staff/{id}', [BusinessStaffController::class, 'destroy']);
+
+        // Financials & Payouts
+        Route::get('/finances', [BusinessFinanceController::class, 'overview']);
+        Route::get('/payouts', [BusinessFinanceController::class, 'payouts']);
+        Route::post('/payouts', [BusinessFinanceController::class, 'requestPayout']);
 
         // Reports & Export Analytics
         Route::get('/reports', [BusinessReportController::class, 'index']);
@@ -545,6 +577,25 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::put('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
         Route::patch('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
 
+        // Payments & Finance Monitoring
+        Route::get('/payments', [AdminPaymentController::class, 'index']);
+        Route::get('/financial-overview', [AdminPaymentController::class, 'financialOverview']);
+
+        // Payout Settlement Workflow
+        Route::get('/payouts', [AdminPayoutController::class, 'index']);
+        Route::post('/payouts/{id}/approve', [AdminPayoutController::class, 'approve']);
+        Route::post('/payouts/{id}/reject', [AdminPayoutController::class, 'reject']);
+
+        // Refund Moderation & Disputes
+        Route::get('/refunds', [AdminRefundController::class, 'index']);
+        Route::post('/refunds/{id}/approve', [AdminRefundController::class, 'approve']);
+        Route::post('/refunds/{id}/reject', [AdminRefundController::class, 'reject']);
+
+        // Commission Configurations
+        Route::get('/commissions', [AdminCommissionController::class, 'index']);
+        Route::post('/commissions', [AdminCommissionController::class, 'store']);
+        Route::put('/commissions/{id}', [AdminCommissionController::class, 'update']);
+
         // Accredited Tour Guides Management (Admin / Super Admin)
         Route::get('/guides', [AdminGuideController::class, 'index']);
         Route::get('/guides/{id}', [AdminGuideController::class, 'show']);
@@ -580,6 +631,18 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
             Route::post('/guides', [AdminGuideController::class, 'store']);
             Route::put('/guides/{id}', [AdminGuideController::class, 'update']);
             Route::delete('/guides/{id}', [AdminGuideController::class, 'destroy']);
+
+            Route::get('/payments', [AdminPaymentController::class, 'index']);
+            Route::get('/financial-overview', [AdminPaymentController::class, 'financialOverview']);
+            Route::get('/payouts', [AdminPayoutController::class, 'index']);
+            Route::post('/payouts/{id}/approve', [AdminPayoutController::class, 'approve']);
+            Route::post('/payouts/{id}/reject', [AdminPayoutController::class, 'reject']);
+            Route::get('/refunds', [AdminRefundController::class, 'index']);
+            Route::post('/refunds/{id}/approve', [AdminRefundController::class, 'approve']);
+            Route::post('/refunds/{id}/reject', [AdminRefundController::class, 'reject']);
+            Route::get('/commissions', [AdminCommissionController::class, 'index']);
+            Route::post('/commissions', [AdminCommissionController::class, 'store']);
+            Route::put('/commissions/{id}', [AdminCommissionController::class, 'update']);
         });
 
         // User Management & Activity Tracking (Strictly Admin / Super Admin)

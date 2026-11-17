@@ -5,21 +5,57 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Booking extends Model
 {
     use HasFactory;
 
+    // Platform Booking Statuses
+    public const STATUS_DRAFT = 'draft';
     public const STATUS_PENDING = 'pending';
+    public const STATUS_AWAITING_PAYMENT = 'awaiting_payment';
+    public const STATUS_PENDING_CONFIRMATION = 'pending_confirmation';
     public const STATUS_CONFIRMED = 'confirmed';
-    public const STATUS_CANCELLED = 'cancelled';
-    public const STATUS_COMPLETED = 'completed';
     public const STATUS_REJECTED = 'rejected';
+    public const STATUS_CANCELLED = 'cancelled';
+    public const STATUS_EXPIRED = 'expired';
+    public const STATUS_IN_PROGRESS = 'in_progress';
+    public const STATUS_COMPLETED = 'completed';
+    public const STATUS_REFUND_PENDING = 'refund_pending';
+    public const STATUS_REFUNDED = 'refunded';
 
+    // Payment Statuses
     public const PAYMENT_UNPAID = 'unpaid';
+    public const PAYMENT_PENDING = 'pending';
+    public const PAYMENT_PROCESSING = 'processing';
     public const PAYMENT_PAID = 'paid';
+    public const PAYMENT_PARTIALLY_PAID = 'partially_paid';
+    public const PAYMENT_FAILED = 'failed';
+    public const PAYMENT_EXPIRED = 'expired';
+    public const PAYMENT_CANCELLED = 'cancelled';
+    public const PAYMENT_REFUND_PENDING = 'refund_pending';
+    public const PAYMENT_PARTIALLY_REFUNDED = 'partially_refunded';
     public const PAYMENT_REFUNDED = 'refunded';
+
+    // Operational Statuses
+    public const OP_ASSIGNED = 'ASSIGNED';
+    public const OP_ACCEPTED = 'ACCEPTED';
+    public const OP_PREPARING = 'PREPARING';
+    public const OP_READY = 'READY';
+    public const OP_CHECKED_IN = 'CHECKED_IN';
+    public const OP_IN_PROGRESS = 'IN_PROGRESS';
+    public const OP_COMPLETED = 'COMPLETED';
+    public const OP_NO_SHOW = 'NO_SHOW';
+
+    // Booking Types
+    public const TYPE_HOTEL = 'hotel';
+    public const TYPE_RESTAURANT = 'restaurant';
+    public const TYPE_TOUR = 'tour';
+    public const TYPE_TRANSPORT = 'transport';
+    public const TYPE_ATTRACTION = 'attraction';
+    public const TYPE_GENERAL = 'general';
 
     protected $table = 'bookings';
 
@@ -27,18 +63,34 @@ class Booking extends Model
         'booking_reference',
         'user_id',
         'business_id',
+        'booking_type',
         'service_id',
         'customer_name',
         'customer_email',
         'customer_phone',
+        'pickup_location',
+        'dropoff_location',
         'booking_date',
         'booking_time',
+        'check_in_date',
+        'check_out_date',
         'number_of_guests',
+        'unit_count',
         'total_price',
+        'deposit_amount',
+        'paid_amount',
+        'remaining_balance',
         'currency',
         'status',
+        'operational_status',
         'payment_status',
         'special_requests',
+        'cancellation_policy',
+        'refundable_amount',
+        'cancellation_fee',
+        'qr_code_token',
+        'qr_scanned_at',
+        'qr_scanned_by',
         'rejection_reason',
         'cancellation_reason',
         'confirmed_at',
@@ -53,8 +105,18 @@ class Booking extends Model
             'business_id' => 'integer',
             'service_id' => 'integer',
             'booking_date' => 'date',
+            'check_in_date' => 'date',
+            'check_out_date' => 'date',
             'number_of_guests' => 'integer',
+            'unit_count' => 'integer',
             'total_price' => 'float',
+            'deposit_amount' => 'float',
+            'paid_amount' => 'float',
+            'remaining_balance' => 'float',
+            'refundable_amount' => 'float',
+            'cancellation_fee' => 'float',
+            'qr_scanned_by' => 'integer',
+            'qr_scanned_at' => 'datetime',
             'confirmed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -71,12 +133,15 @@ class Booking extends Model
             if (empty($booking->booking_reference)) {
                 $booking->booking_reference = self::generateUniqueReference();
             }
+            if (empty($booking->qr_code_token)) {
+                $booking->qr_code_token = self::generateUniqueQrToken();
+            }
+            if (!isset($booking->remaining_balance)) {
+                $booking->remaining_balance = max(0.00, (float) $booking->total_price - (float) ($booking->paid_amount ?? 0.00));
+            }
         });
     }
 
-    /**
-     * Generate unique reference code e.g. BK-20261005-AB12
-     */
     public static function generateUniqueReference(): string
     {
         $datePrefix = 'BK-' . date('Ymd') . '-';
@@ -88,6 +153,16 @@ class Booking extends Model
         return $reference;
     }
 
+    public static function generateUniqueQrToken(): string
+    {
+        do {
+            $token = 'AVBK-' . Str::random(32);
+        } while (static::where('qr_code_token', $token)->exists());
+
+        return $token;
+    }
+
+    // Relationships
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -108,73 +183,141 @@ class Booking extends Model
         return $this->belongsTo(BusinessService::class, 'service_id');
     }
 
-    public function scopePending($query)
+    public function payments(): HasMany
     {
-        return $query->where('status', self::STATUS_PENDING);
+        return $this->hasMany(Payment::class, 'booking_id');
     }
 
-    public function scopeConfirmed($query)
+    public function items(): HasMany
     {
-        return $query->where('status', self::STATUS_CONFIRMED);
+        return $this->hasMany(BookingItem::class, 'booking_id');
     }
 
-    public function scopeCancelled($query)
+    public function assignments(): HasMany
     {
-        return $query->where('status', self::STATUS_CANCELLED);
+        return $this->hasMany(BookingAssignment::class, 'booking_id');
     }
 
-    public function scopeCompleted($query)
+    public function statusHistory(): HasMany
     {
-        return $query->where('status', self::STATUS_COMPLETED);
+        return $this->hasMany(BookingStatusHistory::class, 'booking_id')->latest();
     }
 
-    public function scopeRejected($query)
+    public function invoices(): HasMany
     {
-        return $query->where('status', self::STATUS_REJECTED);
+        return $this->hasMany(Invoice::class, 'booking_id');
     }
 
-    public function isPending(): bool
+    public function refunds(): HasMany
     {
-        return $this->status === self::STATUS_PENDING;
+        return $this->hasMany(Refund::class, 'booking_id');
     }
 
-    public function isConfirmed(): bool
+    public function qrScanner(): BelongsTo
     {
-        return $this->status === self::STATUS_CONFIRMED;
+        return $this->belongsTo(User::class, 'qr_scanned_by');
     }
 
-    public function isCancelled(): bool
+    // Status transition logger
+    public function transitionToStatus(string $newStatus, ?int $userId = null, ?string $reason = null, array $meta = []): void
     {
-        return $this->status === self::STATUS_CANCELLED;
+        $oldStatus = $this->status;
+        $this->status = $newStatus;
+
+        if ($newStatus === self::STATUS_CONFIRMED) {
+            $this->confirmed_at = now();
+        } elseif ($newStatus === self::STATUS_CANCELLED) {
+            $this->cancelled_at = now();
+            if ($reason) $this->cancellation_reason = $reason;
+        } elseif ($newStatus === self::STATUS_COMPLETED) {
+            $this->completed_at = now();
+            $this->operational_status = self::OP_COMPLETED;
+        } elseif ($newStatus === self::STATUS_REJECTED) {
+            if ($reason) $this->rejection_reason = $reason;
+        }
+
+        $this->save();
+
+        BookingStatusHistory::create([
+            'booking_id' => $this->id,
+            'changed_by_user_id' => $userId,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'old_operational_status' => $this->operational_status,
+            'new_operational_status' => $this->operational_status,
+            'reason' => $reason,
+            'metadata' => $meta,
+        ]);
     }
 
-    public function isCompleted(): bool
+    // Operational status transition
+    public function transitionOperationalStatus(string $newOpStatus, ?int $userId = null, ?string $reason = null, array $meta = []): void
     {
-        return $this->status === self::STATUS_COMPLETED;
+        $oldOp = $this->operational_status;
+        $this->operational_status = $newOpStatus;
+
+        if ($newOpStatus === self::OP_COMPLETED && $this->status !== self::STATUS_COMPLETED) {
+            $this->status = self::STATUS_COMPLETED;
+            $this->completed_at = now();
+        }
+
+        $this->save();
+
+        BookingStatusHistory::create([
+            'booking_id' => $this->id,
+            'changed_by_user_id' => $userId,
+            'old_status' => $this->status,
+            'new_status' => $this->status,
+            'old_operational_status' => $oldOp,
+            'new_operational_status' => $newOpStatus,
+            'reason' => $reason,
+            'metadata' => $meta,
+        ]);
     }
 
-    public function isRejected(): bool
-    {
-        return $this->status === self::STATUS_REJECTED;
-    }
-
+    // Policy & Rules
     public function canBeCancelled(): bool
     {
-        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_CONFIRMED], true);
+        return !in_array($this->status, [
+            self::STATUS_CANCELLED,
+            self::STATUS_COMPLETED,
+            self::STATUS_REFUNDED,
+        ], true);
     }
 
     public function canBeConfirmed(): bool
     {
-        return $this->status === self::STATUS_PENDING;
+        return in_array($this->status, [
+            self::STATUS_PENDING,
+            self::STATUS_AWAITING_PAYMENT,
+            self::STATUS_PENDING_CONFIRMATION,
+        ], true);
     }
 
     public function canBeRejected(): bool
     {
-        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_CONFIRMED], true);
+        return in_array($this->status, [
+            self::STATUS_PENDING,
+            self::STATUS_PENDING_CONFIRMATION,
+            self::STATUS_AWAITING_PAYMENT,
+        ], true);
     }
 
     public function canBeCompleted(): bool
     {
-        return $this->status === self::STATUS_CONFIRMED;
+        return in_array($this->status, [
+            self::STATUS_CONFIRMED,
+            self::STATUS_IN_PROGRESS,
+        ], true);
+    }
+
+    public function isPaid(): bool
+    {
+        return in_array($this->payment_status, [self::PAYMENT_PAID], true);
+    }
+
+    public function isDepositPaid(): bool
+    {
+        return in_array($this->payment_status, [self::PAYMENT_PARTIALLY_PAID, self::PAYMENT_PAID], true);
     }
 }

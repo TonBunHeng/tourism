@@ -13,7 +13,14 @@ import {
   DollarSign,
   Users,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  QrCode,
+  UserPlus,
+  ShieldCheck,
+  AlertTriangle,
+  UserCheck,
+  Compass,
+  Car
 } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
 import { useAlert } from '../../context/AlertContext';
@@ -24,6 +31,7 @@ import Badge from '../../components/common/Badge';
 import Pagination from '../../components/common/Pagination';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
+import QrScannerModal from '../../components/business/QrScannerModal';
 
 export default function BusinessBookings() {
   const { selectedBusiness } = useOutletContext();
@@ -34,6 +42,22 @@ export default function BusinessBookings() {
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0, per_page: 15 });
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // QR Scanner Modal
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+
+  // Staff Assignment State
+  const [assigningBooking, setAssigningBooking] = useState(null);
+  const [staffList, setStaffList] = useState([]);
+  const [selectedStaffId, setSelectedStaffId] = useState('');
+  const [assignmentRole, setAssignmentRole] = useState('tour_guide');
+  const [assignmentNotes, setAssignmentNotes] = useState('');
+  const [isSubmittingAssignment, setIsSubmittingAssignment] = useState(false);
+
+  // Refund Review State
+  const [reviewingRefundBooking, setReviewingRefundBooking] = useState(null);
+  const [refundRejectionReason, setRefundRejectionReason] = useState('');
+  const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
 
   // Filters
   const [localSearch, setLocalSearch] = useState('');
@@ -151,6 +175,94 @@ export default function BusinessBookings() {
     }
   };
 
+  const handleOpenAssignment = async (booking) => {
+    setAssigningBooking(booking);
+    setAssignmentNotes('');
+    setAssignmentRole(booking.booking_type === 'transport' ? 'driver' : 'tour_guide');
+    try {
+      const res = await businessOwnerService.getStaff();
+      if (res?.success) {
+        const staff = res.data?.members || res.data || [];
+        setStaffList(staff);
+        if (staff.length > 0) setSelectedStaffId(String(staff[0].user_id || staff[0].id));
+      }
+    } catch {
+      setStaffList([]);
+    }
+  };
+
+  const handleSubmitAssignment = async (e) => {
+    e.preventDefault();
+    if (!selectedStaffId) {
+      showError('Please select a staff member to assign.');
+      return;
+    }
+    setIsSubmittingAssignment(true);
+    try {
+      const res = await businessOwnerService.assignStaff(assigningBooking.id, {
+        staff_user_id: Number(selectedStaffId),
+        assignment_role: assignmentRole,
+        notes: assignmentNotes.trim() || undefined,
+      });
+      if (res?.success) {
+        showSuccess('Staff member assigned to booking successfully.');
+        setAssigningBooking(null);
+        fetchBookings(page, false, true);
+      } else {
+        showError(res?.message || 'Failed to assign staff.');
+      }
+    } catch (err) {
+      showError(err?.message || 'Unable to assign staff.');
+    } finally {
+      setIsSubmittingAssignment(false);
+    }
+  };
+
+  const handleUpdateOperationalStatus = async (bookingId, newStatus) => {
+    try {
+      const res = await businessOwnerService.updateOperationalStatus(bookingId, newStatus);
+      if (res?.success) {
+        showSuccess(`Operational status updated to "${newStatus.replace(/_/g, ' ')}".`);
+        fetchBookings(page, false, true);
+      } else {
+        showError(res?.message || 'Failed to update operational status.');
+      }
+    } catch (err) {
+      showError(err?.message || 'Unable to update operational status.');
+    }
+  };
+
+  const handleOpenRefundReview = (booking) => {
+    setReviewingRefundBooking(booking);
+    setRefundRejectionReason('');
+  };
+
+  const handleReviewRefundDecision = async (action) => {
+    if (action === 'reject' && !refundRejectionReason.trim()) {
+      showError('Please enter a rejection reason.');
+      return;
+    }
+
+    setIsSubmittingRefund(true);
+    try {
+      const res = await businessOwnerService.reviewRefund(reviewingRefundBooking.id, {
+        action,
+        rejection_reason: action === 'reject' ? refundRejectionReason.trim() : undefined,
+      });
+      if (res?.success) {
+        showSuccess(`Refund claim ${action === 'approve' ? 'approved' : 'rejected'}.`);
+        setReviewingRefundBooking(null);
+        fetchBookings(page, false, true);
+      } else {
+        showError(res?.message || 'Failed to process refund decision.');
+      }
+    } catch (err) {
+      showError(err?.message || 'Unable to process refund.');
+    } finally {
+      setIsSubmittingRefund(false);
+    }
+  };
+
   const resetFilters = () => {
     setLocalSearch('');
     setStatusFilter('');
@@ -233,6 +345,15 @@ export default function BusinessBookings() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              title="Scan customer voucher pass QR code"
+            >
+              <QrCode size={15} />
+              <span>Scan QR Pass</span>
+            </button>
             <button
               type="button"
               onClick={() => fetchBookings(page, true)}
@@ -393,92 +514,180 @@ export default function BusinessBookings() {
                   <th className="py-3 px-4">Guest Details</th>
                   <th className="py-3 px-4">Service</th>
                   <th className="py-3 px-4">Visit Date</th>
-                  <th className="py-3 px-4">Party & Total</th>
-                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Payment</th>
+                  <th className="py-3 px-4">Assigned Staff</th>
+                  <th className="py-3 px-4">Operational Status</th>
                   <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-300">
-                {bookings.map((b) => (
-                  <tr key={b.id} className="hover:bg-gray-50/70 dark:hover:bg-zinc-800/50 transition-colors">
-                    <td className="py-3.5 px-4 sm:px-6 font-mono font-bold text-gray-900 dark:text-white">
-                      #{b.booking_reference || b.id}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-gray-900 dark:text-white">
-                        {b.customer_name || 'Visitor'}
-                      </div>
-                      <div className="text-[11px] text-gray-400 dark:text-zinc-500 truncate max-w-[150px]">
-                        {b.customer_email || b.customer_phone || 'Direct Customer'}
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 font-medium text-gray-800 dark:text-zinc-200 max-w-[180px] truncate">
-                      {b.service?.name || b.place?.name || b.business?.name || 'Tour Service'}
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div>{b.booking_date}</div>
-                      {b.booking_time && <div className="text-[11px] text-gray-400">{b.booking_time}</div>}
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div>{b.guests_count || 1} guest(s)</div>
-                      <div className="font-bold text-gray-900 dark:text-white">
-                        ${Number(b.total_amount || 0).toFixed(2)}
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <Badge variant={getStatusBadgeVariant(b.status)}>
-                        {b.status}
-                      </Badge>
-                    </td>
-
-                    <td className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        {b.status === 'pending' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleConfirm(b.id)}
-                              className="px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleReject(b.id)}
-                              className="px-2.5 py-1 rounded-sm border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium text-xs transition cursor-pointer"
-                            >
-                              Decline
-                            </button>
-                          </>
+                {bookings.map((b) => {
+                  const assigned = b.assignments?.[0];
+                  return (
+                    <tr key={b.id} className="hover:bg-gray-50/70 dark:hover:bg-zinc-800/50 transition-colors">
+                      <td className="py-3.5 px-4 sm:px-6 font-mono font-bold text-gray-900 dark:text-white">
+                        #{b.booking_reference || b.id}
+                        {b.booking_type && (
+                          <div className="text-[10px] text-blue-600 dark:text-blue-400 uppercase font-semibold">
+                            {b.booking_type}
+                          </div>
                         )}
+                      </td>
 
-                        {b.status === 'confirmed' && (
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-gray-900 dark:text-white">
+                          {b.customer_name || 'Visitor'}
+                        </div>
+                        <div className="text-[11px] text-gray-400 dark:text-zinc-500 truncate max-w-[150px]">
+                          {b.customer_email || b.customer_phone || 'Direct Customer'}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 font-medium text-gray-800 dark:text-zinc-200 max-w-[180px] truncate">
+                        {b.service?.name || b.place?.name || b.business?.name || 'Tour Service'}
+                        {b.unit_count > 1 && (
+                          <div className="text-[10px] text-slate-400">Qty: {b.unit_count}</div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="font-semibold">{b.check_in_date || b.booking_date}</div>
+                        {(b.check_out_date || b.booking_time) && (
+                          <div className="text-[11px] text-gray-400">
+                            {b.check_out_date ? `To: ${b.check_out_date}` : `@ ${b.booking_time}`}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="font-bold text-gray-900 dark:text-white">
+                          ${Number(b.total_amount || b.total_price || 0).toFixed(2)}
+                        </div>
+                        <div className="mt-0.5">
+                          {b.payment_status === 'paid' ? (
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
+                              Paid
+                            </span>
+                          ) : b.payment_status === 'refunded' ? (
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold uppercase bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400">
+                              Refunded
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400">
+                              {b.payment_status || 'Unpaid'}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        {assigned ? (
+                          <div className="text-[11px]">
+                            <span className="font-bold text-slate-900 dark:text-white block">
+                              {assigned.staff_user?.name || assigned.staff?.name || 'Staff Member'}
+                            </span>
+                            <span className="text-slate-400 capitalize">{assigned.assignment_role?.replace('_', ' ')}</span>
+                          </div>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => handleComplete(b.id)}
-                            className="px-2.5 py-1 rounded-sm bg-[#003E83] hover:bg-[#002e62] text-white font-medium text-xs transition cursor-pointer"
+                            onClick={() => handleOpenAssignment(b)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 cursor-pointer"
                           >
-                            Complete
+                            <UserPlus size={12} />
+                            <span>Assign Staff</span>
                           </button>
                         )}
+                      </td>
 
-                        <button
-                          type="button"
-                          onClick={() => setActiveBooking(b)}
-                          className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-500 hover:text-gray-900 dark:hover:text-white transition cursor-pointer"
-                          title="View Full Booking"
-                        >
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      <td className="py-3.5 px-4">
+                        <div className="space-y-1">
+                          <Badge variant={getStatusBadgeVariant(b.status)}>
+                            {b.status}
+                          </Badge>
+                          {b.status === 'confirmed' && (
+                            <select
+                              value={b.operational_status || 'ready'}
+                              onChange={(e) => handleUpdateOperationalStatus(b.id, e.target.value)}
+                              className="block w-full text-[10px] py-0.5 px-1 rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300"
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="ready">Ready</option>
+                              <option value="checked_in">Checked In</option>
+                              <option value="in_progress">In Progress</option>
+                              <option value="completed">Completed</option>
+                              <option value="no_show">No Show</option>
+                            </select>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                          {b.status === 'refund_pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenRefundReview(b)}
+                              className="px-2.5 py-1 rounded-sm bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1"
+                              title="Review Tourist Refund Claim"
+                            >
+                              <AlertTriangle size={12} />
+                              <span>Review Refund</span>
+                            </button>
+                          )}
+
+                          {b.status === 'pending' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleConfirm(b.id)}
+                                className="px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition cursor-pointer"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReject(b.id)}
+                                className="px-2.5 py-1 rounded-sm border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium text-xs transition cursor-pointer"
+                              >
+                                Decline
+                              </button>
+                            </>
+                          )}
+
+                          {b.status === 'confirmed' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenAssignment(b)}
+                                className="p-1 rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+                                title="Assign Guide or Driver"
+                              >
+                                <UserPlus size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleComplete(b.id)}
+                                className="px-2.5 py-1 rounded-sm bg-[#003E83] hover:bg-[#002e62] text-white font-medium text-xs transition cursor-pointer"
+                              >
+                                Complete
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveBooking(b)}
+                            className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-500 hover:text-gray-900 dark:hover:text-white transition cursor-pointer"
+                            title="View Full Booking"
+                          >
+                            <ChevronRight size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -627,6 +836,187 @@ export default function BusinessBookings() {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QR Scanner Modal */}
+      <QrScannerModal
+        isOpen={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        onScanSuccess={() => fetchBookings(page, false, true)}
+      />
+
+      {/* Staff Assignment Modal */}
+      {assigningBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
+          <div className="w-full max-w-md rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <UserPlus size={16} className="text-[#002D62] dark:text-blue-400" />
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  Assign Staff to #{assigningBooking.booking_reference}
+                </h3>
+              </div>
+              <button onClick={() => setAssigningBooking(null)} className="cursor-pointer">
+                <X size={16} className="text-slate-400" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitAssignment} className="space-y-3.5">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                  Select Team Member <span className="text-red-500">*</span>
+                </label>
+                <select
+                  required
+                  value={selectedStaffId}
+                  onChange={(e) => setSelectedStaffId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                >
+                  <option value="">Choose Staff Member</option>
+                  {staffList.map((s) => (
+                    <option key={s.id} value={s.user_id || s.id}>
+                      {s.user?.name || s.name} ({s.business_role?.replace('_', ' ')})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                  Assignment Role
+                </label>
+                <select
+                  value={assignmentRole}
+                  onChange={(e) => setAssignmentRole(e.target.value)}
+                  className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                >
+                  <option value="tour_guide">Tour Guide</option>
+                  <option value="driver">Driver / Chauffeur</option>
+                  <option value="hotel_staff">Hotel Concierge</option>
+                  <option value="restaurant_staff">Restaurant Server</option>
+                  <option value="service_host">Lead Host</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                  Operational Notes & Instructions
+                </label>
+                <textarea
+                  rows={2}
+                  value={assignmentNotes}
+                  onChange={(e) => setAssignmentNotes(e.target.value)}
+                  placeholder="e.g. Meet at hotel lobby at 8:00 AM sharp with Angkor Pass..."
+                  className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAssigningBooking(null)}
+                  className="px-3 py-1.5 rounded-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingAssignment || !selectedStaffId}
+                  className="px-4 py-1.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {isSubmittingAssignment ? 'Assigning...' : 'Confirm Assignment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Refund Review Modal */}
+      {reviewingRefundBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
+          <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={18} className="text-purple-600" />
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  Review Tourist Cancellation Refund
+                </h3>
+              </div>
+              <button onClick={() => setReviewingRefundBooking(null)} className="cursor-pointer">
+                <X size={16} className="text-slate-400" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-purple-50 dark:bg-purple-950/30 rounded-sm border border-purple-200 dark:border-purple-800/40 space-y-2 text-slate-700 dark:text-zinc-300">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Booking Ref:</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">{reviewingRefundBooking.booking_reference}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Customer:</span>
+                <span className="font-bold">{reviewingRefundBooking.customer_name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Paid Amount:</span>
+                <span className="font-bold text-emerald-600">${Number(reviewingRefundBooking.paid_amount || reviewingRefundBooking.total_amount).toFixed(2)} USD</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Est. Refundable Amount:</span>
+                <span className="font-extrabold text-purple-700 dark:text-purple-400 text-sm">
+                  ${Number(reviewingRefundBooking.refundable_amount || reviewingRefundBooking.paid_amount || 0).toFixed(2)} USD
+                </span>
+              </div>
+              {reviewingRefundBooking.refunds?.[0]?.reason && (
+                <div className="pt-2 border-t border-purple-200 dark:border-purple-800">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Customer Claim Reason:</span>
+                  <p className="italic">{reviewingRefundBooking.refunds[0].reason}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-bold text-slate-700 dark:text-zinc-300">
+                Rejection Reason (Required only if declining refund)
+              </label>
+              <textarea
+                rows={2}
+                value={refundRejectionReason}
+                onChange={(e) => setRefundRejectionReason(e.target.value)}
+                placeholder="Explain why this refund is declined (e.g. service was already delivered or cancelled less than 24h)..."
+                className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setReviewingRefundBooking(null)}
+                className="px-3 py-1.5 rounded-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Close
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={isSubmittingRefund}
+                  onClick={() => handleReviewRefundDecision('reject')}
+                  className="px-3.5 py-1.5 rounded-sm bg-rose-600 hover:bg-rose-700 text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  Decline Refund
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmittingRefund}
+                  onClick={() => handleReviewRefundDecision('approve')}
+                  className="px-4 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {isSubmittingRefund ? 'Processing...' : 'Approve Refund'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

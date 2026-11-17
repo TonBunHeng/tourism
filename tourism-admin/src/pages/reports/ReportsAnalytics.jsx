@@ -16,7 +16,10 @@ import {
   ChevronDown,
   TrendingUp,
   Database,
-  Server
+  Server,
+  DollarSign,
+  ArrowUpRight,
+  CreditCard
 } from 'lucide-react';
 import {
   ComposedChart,
@@ -40,6 +43,9 @@ import eventService from '../../services/eventService';
 import userService from '../../services/userService';
 import reviewService from '../../services/reviewService';
 import categoryService from '../../services/categoryService';
+import bookingService from '../../services/bookingService';
+import paymentService from '../../services/paymentService';
+import payoutService from '../../services/payoutService';
 import reportService from '../../services/reportService';
 import { getPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
@@ -69,6 +75,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
   const [datasets, setDatasets] = useState(() => {
     if (initialDatasets && typeof initialDatasets === 'object') {
       return {
+        payments: Array.isArray(initialDatasets.payments) ? initialDatasets.payments : [],
+        payouts: Array.isArray(initialDatasets.payouts) ? initialDatasets.payouts : [],
+        bookings: Array.isArray(initialDatasets.bookings) ? initialDatasets.bookings : [],
         places: Array.isArray(initialDatasets.places) ? initialDatasets.places : [],
         events: Array.isArray(initialDatasets.events) ? initialDatasets.events : [],
         users: Array.isArray(initialDatasets.users) ? initialDatasets.users : [],
@@ -78,6 +87,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
     }
     if (cachedFromReports) {
       return {
+        payments: cachedFromReports.payments || [],
+        payouts: cachedFromReports.payouts || [],
+        bookings: cachedFromReports.bookings || [],
         places: cachedFromReports.places || [],
         events: cachedFromReports.events || [],
         users: cachedFromReports.users || [],
@@ -86,6 +98,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
       };
     }
     return {
+      payments: [],
+      payouts: [],
+      bookings: [],
       places: [],
       events: [],
       users: [],
@@ -98,6 +113,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
   useEffect(() => {
     if (initialDatasets && typeof initialDatasets === 'object') {
       setDatasets({
+        payments: Array.isArray(initialDatasets.payments) ? initialDatasets.payments : [],
+        payouts: Array.isArray(initialDatasets.payouts) ? initialDatasets.payouts : [],
+        bookings: Array.isArray(initialDatasets.bookings) ? initialDatasets.bookings : [],
         places: Array.isArray(initialDatasets.places) ? initialDatasets.places : [],
         events: Array.isArray(initialDatasets.events) ? initialDatasets.events : [],
         users: Array.isArray(initialDatasets.users) ? initialDatasets.users : [],
@@ -108,12 +126,15 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
       const loadAllData = async () => {
         setIsLoading(true);
         try {
-          const [placesRes, eventsRes, usersRes, reviewsRes, categoriesRes] = await Promise.allSettled([
+          const [placesRes, eventsRes, usersRes, reviewsRes, categoriesRes, bookingsRes, paymentsRes, payoutsRes] = await Promise.allSettled([
             placeService.getPlaces({ per_page: 100 }),
             eventService.getEvents({ per_page: 100 }),
             userService.getUsers({ per_page: 100 }),
             reviewService.getReviews({ per_page: 100 }),
-            categoryService.getCategories({ per_page: 100 })
+            categoryService.getCategories({ per_page: 100 }),
+            bookingService.getBookings({ per_page: 100 }),
+            paymentService.getPayments({ per_page: 100 }),
+            payoutService.getPayouts({ per_page: 100 })
           ]);
 
           const extractArray = (resVal) => {
@@ -121,6 +142,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
             if (Array.isArray(resVal)) return resVal;
             if (Array.isArray(resVal.data)) return resVal.data;
             if (Array.isArray(resVal.data?.data)) return resVal.data.data;
+            if (Array.isArray(resVal.data?.bookings)) return resVal.data.bookings;
+            if (Array.isArray(resVal.data?.payments)) return resVal.data.payments;
+            if (Array.isArray(resVal.data?.payouts)) return resVal.data.payouts;
             return [];
           };
 
@@ -129,6 +153,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
           const rawUsers = usersRes.status === 'fulfilled' ? extractArray(usersRes.value) : [];
           const rawReviews = reviewsRes.status === 'fulfilled' ? extractArray(reviewsRes.value) : [];
           const rawCategories = categoriesRes.status === 'fulfilled' ? extractArray(categoriesRes.value) : [];
+          const rawBookings = bookingsRes.status === 'fulfilled' ? extractArray(bookingsRes.value) : [];
+          const rawPayments = paymentsRes.status === 'fulfilled' ? extractArray(paymentsRes.value) : [];
+          const rawPayouts = payoutsRes.status === 'fulfilled' ? extractArray(payoutsRes.value) : [];
 
           const formattedPlaces = rawPlaces.map(p => ({
             id: p.id,
@@ -188,7 +215,43 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
             type: 'Category'
           }));
 
+          const formattedBookings = rawBookings.map(b => ({
+            id: b.id,
+            booking_code: b.booking_code || `BK-${b.id}`,
+            service_name: b.service?.name || b.service_name || 'Experience',
+            total_price: Number(b.total_price || 0),
+            status: b.status || 'Unknown',
+            createdAt: b.created_at ? String(b.created_at).split('T')[0] : null,
+            date: b.booking_date || (b.created_at ? String(b.created_at).split('T')[0] : null),
+            type: 'Booking'
+          }));
+
+          const formattedPayments = rawPayments.map(p => ({
+            id: p.id,
+            payment_reference: p.payment_reference || `PAY-${p.id}`,
+            amount: Number(p.amount || 0),
+            payment_method: String(p.payment_method || 'KHQR').toUpperCase(),
+            status: p.status || 'Unknown',
+            createdAt: p.paid_at ? String(p.paid_at).split('T')[0] : (p.created_at ? String(p.created_at).split('T')[0] : null),
+            date: p.paid_at ? String(p.paid_at).split('T')[0] : (p.created_at ? String(p.created_at).split('T')[0] : null),
+            type: 'Payment'
+          }));
+
+          const formattedPayouts = rawPayouts.map(po => ({
+            id: po.id,
+            payout_reference: po.settlement_reference || po.payout_reference || `PO-${po.id}`,
+            amount: Number(po.amount || 0),
+            bank_name: po.bank_name || 'Bank Transfer',
+            status: po.status || 'Unknown',
+            createdAt: po.created_at ? String(po.created_at).split('T')[0] : null,
+            date: po.created_at ? String(po.created_at).split('T')[0] : null,
+            type: 'Payout'
+          }));
+
           setDatasets({
+            payments: formattedPayments,
+            payouts: formattedPayouts,
+            bookings: formattedBookings,
             places: formattedPlaces,
             events: formattedEvents,
             users: formattedUsers,
@@ -223,6 +286,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
       });
   }, [timeframe, selectedDataset, statusFilter]);
 
+  const payments = useMemo(() => (Array.isArray(datasets.payments) ? datasets.payments : []), [datasets.payments]);
+  const payouts = useMemo(() => (Array.isArray(datasets.payouts) ? datasets.payouts : []), [datasets.payouts]);
+  const bookings = useMemo(() => (Array.isArray(datasets.bookings) ? datasets.bookings : []), [datasets.bookings]);
   const places = useMemo(() => (Array.isArray(datasets.places) ? datasets.places : []), [datasets.places]);
   const events = useMemo(() => (Array.isArray(datasets.events) ? datasets.events : []), [datasets.events]);
   const users = useMemo(() => (Array.isArray(datasets.users) ? datasets.users : []), [datasets.users]);
@@ -232,14 +298,17 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
   // Current dataset items based on selection
   const currentDatasetItems = useMemo(() => {
     switch (selectedDataset) {
+      case 'payments': return payments;
+      case 'payouts': return payouts;
+      case 'bookings': return bookings;
       case 'places': return places;
       case 'events': return events;
       case 'users': return users;
       case 'reviews': return reviews;
       case 'categories': return categories;
-      default: return [...places, ...events, ...users, ...reviews, ...categories];
+      default: return [...payments, ...payouts, ...bookings, ...places, ...events, ...users, ...reviews, ...categories];
     }
-  }, [selectedDataset, places, events, users, reviews, categories]);
+  }, [selectedDataset, payments, payouts, bookings, places, events, users, reviews, categories]);
 
   // Filter items by status and timeframe
   const filteredItems = useMemo(() => {
@@ -293,7 +362,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
   }, [currentDatasetItems, statusFilter, timeframe]);
 
   const totalRecords = filteredItems.length;
-  const globalTotalRecords = places.length + events.length + users.length + reviews.length + categories.length;
+  const globalTotalRecords = payments.length + payouts.length + bookings.length + places.length + events.length + users.length + reviews.length + categories.length;
 
   // Active items and operational breakdown calculation
   const { activeCount, activePct, pendingCount, archivedCount } = useMemo(() => {
@@ -304,7 +373,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
     let archived = 0;
     itemsToCheck.forEach(item => {
       const s = (item.status || 'active').toLowerCase();
-      if (s === 'active' || s === 'published' || s === 'approved') {
+      if (s === 'active' || s === 'published' || s === 'approved' || s === 'paid' || s === 'completed' || s === 'confirmed') {
         active += 1;
       } else if (s === 'pending' || s === 'upcoming') {
         pending += 1;
@@ -398,7 +467,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
 
       itemsInBucket.forEach(item => {
         const s = (item.status || 'active').toLowerCase();
-        if (s === 'active' || s === 'published' || s === 'approved') {
+        if (s === 'active' || s === 'published' || s === 'approved' || s === 'paid' || s === 'completed' || s === 'confirmed') {
           active += 1;
         } else {
           other += 1;
@@ -426,22 +495,40 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
 
   // Composition Breakdown
   const compositionData = useMemo(() => {
-    const palette = ['bg-[#003E83]', 'bg-rose-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-cyan-500'];
-    const fillColors = ['#003E83', '#f43f5e', '#10b981', '#f59e0b', '#a855f7', '#06b6d4'];
+    const palette = ['bg-emerald-500', 'bg-cyan-500', 'bg-[#003E83]', 'bg-purple-500', 'bg-amber-500', 'bg-rose-500', 'bg-indigo-500', 'bg-slate-500'];
+    const fillColors = ['#10b981', '#06b6d4', '#003E83', '#a855f7', '#f59e0b', '#f43f5e', '#6366f1', '#64748b'];
 
     if (selectedDataset === 'ALL') {
       const total = globalTotalRecords || 1;
       return [
-        { name: t('reports.datasetPlaces', 'Places & Attractions'), count: places.length, percentage: Math.round((places.length / total) * 100), color: palette[0], fillColor: fillColors[0] },
-        { name: t('reports.datasetEvents', 'Events & Festivals'), count: events.length, percentage: Math.round((events.length / total) * 100), color: palette[1], fillColor: fillColors[1] },
-        { name: t('reports.datasetUsers', 'Users & Accounts'), count: users.length, percentage: Math.round((users.length / total) * 100), color: palette[2], fillColor: fillColors[2] },
-        { name: t('reports.datasetReviews', 'Ratings & Reviews'), count: reviews.length, percentage: Math.round((reviews.length / total) * 100), color: palette[3], fillColor: fillColors[3] },
-        { name: t('reports.datasetCategories', 'Categories'), count: categories.length, percentage: Math.round((categories.length / total) * 100), color: palette[4], fillColor: fillColors[4] }
+        { name: t('reports.datasetPayments', 'Payments & Revenue'), count: payments.length, percentage: Math.round((payments.length / total) * 100), color: palette[0], fillColor: fillColors[0] },
+        { name: t('reports.datasetBookings', 'Bookings & Reservations'), count: bookings.length, percentage: Math.round((bookings.length / total) * 100), color: palette[1], fillColor: fillColors[1] },
+        { name: t('reports.datasetPlaces', 'Places & Attractions'), count: places.length, percentage: Math.round((places.length / total) * 100), color: palette[2], fillColor: fillColors[2] },
+        { name: t('reports.datasetEvents', 'Events & Festivals'), count: events.length, percentage: Math.round((events.length / total) * 100), color: palette[3], fillColor: fillColors[3] },
+        { name: t('reports.datasetUsers', 'Users & Accounts'), count: users.length, percentage: Math.round((users.length / total) * 100), color: palette[4], fillColor: fillColors[4] },
+        { name: t('reports.datasetReviews', 'Ratings & Reviews'), count: reviews.length, percentage: Math.round((reviews.length / total) * 100), color: palette[5], fillColor: fillColors[5] },
+        { name: t('reports.datasetPayouts', 'Payout Settlements'), count: payouts.length, percentage: Math.round((payouts.length / total) * 100), color: palette[6], fillColor: fillColors[6] },
+        { name: t('reports.datasetCategories', 'Categories'), count: categories.length, percentage: Math.round((categories.length / total) * 100), color: palette[7], fillColor: fillColors[7] }
       ].filter(item => item.count > 0);
     }
 
     const map = {};
-    if (selectedDataset === 'places') {
+    if (selectedDataset === 'payments') {
+      payments.forEach(p => {
+        const key = p.payment_method || 'KHQR';
+        map[key] = (map[key] || 0) + 1;
+      });
+    } else if (selectedDataset === 'payouts') {
+      payouts.forEach(po => {
+        const key = po.bank_name || po.status || 'Bank Settlement';
+        map[key] = (map[key] || 0) + 1;
+      });
+    } else if (selectedDataset === 'bookings') {
+      bookings.forEach(b => {
+        const key = b.status || 'Active';
+        map[key] = (map[key] || 0) + 1;
+      });
+    } else if (selectedDataset === 'places') {
       places.forEach(p => {
         const key = p.category || 'General';
         map[key] = (map[key] || 0) + 1;
@@ -476,7 +563,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
       color: palette[idx % palette.length],
       fillColor: fillColors[idx % fillColors.length]
     }));
-  }, [selectedDataset, globalTotalRecords, places, events, users, reviews, categories, currentDatasetItems, t]);
+  }, [selectedDataset, globalTotalRecords, payments, payouts, bookings, places, events, users, reviews, categories, currentDatasetItems, t]);
 
   // Operational Status Breakdown Data (for Donut Hub)
   const statusBreakdownData = useMemo(() => {
@@ -496,40 +583,162 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
     setStatusFilter('ALL');
   };
 
-  const stats = [
-    {
-      label: t('reports.kpiTotalIngested', 'Total Ingested Records'),
-      value: totalRecords.toLocaleString(),
-      subtext: t('reports.subtextTotalIngested', { count: globalTotalRecords.toLocaleString() }, `${globalTotalRecords.toLocaleString()} global records in DB`),
-      icon: FileText,
-      color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]',
-      bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'
-    },
-    {
-      label: t('reports.kpiActiveRecords', 'Active System Records'),
-      value: `${activePct}%`,
-      subtext: t('reports.subtextActiveRecords', { count: activeCount.toLocaleString() }, `${activeCount.toLocaleString()} active/published entities`),
-      icon: CheckCircle2,
-      color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
-      bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
-    },
-    {
-      label: t('reports.kpiQualityIndex', 'Dataset Quality Index'),
-      value: `${avgScore} ★`,
-      subtext: t('reports.subtextQualityIndex', 'Average destination & feedback rating'),
-      icon: Star,
-      color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
-      bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
-    },
-    {
-      label: t('reports.kpiSchemaScope', 'Database Schema Scope'),
-      value: t('reports.valueSchemaScope', { count: Object.keys(datasets).length }, `${Object.keys(datasets).length} Tables`),
-      subtext: t('reports.subtextSchemaScope', 'Places, Events, Users, Reviews, Categories'),
-      icon: Layers,
-      color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
-      bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
+  const stats = useMemo(() => {
+    if (selectedDataset === 'payments') {
+      const totalAmount = payments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const paidAmount = payments
+        .filter(item => ['paid', 'active', 'completed', 'confirmed'].includes(String(item.status || '').toLowerCase()))
+        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      return [
+        {
+          label: t('reports.statGrossVolume', 'Gross Payment Volume'),
+          value: `$${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: `${payments.length} transactions processed`,
+          icon: DollarSign,
+          color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
+          bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
+        },
+        {
+          label: t('reports.statSettledRevenue', 'Settled Platform Revenue'),
+          value: `$${paidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: `${activePct}% clearance & settlement rate`,
+          icon: CheckCircle2,
+          color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]',
+          bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'
+        },
+        {
+          label: 'Platform Commission (~10%)',
+          value: `$${Number(apiAnalytics?.overview?.total_commission || (paidAmount * 0.1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: 'Net operational platform commission',
+          icon: TrendingUp,
+          color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
+          bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
+        },
+        {
+          label: 'Active Transactions',
+          value: `${activeCount} / ${payments.length}`,
+          subtext: 'Paid & verified transactions',
+          icon: CreditCard,
+          color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
+          bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
+        }
+      ];
     }
-  ];
+
+    if (selectedDataset === 'payouts') {
+      const totalAmount = payouts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const disbursedAmount = payouts
+        .filter(item => ['approved', 'completed', 'active'].includes(String(item.status || '').toLowerCase()))
+        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      return [
+        {
+          label: t('reports.statTotalPayouts', 'Total Settlement Capital'),
+          value: `$${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: `${payouts.length} settlement requests`,
+          icon: DollarSign,
+          color: 'text-indigo-600 dark:text-indigo-400',
+          bg: 'bg-indigo-50 dark:bg-indigo-950/50'
+        },
+        {
+          label: t('reports.statDisbursedPayouts', 'Disbursed to Businesses'),
+          value: `$${disbursedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: `${activePct}% approved & transferred`,
+          icon: CheckCircle2,
+          color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
+          bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
+        },
+        {
+          label: 'Pending Requests',
+          value: `${pendingCount}`,
+          subtext: 'Awaiting administrative sign-off',
+          icon: ArrowUpRight,
+          color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
+          bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
+        },
+        {
+          label: 'Settlement Efficiency',
+          value: `${activePct}%`,
+          subtext: 'Disbursed settlement speed',
+          icon: Activity,
+          color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
+          bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
+        }
+      ];
+    }
+
+    // Default global stats (with financial summary if server API provided overview)
+    if (apiAnalytics?.overview?.total_revenue !== undefined) {
+      return [
+        {
+          label: t('reports.kpiTotalIngested', 'Total Ingested Records'),
+          value: (apiAnalytics.overview.total_ingested || totalRecords).toLocaleString(),
+          subtext: `${globalTotalRecords.toLocaleString()} global records in DB`,
+          icon: FileText,
+          color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]',
+          bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'
+        },
+        {
+          label: 'Gross Payment Volume',
+          value: `$${Number(apiAnalytics.overview.total_revenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: `${apiAnalytics.overview.total_payments || payments.length} tourist transactions`,
+          icon: DollarSign,
+          color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
+          bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
+        },
+        {
+          label: 'Platform Net Commission',
+          value: `$${Number(apiAnalytics.overview.total_commission || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: 'Calculated platform revenue fee',
+          icon: TrendingUp,
+          color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
+          bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
+        },
+        {
+          label: 'Disbursed to Businesses',
+          value: `$${Number(apiAnalytics.overview.total_payouts_disbursed || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          subtext: `${apiAnalytics.overview.total_payouts || payouts.length} partner settlements`,
+          icon: ArrowUpRight,
+          color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
+          bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
+        }
+      ];
+    }
+
+    return [
+      {
+        label: t('reports.kpiTotalIngested', 'Total Ingested Records'),
+        value: totalRecords.toLocaleString(),
+        subtext: t('reports.subtextTotalIngested', { count: globalTotalRecords.toLocaleString() }, `${globalTotalRecords.toLocaleString()} global records in DB`),
+        icon: FileText,
+        color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]',
+        bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'
+      },
+      {
+        label: t('reports.kpiActiveRecords', 'Active System Records'),
+        value: `${activePct}%`,
+        subtext: t('reports.subtextActiveRecords', { count: activeCount.toLocaleString() }, `${activeCount.toLocaleString()} active/published entities`),
+        icon: CheckCircle2,
+        color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
+        bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
+      },
+      {
+        label: t('reports.kpiQualityIndex', 'Dataset Quality Index'),
+        value: `${avgScore} ★`,
+        subtext: t('reports.subtextQualityIndex', 'Average destination & feedback rating'),
+        icon: Star,
+        color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
+        bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
+      },
+      {
+        label: t('reports.kpiSchemaScope', 'Database Schema Scope'),
+        value: t('reports.valueSchemaScope', { count: Object.keys(datasets).length }, `${Object.keys(datasets).length} Core Tables`),
+        subtext: t('reports.subtextSchemaScope', 'Places, Events, Users, Reviews, Categories'),
+        icon: Layers,
+        color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
+        bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
+      }
+    ];
+  }, [selectedDataset, payments, payouts, totalRecords, globalTotalRecords, activeCount, activePct, pendingCount, avgScore, apiAnalytics, datasets, t]);
 
   return (
     <div className="flex flex-col">
@@ -609,6 +818,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
                 className="appearance-none w-full sm:w-auto pl-3.5 pr-8 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent cursor-pointer shadow-xs"
               >
                 <option value="ALL">{t('reports.datasetAll', 'All Datasets (Global)')}</option>
+                <option value="payments">{t('reports.datasetPayments', 'Payments & Revenue')}</option>
+                <option value="payouts">{t('reports.datasetPayouts', 'Payout Settlements')}</option>
+                <option value="bookings">{t('reports.datasetBookings', 'Bookings & Reservations')}</option>
                 <option value="places">{t('reports.datasetPlaces', 'Places & Attractions')}</option>
                 <option value="events">{t('reports.datasetEvents', 'Events & Festivals')}</option>
                 <option value="users">{t('reports.datasetUsers', 'Users & Accounts')}</option>

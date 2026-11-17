@@ -50,6 +50,8 @@ import BusinessReviews from '../pages/business-owner/Reviews';
 import BusinessReports from '../pages/business-owner/Reports';
 import BusinessNotifications from '../pages/business-owner/Notifications';
 import BusinessSettings from '../pages/business-owner/Settings';
+import BusinessStaff from '../pages/business-owner/Staff';
+import BusinessPayouts from '../pages/business-owner/Payouts';
 import OAuthCallbackHandler from '../components/common/OAuthCallbackHandler';
 import { setPageTitle } from '../utils/PagesTitle';
 
@@ -122,8 +124,10 @@ export default function AppRoutes() {
                 <Route path="/business/profile" element={<BusinessProfile />} />
                 <Route path="/business/listings" element={<Listings />} />
                 <Route path="/business/bookings" element={<BusinessBookings />} />
+                <Route path="/business/staff" element={<BusinessStaff />} />
                 <Route path="/business/availability" element={<Availability />} />
                 <Route path="/business/reviews" element={<BusinessReviews />} />
+                <Route path="/business/payouts" element={<BusinessPayouts />} />
                 <Route path="/business/reports" element={<BusinessReports />} />
                 <Route path="/business/notifications" element={<BusinessNotifications />} />
                 <Route path="/business/settings" element={<BusinessSettings />} />

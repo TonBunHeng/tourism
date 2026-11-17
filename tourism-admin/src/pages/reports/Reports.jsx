@@ -13,11 +13,13 @@ import reviewService from '../../services/reviewService';
 import categoryService from '../../services/categoryService';
 import bookingService from '../../services/bookingService';
 import tourService from '../../services/tourService';
+import paymentService from '../../services/paymentService';
+import payoutService from '../../services/payoutService';
 import { useSearch } from '../../context/SearchContext';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
 
-const VALID_TABS = ['all', 'places', 'events', 'tours', 'bookings', 'users', 'reviews', 'categories'];
+const VALID_TABS = ['all', 'payments', 'payouts', 'bookings', 'places', 'events', 'tours', 'users', 'reviews', 'categories'];
 
 const safeStr = (val, fallback = '') => {
   if (val === null || val === undefined) return fallback;
@@ -54,10 +56,12 @@ export default function Reports() {
   useEffect(() => {
     const tabPlaceholders = {
       all: t('reports.searchAllPlaceholder', 'Search all records across platform...'),
+      payments: t('reports.searchPaymentsPlaceholder', 'Search payments & revenue report...'),
+      payouts: t('reports.searchPayoutsPlaceholder', 'Search business payouts report...'),
+      bookings: t('reports.searchBookingsPlaceholder', 'Search bookings report...'),
       places: t('reports.searchPlacesPlaceholder', 'Search places report...'),
       events: t('reports.searchEventsPlaceholder', 'Search events report...'),
       tours: t('reports.searchToursPlaceholder', 'Search tours report...'),
-      bookings: t('reports.searchBookingsPlaceholder', 'Search bookings report...'),
       users: t('reports.searchUsersPlaceholder', 'Search users report...'),
       reviews: t('reports.searchReviewsPlaceholder', 'Search reviews report...'),
       categories: t('reports.searchCategoriesPlaceholder', 'Search categories report...')
@@ -80,10 +84,12 @@ export default function Reports() {
 
   const [datasets, setDatasets] = useState(() => getPageCache('reports_datasets') || {
     all: [],
+    payments: [],
+    payouts: [],
+    bookings: [],
     places: [],
     events: [],
     tours: [],
-    bookings: [],
     users: [],
     reviews: [],
     categories: []
@@ -94,14 +100,16 @@ export default function Reports() {
       setIsLoading(true);
     }
     try {
-      const [placesRes, eventsRes, usersRes, reviewsRes, categoriesRes, bookingsRes, toursRes] = await Promise.allSettled([
+      const [placesRes, eventsRes, usersRes, reviewsRes, categoriesRes, bookingsRes, toursRes, paymentsRes, payoutsRes] = await Promise.allSettled([
         placeService.getPlaces({ per_page: 100, all: true }),
         eventService.getEvents({ per_page: 100, all: true }),
         userService.getUsers({ per_page: 100, all: true }),
         reviewService.getReviews({ per_page: 100, all: true }),
         categoryService.getCategories({ per_page: 100, all: true }),
         bookingService.getBookings({ per_page: 100, all: true }),
-        tourService.getTours({ per_page: 100, all: true })
+        tourService.getTours({ per_page: 100, all: true }),
+        paymentService.getPayments({ per_page: 100, all: true }),
+        payoutService.getPayouts({ per_page: 100, all: true })
       ]);
 
       const extractArray = (resVal) => {
@@ -111,6 +119,8 @@ export default function Reports() {
         if (Array.isArray(resVal.data?.data)) return resVal.data.data;
         if (Array.isArray(resVal.data?.bookings)) return resVal.data.bookings;
         if (Array.isArray(resVal.data?.tours)) return resVal.data.tours;
+        if (Array.isArray(resVal.data?.payments)) return resVal.data.payments;
+        if (Array.isArray(resVal.data?.payouts)) return resVal.data.payouts;
         return [];
       };
 
@@ -121,6 +131,8 @@ export default function Reports() {
       const rawCategories = categoriesRes.status === 'fulfilled' ? extractArray(categoriesRes.value) : [];
       const rawBookings = bookingsRes.status === 'fulfilled' ? extractArray(bookingsRes.value) : [];
       const rawTours = toursRes.status === 'fulfilled' ? extractArray(toursRes.value) : [];
+      const rawPayments = paymentsRes.status === 'fulfilled' ? extractArray(paymentsRes.value) : [];
+      const rawPayouts = payoutsRes.status === 'fulfilled' ? extractArray(payoutsRes.value) : [];
 
       // 1. Formatted Places
       const formattedPlaces = rawPlaces.filter(Boolean).map(p => {
@@ -282,12 +294,75 @@ export default function Reports() {
         };
       });
 
+      // 8. Formatted Payments & Revenue
+      const formattedPayments = rawPayments.filter(Boolean).map(p => {
+        const ref = safeStr(p.payment_reference || (p.id ? `PAY-${p.id}` : null), 'N/A');
+        const bCode = safeStr(p.booking?.booking_code || p.booking_code, 'N/A');
+        const cName = safeStr(p.customer?.name || p.user?.name || p.customer_name, 'Guest Traveler');
+        const bName = safeStr(p.business?.name || p.booking?.business?.name || p.business_name, 'Angkor Tourism Partner');
+        const sName = safeStr(p.booking?.service?.name || p.service_name, 'Tourism Experience');
+        const method = safeStr(p.payment_method || 'KHQR', 'KHQR').toUpperCase();
+        const amt = Number(p.amount) || 0;
+        const pDate = safeDateStr(p.paid_at || p.created_at);
+        const rawStatus = String(p.status || '').toLowerCase();
+        const normStatus = rawStatus === 'paid' ? 'Active' : (rawStatus === 'pending' ? 'Pending' : safeStr(p.status, 'Unknown'));
+        return {
+          id: p.id,
+          entityType: 'Payment',
+          payment_reference: ref,
+          booking_code: bCode,
+          customer_name: cName,
+          business_name: bName,
+          service_name: sName,
+          payment_method: method,
+          amount: amt,
+          currency: p.currency || 'USD',
+          status: normStatus,
+          rawStatus: p.status,
+          date: pDate,
+          createdAt: pDate,
+          primaryName: `Payment #${ref}`,
+          secondaryDetail: `${method} • $${amt.toFixed(2)} (${cName})`,
+        };
+      });
+
+      // 9. Formatted Payout Settlements
+      const formattedPayouts = rawPayouts.filter(Boolean).map(po => {
+        const ref = safeStr(po.settlement_reference || po.payout_reference || (po.id ? `PO-${po.id}` : null), 'N/A');
+        const bName = safeStr(po.business?.name || po.business_name, 'Partner Business');
+        const amt = Number(po.amount) || 0;
+        const poDate = safeDateStr(po.created_at);
+        const rawStatus = String(po.status || '').toLowerCase();
+        const normStatus = ['approved', 'completed'].includes(rawStatus) ? 'Active' : (rawStatus === 'pending' ? 'Pending' : safeStr(po.status, 'Unknown'));
+        const bankName = safeStr(po.bank_name, 'ABA Bank / KHQR');
+        const accName = safeStr(po.bank_account_name, 'Merchant Account');
+        const accNum = safeStr(po.bank_account_number, 'N/A');
+        return {
+          id: po.id,
+          entityType: 'Payout',
+          payout_reference: ref,
+          business_name: bName,
+          amount: amt,
+          bank_name: bankName,
+          account_name: accName,
+          account_number: accNum,
+          status: normStatus,
+          rawStatus: po.status,
+          date: poDate,
+          createdAt: poDate,
+          primaryName: `Payout #${ref}`,
+          secondaryDetail: `${bName} • $${amt.toFixed(2)} (${bankName})`,
+        };
+      });
+
       // Master Consolidated Dataset (All records united across platform)
       const combinedAll = [
+        ...formattedPayments,
+        ...formattedPayouts,
+        ...formattedBookings,
         ...formattedPlaces,
         ...formattedEvents,
         ...formattedTours,
-        ...formattedBookings,
         ...formattedUsers,
         ...formattedReviews,
         ...formattedCategories
@@ -302,10 +377,12 @@ export default function Reports() {
 
       const newDatasets = {
         all: combinedAll,
+        payments: formattedPayments,
+        payouts: formattedPayouts,
+        bookings: formattedBookings,
         places: formattedPlaces,
         events: formattedEvents,
         tours: formattedTours,
-        bookings: formattedBookings,
         users: formattedUsers,
         reviews: formattedReviews,
         categories: formattedCategories
@@ -432,6 +509,12 @@ export default function Reports() {
           r.status || 'Unknown',
           r.date || r.createdAt || r.startDate || 'N/A'
         ]);
+      } else if (activeTab === 'payments') {
+        headers = ['ID', 'Payment Ref', 'Booking Code', 'Customer', 'Partner Business', 'Method', 'Amount ($)', 'Status', 'Date'];
+        rows = filteredData.map(r => [r.id, r.payment_reference, r.booking_code, r.customer_name, r.business_name, r.payment_method, `$${Number(r.amount || 0).toFixed(2)}`, r.status, r.date]);
+      } else if (activeTab === 'payouts') {
+        headers = ['ID', 'Payout Ref', 'Partner Business', 'Bank / Gateway', 'Account Name', 'Amount ($)', 'Status', 'Settlement Date'];
+        rows = filteredData.map(r => [r.id, r.payout_reference, r.business_name, r.bank_name, r.account_name, `$${Number(r.amount || 0).toFixed(2)}`, r.status, r.date]);
       } else if (activeTab === 'places') {
         headers = ['ID', 'Place Name', 'Category', 'Province', 'Rating', 'Reviews', 'Status', 'Created Date'];
         rows = filteredData.map(r => [r.id, r.name, r.category, r.province, r.rating, r.reviews, r.status, r.createdAt]);
@@ -521,6 +604,35 @@ export default function Reports() {
               'Category / Detail': r.secondaryDetail || r.category || r.destination || r.role || '',
               'Status': r.status || 'Unknown',
               'Date': r.date || r.createdAt || r.startDate || ''
+            }))
+          },
+          {
+            name: 'Payments & Revenue',
+            data: (datasets.payments || []).map(p => ({
+              'Payment ID': p.id,
+              'Payment Reference': p.payment_reference,
+              'Booking Code': p.booking_code,
+              'Customer Name': p.customer_name,
+              'Partner Business': p.business_name,
+              'Payment Method': p.payment_method,
+              'Amount ($)': p.amount,
+              'Currency': p.currency,
+              'Status': p.status,
+              'Payment Date': p.date
+            }))
+          },
+          {
+            name: 'Payout Settlements',
+            data: (datasets.payouts || []).map(po => ({
+              'Payout ID': po.id,
+              'Payout Reference': po.payout_reference,
+              'Business Partner': po.business_name,
+              'Bank Name': po.bank_name,
+              'Account Name': po.account_name,
+              'Account Number': po.account_number,
+              'Disbursed Amount ($)': po.amount,
+              'Settlement Status': po.status,
+              'Request Date': po.date
             }))
           },
           {
@@ -682,6 +794,8 @@ export default function Reports() {
         activeCount={activeCount}
         avgRating={avgRating || '4.9'}
         totalExports={totalExports}
+        activeTab={activeTab}
+        data={filteredData}
       />
 
       <ReportsTable
