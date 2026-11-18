@@ -19,7 +19,9 @@ import {
   CheckCircle2,
   AlertCircle,
   ChevronDown,
-  Plus
+  Plus,
+  Users,
+  DollarSign,
 } from 'lucide-react';
 import BusinessLogoutAlert from './BusinessLogoutAlert';
 import ManageBusinessModal from './ManageBusinessModal';
