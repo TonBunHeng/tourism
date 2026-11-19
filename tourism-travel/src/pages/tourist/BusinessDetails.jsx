@@ -39,6 +39,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { setPageTitle } from '../../utils/PagesTitle';
 import CheckoutModal from '../../components/booking/CheckoutModal';
 import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
+import ModalPortal from '../../components/common/ModalPortal';
 
 export default function BusinessDetails() {
   const { id } = useParams();
@@ -123,7 +124,7 @@ export default function BusinessDetails() {
       travelService.getBusinessEvents(id),
       travelService.getBusinessReviews(id),
       travelService.getBusinessGallery(id),
-      travelService.getServiceInventory(id),
+      travelService.getBusinessInventory(id),
     ])
       .then(([bRes, sRes, hRes, pRes, eRes, rRes, gRes, invRes]) => {
         if (bRes.status === 'fulfilled' && bRes.value?.success) {
@@ -890,7 +891,8 @@ export default function BusinessDetails() {
 
       {/* Booking Modal */}
       {isBookingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsBookingModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-xl rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
@@ -1353,6 +1355,7 @@ export default function BusinessDetails() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Checkout Modal (KHQR Bakong, ABA PayWay, Cards) */}
@@ -1384,7 +1387,8 @@ export default function BusinessDetails() {
 
       {/* Review Modal */}
       {isReviewModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsReviewModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>
@@ -1458,24 +1462,27 @@ export default function BusinessDetails() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Lightbox Modal */}
       {activePhoto && (
-        <div 
-          onClick={() => setActivePhoto(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md cursor-pointer"
-        >
-          <div className="relative max-w-4xl max-h-[90vh]">
-            <img src={activePhoto} alt="Photo" className="max-w-full max-h-[85vh] object-contain rounded-sm" />
-            <button
-              onClick={() => setActivePhoto(null)}
-              className="absolute -top-10 right-0 p-2 text-white hover:text-slate-300"
-            >
-              <X size={24} />
-            </button>
+        <ModalPortal onClose={() => setActivePhoto(null)}>
+          <div 
+            onClick={() => setActivePhoto(null)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md cursor-pointer"
+          >
+            <div className="relative max-w-4xl max-h-[90vh]">
+              <img src={activePhoto} alt="Photo" className="max-w-full max-h-[85vh] object-contain rounded-sm" />
+              <button
+                onClick={() => setActivePhoto(null)}
+                className="absolute -top-10 right-0 p-2 text-white hover:text-slate-300"
+              >
+                <X size={24} />
+              </button>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

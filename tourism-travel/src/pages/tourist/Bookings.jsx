@@ -26,6 +26,7 @@ import realtimeHub from '../../utils/realtimeHub';
 import CheckoutModal from '../../components/booking/CheckoutModal';
 import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
 import RefundRequestModal from '../../components/booking/RefundRequestModal';
+import ModalPortal from '../../components/common/ModalPortal';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -398,7 +399,8 @@ export default function Bookings() {
 
       {/* Write Experience Review Modal */}
       {selectedBookingForReview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setSelectedBookingForReview(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>
@@ -465,11 +467,13 @@ export default function Bookings() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Booking Details Modal */}
       {activeBookingDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setActiveBookingDetails(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>
@@ -516,6 +520,7 @@ export default function Bookings() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Checkout Modal */}

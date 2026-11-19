@@ -13,6 +13,7 @@ import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
+import ModalPortal from '../../components/common/ModalPortal';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -238,7 +239,8 @@ export default function Galleries() {
 
       {/* Lightbox Modal */}
       {activePhoto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-alert-backdrop">
+        <ModalPortal onClose={() => setActivePhoto(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-alert-backdrop">
           <div className="relative max-w-4xl w-full bg-zinc-950 border border-zinc-800 rounded-sm overflow-hidden shadow-2xl flex flex-col md:flex-row">
             <button
               onClick={() => setActivePhoto(null)}
@@ -342,6 +344,7 @@ export default function Galleries() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

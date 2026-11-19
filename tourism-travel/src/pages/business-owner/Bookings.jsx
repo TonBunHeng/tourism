@@ -32,6 +32,7 @@ import Pagination from '../../components/common/Pagination';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
 import QrScannerModal from '../../components/business/QrScannerModal';
+import ModalPortal from '../../components/common/ModalPortal';
 
 export default function BusinessBookings() {
   const { selectedBusiness } = useOutletContext();
@@ -710,10 +711,11 @@ export default function BusinessBookings() {
 
       {/* Booking Details Modal */}
       {activeBooking && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
-          onClick={() => setActiveBooking(null)}
-        >
+        <ModalPortal onClose={() => setActiveBooking(null)}>
+          <div
+            className="fixed inset-0 z-[9990] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            onClick={() => setActiveBooking(null)}
+          >
           <div
             className="bg-white dark:bg-zinc-900 rounded-sm shadow-2xl border border-gray-200 dark:border-zinc-800 max-w-lg w-full p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
@@ -839,6 +841,7 @@ export default function BusinessBookings() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* QR Scanner Modal */}
@@ -850,7 +853,8 @@ export default function BusinessBookings() {
 
       {/* Staff Assignment Modal */}
       {assigningBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setAssigningBooking(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-md rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
@@ -933,11 +937,13 @@ export default function BusinessBookings() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Refund Review Modal */}
       {reviewingRefundBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setReviewingRefundBooking(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
@@ -1020,6 +1026,7 @@ export default function BusinessBookings() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

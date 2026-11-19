@@ -14,6 +14,7 @@ import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
+import ModalPortal from '../../components/common/ModalPortal';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
 
@@ -256,7 +257,8 @@ export default function BusinessReviews() {
 
       {/* Reply Modal */}
       {replyingReview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
+        <ModalPortal onClose={() => setReplyingReview(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
               <h3 className="text-base font-bold text-gray-900 dark:text-white">
@@ -309,6 +311,7 @@ export default function BusinessReviews() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

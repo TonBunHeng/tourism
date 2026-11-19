@@ -119,6 +119,10 @@ export const travelService = {
     return await api.get(`/businesses/${id}/inventory`);
   },
 
+  async getServiceInventory(id) {
+    return await this.getBusinessInventory(id);
+  },
+
   async postBusinessReview(id, data) {
     return await api.post(`/businesses/${id}/reviews`, data);
   },

@@ -8,6 +8,7 @@ import travelService from '../../services/travelService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
+import ModalPortal from '../../components/common/ModalPortal';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -164,7 +165,8 @@ export default function Events() {
 
       {/* Event Details Modal */}
       {activeEventDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setActiveEventDetails(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-6">
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-zinc-800 pb-4">
               <div>
@@ -206,6 +208,7 @@ export default function Events() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

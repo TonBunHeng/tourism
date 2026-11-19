@@ -22,6 +22,7 @@ import {
   MapPin
 } from 'lucide-react';
 import logoImg from '../../assets/images/tourism_logo.png';
+import ModalPortal from './ModalPortal';
 import MarkdownMessage from './MarkdownMessage';
 import WeatherCard from '../chat/WeatherCard';
 import ItineraryCard from '../chat/ItineraryCard';
@@ -378,7 +379,6 @@ export default function AngkorGenieFloatingWidget() {
     setMessages([]);
     setIsMenuOpen(false);
     setFeedbackMap({});
-    setTopicsRotationIndex(0);
   };
 
   const handleOpenFullScreen = () => {
@@ -478,7 +478,7 @@ export default function AngkorGenieFloatingWidget() {
     <>
       {/* Floating Action Button */}
       {!isOpen && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-40">
           <button
             type="button"
             onClick={() => setIsOpen(true)}
@@ -505,7 +505,7 @@ export default function AngkorGenieFloatingWidget() {
       {/* Floating Drawer / Card Widget */}
       {isOpen && (
         <div 
-          className="fixed bottom-5 right-5 z-50 w-[94vw] sm:w-[460px] md:w-[480px] h-[640px] max-h-[88vh] bg-[#f8fafc] dark:bg-[#18181b] rounded-sm shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] border border-slate-200 dark:border-zinc-800 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 font-sans text-zinc-900 dark:text-zinc-100"
+          className="fixed bottom-5 right-5 z-40 w-[94vw] sm:w-[460px] md:w-[480px] h-[640px] max-h-[88vh] bg-[#f8fafc] dark:bg-[#18181b] rounded-sm shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] border border-slate-200 dark:border-zinc-800 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 font-sans text-zinc-900 dark:text-zinc-100"
         >
           {/* Header */}
           <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-zinc-800 flex items-center justify-between bg-white dark:bg-zinc-900 shrink-0">
@@ -977,7 +977,8 @@ export default function AngkorGenieFloatingWidget() {
 
       {/* Weather & Currency Tools Modal */}
       {showToolsModal && (
-        <div className="fixed inset-0 z-60 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <ModalPortal onClose={() => setShowToolsModal(false)}>
+          <div className="fixed inset-0 z-[9990] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
@@ -1124,6 +1125,7 @@ export default function AngkorGenieFloatingWidget() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </>
   );

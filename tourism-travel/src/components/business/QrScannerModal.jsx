@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, QrCode, CheckCircle2, AlertTriangle, Search, Clock, User, ShieldCheck, MapPin, Sparkles } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
 import { useAlert } from '../../context/AlertContext';
@@ -45,8 +46,8 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
     setVerificationError(null);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
+  return createPortal(
+    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
       <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-[#002D62] text-white">
@@ -212,6 +213,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

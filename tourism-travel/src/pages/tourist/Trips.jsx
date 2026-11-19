@@ -15,6 +15,7 @@ import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
+import ModalPortal from '../../components/common/ModalPortal';
 
 export default function Trips() {
   const { showSuccess, showError, showConfirm } = useAlert();
@@ -396,7 +397,8 @@ export default function Trips() {
 
       {/* Active Trip Detail Modal (Day-by-Day Timeline) */}
       {activeTrip && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setActiveTrip(null)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-3xl rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-zinc-800 pb-4">
               <div>
@@ -529,11 +531,13 @@ export default function Trips() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Create Trip Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsCreateModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>
@@ -679,11 +683,13 @@ export default function Trips() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Add Itinerary Activity Modal */}
       {isAddActivityModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsAddActivityModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-md rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>
@@ -794,6 +800,7 @@ export default function Trips() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

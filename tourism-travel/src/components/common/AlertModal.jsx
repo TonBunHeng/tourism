@@ -105,7 +105,7 @@ export default function AlertModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-alert-backdrop">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-alert-backdrop">
       <div 
         className="w-full max-w-sm rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup flex flex-col items-center text-center relative"
         role="dialog"

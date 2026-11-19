@@ -259,6 +259,15 @@ export const businessOwnerService = {
     return await businessApi.post('/bookings/verify-qr', { qr_code_token: token });
   },
 
+  async assignStaff(bookingId, data) {
+    return await businessApi.post(`/bookings/${bookingId}/assign`, data);
+  },
+
+  async reviewRefund(bookingId, data) {
+    const payload = typeof data === 'object' ? data : { action: data };
+    return await businessApi.post(`/bookings/${bookingId}/refund-review`, payload);
+  },
+
   async reviewRefundRequest(bookingId, action = 'approve', rejectionReason = '') {
     return await businessApi.post(`/bookings/${bookingId}/refund-review`, {
       action,

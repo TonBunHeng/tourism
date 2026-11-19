@@ -22,6 +22,7 @@ import { useSearch } from '../../context/SearchContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
+import ModalPortal from '../../components/common/ModalPortal';
 
 export default function Listings() {
   const { selectedBusiness } = useOutletContext();
@@ -719,7 +720,8 @@ export default function Listings() {
 
       {/* SERVICE MODAL */}
       {isServiceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsServiceModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
               <div>
@@ -841,11 +843,13 @@ export default function Listings() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* PROMOTION MODAL */}
       {isPromoModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsPromoModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
               <div>
@@ -967,11 +971,13 @@ export default function Listings() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* EVENT MODAL */}
       {isEventModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsEventModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
               <div>
@@ -1077,6 +1083,7 @@ export default function Listings() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

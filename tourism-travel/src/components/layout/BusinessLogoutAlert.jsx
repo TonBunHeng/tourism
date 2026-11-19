@@ -47,7 +47,7 @@ export default function BusinessLogoutAlert({ isOpen, onClose, onLogout }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-alert-backdrop"
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-alert-backdrop"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

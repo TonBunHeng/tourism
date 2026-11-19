@@ -22,6 +22,7 @@ import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
+import ModalPortal from '../../components/common/ModalPortal';
 import { setPageTitle } from '../../utils/PagesTitle';
 
 const ROLE_OPTIONS = [
@@ -379,7 +380,8 @@ export default function Staff() {
 
       {/* Add / Edit Staff Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/40">
               <div className="flex items-center gap-2">
@@ -493,6 +495,7 @@ export default function Staff() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Badge from '../../components/common/Badge';
+import ModalPortal from '../../components/common/ModalPortal';
 import { setPageTitle } from '../../utils/PagesTitle';
 
 export default function DestinationDetails() {
@@ -549,7 +550,8 @@ export default function DestinationDetails() {
 
       {/* Booking Modal */}
       {isBookingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsBookingModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-start sm:items-center justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup">
             <div className="flex items-start justify-between mb-4 pb-3 border-b border-slate-100 dark:border-zinc-800">
               <div>
@@ -652,11 +654,13 @@ export default function DestinationDetails() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Write Review Modal */}
       {isReviewModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsReviewModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup">
             <div className="flex items-start justify-between mb-4 pb-3 border-b border-slate-100 dark:border-zinc-800">
               <div>
@@ -747,11 +751,13 @@ export default function DestinationDetails() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Add to Trip Modal */}
       {isAddToTripModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
+        <ModalPortal onClose={() => setIsAddToTripModalOpen(false)}>
+          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
           <div className="w-full max-w-md rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>
@@ -835,6 +841,7 @@ export default function DestinationDetails() {
             )}
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

@@ -113,8 +113,9 @@ Route::middleware($aiThrottle)->group(function () {
 $travelReadThrottle = app()->environment('local') ? 'throttle:1000,1' : 'throttle:300,1';
 $travelAuthThrottle = app()->environment('local') ? 'throttle:1000,1' : 'throttle:60,1';
 $travelOAuthThrottle = app()->environment('local') ? 'throttle:1000,1' : 'throttle:120,1';
+$travelWriteThrottle = app()->environment('local') ? 'throttle:1000,1' : 'throttle:60,1';
 
-Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuthThrottle, $travelOAuthThrottle, $aiThrottle) {
+Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuthThrottle, $travelOAuthThrottle, $travelWriteThrottle, $aiThrottle) {
 
     // 1.1 Public Authentication (Rate-Limited against Brute Force)
     Route::middleware($travelAuthThrottle)->group(function () {
@@ -201,7 +202,7 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
     });
 
     // Public Booking Submissions (For both authenticated tourists and guest travelers)
-    Route::middleware('throttle:15,1')->group(function () {
+    Route::middleware($travelWriteThrottle)->group(function () {
         Route::post('/bookings', [TravelBookingController::class, 'store']);
         Route::post('/businesses/{id}/bookings', [TravelBookingController::class, 'store']);
         Route::post('/payments/webhook', [TravelPaymentController::class, 'webhook']);
@@ -231,7 +232,7 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
     });
 
     // 1.12 Authenticated Tourist Endpoints (Sanctum Auth)
-    Route::middleware(['auth:sanctum', $travelAuthThrottle])->group(function () {
+    Route::middleware(['auth:sanctum', $travelAuthThrottle])->group(function () use ($travelWriteThrottle) {
 
         // Tourist Profile & Password Management
         Route::get('/auth/me', [TravelAuthController::class, 'me']);
@@ -242,7 +243,7 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         Route::delete('/auth/avatar', [TravelAuthController::class, 'deleteAvatar']);
 
         // Tourist Business Review
-        Route::post('/businesses/{id}/reviews', [TravelBusinessController::class, 'storeReview'])->middleware('throttle:10,1');
+        Route::post('/businesses/{id}/reviews', [TravelBusinessController::class, 'storeReview'])->middleware($travelWriteThrottle);
 
         // Tourist Gallery Interactions
         Route::post('/galleries/{id}/comments', [TravelGalleryController::class, 'storeComment'])->middleware('throttle:15,1');
@@ -253,7 +254,7 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         Route::post('/galleries/{id}/likes', [TravelGalleryController::class, 'toggleLike']);
 
         // Tourist Reviews
-        Route::post('/reviews', [TravelReviewController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('/reviews', [TravelReviewController::class, 'store'])->middleware($travelWriteThrottle);
         Route::put('/reviews/{id}', [TravelReviewController::class, 'update']);
         Route::delete('/reviews/{id}', [TravelReviewController::class, 'destroy']);
 
@@ -281,8 +282,8 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
 
         // Tourist Bookings with Businesses
         Route::get('/bookings', [TravelBookingController::class, 'index']);
-        Route::post('/bookings', [TravelBookingController::class, 'store'])->middleware('throttle:10,1');
-        Route::post('/businesses/{id}/bookings', [TravelBookingController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('/bookings', [TravelBookingController::class, 'store'])->middleware($travelWriteThrottle);
+        Route::post('/businesses/{id}/bookings', [TravelBookingController::class, 'store'])->middleware($travelWriteThrottle);
         Route::get('/bookings/{id}', [TravelBookingController::class, 'show']);
         Route::get('/bookings/{id}/voucher', [TravelBookingController::class, 'voucher']);
         Route::post('/bookings/{id}/cancel', [TravelBookingController::class, 'cancel']);
