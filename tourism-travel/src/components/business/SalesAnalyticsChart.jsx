@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 
 /**
- * Calculates human-friendly integer tick intervals for Y-axis
+ * Calculates human-friendly integer tick intervals for Y-axis (identical to ReportsAnalytics)
  */
 function getNiceYAxis(maxValue, isCurrency = false) {
   if (maxValue <= 0) {
@@ -40,34 +40,6 @@ function getNiceYAxis(maxValue, isCurrency = false) {
   return { max, step, ticks };
 }
 
-/**
- * Generates an SVG path for a donut slice arc
- */
-function describeArc(cx, cy, innerR, outerR, startAngle, endAngle) {
-  const toRad = Math.PI / 180;
-  const startRad = (startAngle - 90) * toRad;
-  const endRad = (endAngle - 90) * toRad;
-
-  const x1 = cx + outerR * Math.cos(startRad);
-  const y1 = cy + outerR * Math.sin(startRad);
-  const x2 = cx + outerR * Math.cos(endRad);
-  const y2 = cy + outerR * Math.sin(endRad);
-
-  const x3 = cx + innerR * Math.cos(endRad);
-  const y3 = cy + innerR * Math.sin(endRad);
-  const x4 = cx + innerR * Math.cos(startRad);
-  const y4 = cy + innerR * Math.sin(startRad);
-
-  const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
-  return [
-    'M', x1.toFixed(1), y1.toFixed(1),
-    'A', outerR, outerR, 0, largeArc, 1, x2.toFixed(1), y2.toFixed(1),
-    'L', x3.toFixed(1), y3.toFixed(1),
-    'A', innerR, innerR, 0, largeArc, 0, x4.toFixed(1), y4.toFixed(1),
-    'Z'
-  ].join(' ');
-}
-
 export default function SalesAnalyticsChart({
   trends = [],
   timeframe = 'this_month',
@@ -83,7 +55,7 @@ export default function SalesAnalyticsChart({
   const [hoveredBarIndex, setHoveredBarIndex] = useState(null);
   const [hoveredSliceIndex, setHoveredSliceIndex] = useState(null);
 
-  // Timeframe display label
+  // Timeframe display label matching ReportsAnalytics
   const timeframeLabel = useMemo(() => {
     switch (timeframe) {
       case 'today':
@@ -101,7 +73,7 @@ export default function SalesAnalyticsChart({
     }
   }, [timeframe]);
 
-  // Velocity Chart Subtitle matching Admin
+  // Velocity Chart Subtitle matching ReportsAnalytics
   const velocitySubtitle = useMemo(() => {
     switch (timeframe) {
       case 'today':
@@ -124,6 +96,28 @@ export default function SalesAnalyticsChart({
         return ['Week 1', 'Week 2', 'Week 3', 'Week 4'].map((w, idx) => ({
           index: idx,
           month: w,
+          active: 0,
+          other: 0,
+          recordsIngested: 0,
+          revenue: 0,
+          cumulative: 0,
+        }));
+      }
+      if (timeframe === 'this_week') {
+        return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, idx) => ({
+          index: idx,
+          month: d,
+          active: 0,
+          other: 0,
+          recordsIngested: 0,
+          revenue: 0,
+          cumulative: 0,
+        }));
+      }
+      if (timeframe === 'today') {
+        return ['12 AM', '4 AM', '8 AM', '12 PM', '4 PM', '8 PM'].map((h, idx) => ({
+          index: idx,
+          month: h,
           active: 0,
           other: 0,
           recordsIngested: 0,
@@ -242,14 +236,15 @@ export default function SalesAnalyticsChart({
     };
   }, [monthlyData, summary]);
 
-  // Dataset Mix Breakdown for Business
+  // Dataset Mix Breakdown for Business (Matching ReportsAnalytics color palette & filtering)
   const compositionData = useMemo(() => {
-    const fillColors = ['#003E83', '#f43f5e', '#10b981', '#f59e0b', '#a855f7'];
+    // Aligned palette with ReportsAnalytics
+    const fillColors = ['#003E83', '#06b6d4', '#10b981', '#f59e0b', '#a855f7'];
 
     const placesServices = Math.max(0, Number(topServices?.length || selectedBusiness?.services_count || 1));
     const bookings = Math.max(0, Number(summary?.total_bookings || 0));
-    const reviews = Math.max(0, Number(ratingsBreakdown?.total_reviews || selectedBusiness?.reviews_count || 0));
     const guests = Math.max(0, Number(summary?.total_guests || summary?.guests_served || 0));
+    const reviews = Math.max(0, Number(ratingsBreakdown?.total_reviews || selectedBusiness?.reviews_count || 0));
     const categories = selectedBusiness?.category ? 1 : Math.max(1, businesses.length);
 
     const raw = [
@@ -296,54 +291,64 @@ export default function SalesAnalyticsChart({
     return compositionData.reduce((acc, curr) => acc + curr.count, 0);
   }, [compositionData]);
 
-  // Donut Slices Geometry Generator
-  const donutSlices = useMemo(() => {
+  // Active items for Dataset Mix (filtering out count === 0 matching ReportsAnalytics line 512)
+  const activeComposition = useMemo(() => {
+    return compositionData.filter((item) => item.count > 0);
+  }, [compositionData]);
+
+  // Active items for Health Status
+  const activeStatusItems = useMemo(() => {
+    return statusBreakdownData;
+  }, [statusBreakdownData]);
+
+  // High-precision Circular Donut Segments using SVG Stroke Dasharray (Zero Distortion)
+  const donutGeometry = useMemo(() => {
     const items = reportsChartTab === 'dataset'
-      ? compositionData.map((d) => ({ name: d.name, count: d.count, percentage: d.percentage, color: d.fillColor }))
-      : statusBreakdownData.map((s) => ({ name: s.name, count: s.count, percentage: s.percentage, color: s.color }));
+      ? activeComposition.map((d) => ({ name: d.name, count: d.count, percentage: d.percentage, color: d.fillColor }))
+      : activeStatusItems.filter((s) => s.count > 0).map((s) => ({ name: s.name, count: s.count, percentage: s.percentage, color: s.color }));
 
-    const total = items.reduce((sum, d) => sum + d.count, 0) || 1;
-    const cx = 125;
-    const cy = 125;
-    const innerR = 65;
-    const outerR = 100;
-    const paddingAngle = items.filter((d) => d.count > 0).length > 1 ? 3 : 0;
-    let currentAngle = 0;
+    const total = items.reduce((sum, d) => sum + d.count, 0);
+    if (total <= 0) return { items: [], total: 0 };
 
-    return items.map((item, idx) => {
-      if (item.count <= 0) return null;
+    const R = 82.5; // Radius matching inner 65 and outer 100 ((65 + 100) / 2)
+    const C = 2 * Math.PI * R; // Circumference ≈ 518.3628
+    const gap = items.length > 1 ? 3.5 : 0; // Uniform 3.5px gap between arcs
+
+    let accumulatedOffset = 0;
+    const slices = items.map((item, idx) => {
       const fraction = item.count / total;
-      const angleSpan = fraction * 360;
+      const strokeLength = fraction * C;
+      const visibleLength = Math.max(1, strokeLength - gap);
+      const remaining = C - visibleLength;
 
-      // Handle full circle
-      if (fraction >= 0.999) {
-        const fullPath = `M ${cx} ${cy - outerR} A ${outerR} ${outerR} 0 1 0 ${cx} ${cy + outerR} A ${outerR} ${outerR} 0 1 0 ${cx} ${cy - outerR} M ${cx} ${cy - innerR} A ${innerR} ${innerR} 0 1 1 ${cx} ${cy + innerR} A ${innerR} ${innerR} 0 1 1 ${cx} ${cy - innerR} Z`;
-        return { ...item, index: idx, path: fullPath, fraction };
-      }
+      const sliceData = {
+        ...item,
+        index: idx,
+        strokeDasharray: `${visibleLength} ${remaining}`,
+        strokeDashoffset: -accumulatedOffset,
+      };
 
-      const startAngle = currentAngle + (angleSpan > paddingAngle ? paddingAngle / 2 : 0);
-      const endAngle = currentAngle + angleSpan - (angleSpan > paddingAngle ? paddingAngle / 2 : 0);
-      currentAngle += angleSpan;
+      accumulatedOffset += strokeLength;
+      return sliceData;
+    });
 
-      const path = describeArc(cx, cy, innerR, outerR, startAngle, endAngle);
-      return { ...item, index: idx, path, fraction, startAngle, endAngle };
-    }).filter(Boolean);
-  }, [reportsChartTab, compositionData, statusBreakdownData]);
+    return { slices, total, circumference: C, radius: R };
+  }, [reportsChartTab, activeComposition, activeStatusItems]);
 
   // SVG Geometry Dimensions for Column Chart
   const svgWidth = 560;
   const svgHeight = 220;
-  const padLeft = 42;
+  const padLeft = 38;
   const padRight = 16;
-  const padTop = 18;
-  const padBottom = 30;
+  const padTop = 16;
+  const padBottom = 28;
   const plotW = svgWidth - padLeft - padRight;
   const plotH = svgHeight - padTop - padBottom;
   const baseY = padTop + plotH;
 
   const barCount = monthlyData.length;
   const slotW = barCount > 0 ? plotW / barCount : plotW;
-  const barW = Math.max(12, Math.min(24, slotW * 0.65));
+  const barW = 16; // Standard 16px bar width matching Recharts barSize={16} in ReportsAnalytics
 
   // Y coordinate calculation
   const getColY = (val, maxVal) => {
@@ -354,7 +359,7 @@ export default function SalesAnalyticsChart({
 
   return (
     <div className="space-y-6 mb-8">
-      {/* Balanced Side-by-Side Analytics Charts Grid (Matching Reports Analytics of Admin) */}
+      {/* Balanced Side-by-Side Analytics Charts Grid (Matching ReportsAnalytics of Admin) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {/* ========================================================================= */}
@@ -379,13 +384,13 @@ export default function SalesAnalyticsChart({
             </div>
 
             {/* Clean Non-Wrapped Legend Under Title */}
-            <div className="flex items-center gap-3 sm:gap-4 flex-wrap mb-3 text-xs text-gray-600 dark:text-zinc-300">
+            <div className="flex items-center gap-3 sm:gap-4 flex-wrap mb-3 text-xs text-gray-500 dark:text-zinc-400">
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#10b981]" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#10b981]" />
                 <span>Active / Published</span>
               </span>
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#003E83]" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#003E83]" />
                 <span>Pending / Review</span>
               </span>
             </div>
@@ -407,6 +412,7 @@ export default function SalesAnalyticsChart({
                         strokeDasharray={val === 0 ? 'none' : '3 3'}
                         className={val === 0 ? 'text-gray-300 dark:text-zinc-700' : 'text-gray-200 dark:text-zinc-800'}
                         strokeWidth="1"
+                        opacity={val === 0 ? 0.6 : 0.4}
                       />
                       <text
                         x={padLeft - 8}
@@ -420,7 +426,7 @@ export default function SalesAnalyticsChart({
                   );
                 })}
 
-                {/* Stacked Columns */}
+                {/* Stacked Columns with Hover Highlight Slot */}
                 {monthlyData.map((d, i) => {
                   const colCenter = padLeft + (i + 0.5) * slotW;
                   const barX = colCenter - barW / 2;
@@ -436,18 +442,31 @@ export default function SalesAnalyticsChart({
                   return (
                     <g
                       key={`col-${i}`}
-                      className="cursor-pointer transition-opacity duration-150"
+                      className="cursor-pointer"
                       onMouseEnter={() => setHoveredBarIndex(i)}
                       onMouseLeave={() => setHoveredBarIndex(null)}
                     >
-                      {/* Hover area */}
+                      {/* Semi-transparent Recharts-style column hover cursor */}
                       <rect
-                        x={colCenter - slotW / 2}
+                        x={colCenter - slotW / 2 + 2}
                         y={padTop}
-                        width={slotW}
+                        width={slotW - 4}
                         height={plotH}
-                        fill="transparent"
+                        rx="3"
+                        className={isHovered ? 'fill-gray-100/70 dark:fill-zinc-800/50' : 'fill-transparent'}
                       />
+
+                      {/* Zero baseline indicator when no records ingested in slot */}
+                      {d.recordsIngested === 0 && (
+                        <rect
+                          x={barX}
+                          y={baseY - 2}
+                          width={barW}
+                          height={2}
+                          rx={1}
+                          className="fill-gray-300 dark:fill-zinc-700 transition-colors"
+                        />
+                      )}
 
                       {/* Active/Published Green Base Bar */}
                       {d.active > 0 && (
@@ -459,6 +478,7 @@ export default function SalesAnalyticsChart({
                           fill="#10b981"
                           rx={d.other === 0 ? 3 : 0}
                           opacity={hoveredBarIndex !== null && !isHovered ? 0.35 : 1}
+                          className="transition-all duration-200"
                         />
                       )}
 
@@ -471,7 +491,7 @@ export default function SalesAnalyticsChart({
                           height={Math.max(3, otherH)}
                           fill="#003E83"
                           rx={3}
-                          className="dark:fill-blue-500"
+                          className="dark:fill-blue-500 transition-all duration-200"
                           opacity={hoveredBarIndex !== null && !isHovered ? 0.35 : 1}
                         />
                       )}
@@ -494,13 +514,13 @@ export default function SalesAnalyticsChart({
                 })}
               </svg>
 
-              {/* Tooltip Card for Column Bar */}
+              {/* Tooltip Card for Column Bar (Matching ReportsAnalytics lines 947-970) */}
               {hoveredBarIndex !== null && monthlyData[hoveredBarIndex] && (
                 <div
                   className="absolute z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-sm shadow-md text-xs space-y-1.5 min-w-[170px]"
                   style={{
-                    left: `${Math.min(75, Math.max(10, (hoveredBarIndex / barCount) * 100))}%`,
-                    top: '15px',
+                    left: `${Math.min(72, Math.max(8, (hoveredBarIndex / barCount) * 100))}%`,
+                    top: '12px',
                   }}
                 >
                   <div className="flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 pb-1">
@@ -514,7 +534,7 @@ export default function SalesAnalyticsChart({
                   <div className="space-y-1 text-gray-600 dark:text-zinc-300">
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-sm bg-[#10b981]" />
+                        <span className="w-2 h-2 rounded-xs bg-[#10b981]" />
                         <span>Active:</span>
                       </span>
                       <span className="font-bold text-[#10b981]">
@@ -523,7 +543,7 @@ export default function SalesAnalyticsChart({
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-sm bg-[#003E83]" />
+                        <span className="w-2 h-2 rounded-xs bg-[#003E83]" />
                         <span>Pending / Other:</span>
                       </span>
                       <span className="font-bold text-[#003E83] dark:text-blue-400">
@@ -536,19 +556,19 @@ export default function SalesAnalyticsChart({
             </div>
           </div>
 
-          {/* Symmetrical 3-Card Metrics Footer */}
+          {/* Symmetrical 3-Card Metrics Footer (Matching ReportsAnalytics lines 983-1003) */}
           <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-zinc-800 grid grid-cols-3 gap-2 text-center">
-            <div className="p-1.5 sm:p-2 rounded-sm bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-800">
-              <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">{timeframeLabel}</p>
+            <div className="p-1.5 sm:p-2 rounded-sm bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-800 flex flex-col justify-center">
+              <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">{timeframeLabel}</p>
               <p className="text-[10px] sm:text-[11px] text-gray-500 dark:text-zinc-400 truncate">Timeframe</p>
             </div>
-            <div className="p-1.5 sm:p-2 rounded-sm bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-800">
-              <p className="text-xs sm:text-sm font-bold text-[#003E83] dark:text-blue-400">
+            <div className="p-1.5 sm:p-2 rounded-sm bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-800 flex flex-col justify-center">
+              <p className="text-xs sm:text-sm font-bold text-[#003E83] dark:text-blue-400 truncate">
                 {stats.totalRecords.toLocaleString()}
               </p>
               <p className="text-[10px] sm:text-[11px] text-gray-500 dark:text-zinc-400 truncate">Total Ingested</p>
             </div>
-            <div className="p-1.5 sm:p-2 rounded-sm bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
+            <div className="p-1.5 sm:p-2 rounded-sm bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex flex-col justify-center">
               <p className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 truncate">
                 {peakPeriod.name} ({peakPeriod.count})
               </p>
@@ -580,7 +600,10 @@ export default function SalesAnalyticsChart({
               <div className="flex items-center gap-1 bg-gray-100 dark:bg-zinc-800/80 p-0.5 rounded-sm border border-gray-200/50 dark:border-zinc-700/50 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setReportsChartTab('dataset')}
+                  onClick={() => {
+                    setReportsChartTab('dataset');
+                    setHoveredSliceIndex(null);
+                  }}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all cursor-pointer ${
                     reportsChartTab === 'dataset'
                       ? 'bg-white dark:bg-zinc-900 text-gray-900 dark:text-white shadow-xs'
@@ -591,7 +614,10 @@ export default function SalesAnalyticsChart({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setReportsChartTab('health')}
+                  onClick={() => {
+                    setReportsChartTab('health');
+                    setHoveredSliceIndex(null);
+                  }}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all cursor-pointer ${
                     reportsChartTab === 'health'
                       ? 'bg-white dark:bg-zinc-900 text-gray-900 dark:text-white shadow-xs'
@@ -603,63 +629,81 @@ export default function SalesAnalyticsChart({
               </div>
             </div>
 
-            {/* Donut Chart Canvas Container */}
-            <div className="relative h-[250px] w-full flex items-center justify-center my-1">
-              {/* Center Donut Label */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-0">
-                <span className="text-2xl font-bold text-gray-900 dark:text-zinc-100">
-                  {reportsChartTab === 'dataset' ? globalTotalRecords.toLocaleString() : `${activePct}%`}
-                </span>
-                <span className="text-[11px] text-gray-500 dark:text-zinc-400 font-medium">
-                  {reportsChartTab === 'dataset' ? 'Total Records' : 'Operational'}
-                </span>
-              </div>
-
-              <svg viewBox="0 0 250 250" className="w-[240px] h-[240px] relative z-10 overflow-visible select-none">
-                {donutSlices.map((slice, idx) => {
-                  const isHovered = hoveredSliceIndex === idx;
-                  return (
-                    <path
-                      key={`slice-${idx}`}
-                      d={slice.path}
-                      fill={slice.color}
-                      className="cursor-pointer transition-all duration-200"
-                      transform={isHovered ? 'scale(1.03) translate(-3.75, -3.75)' : 'scale(1)'}
-                      opacity={hoveredSliceIndex !== null && !isHovered ? 0.45 : 1}
-                      onMouseEnter={() => setHoveredSliceIndex(idx)}
-                      onMouseLeave={() => setHoveredSliceIndex(null)}
-                    />
-                  );
-                })}
-              </svg>
-
-              {/* Floating Tooltip for Donut Slice */}
-              {hoveredSliceIndex !== null && donutSlices[hoveredSliceIndex] && (
-                <div className="absolute top-2 right-2 z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-sm shadow-md text-xs space-y-1">
-                  <p className="font-semibold text-gray-900 dark:text-zinc-100 flex items-center gap-1.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: donutSlices[hoveredSliceIndex].color }}
-                    />
-                    {donutSlices[hoveredSliceIndex].name}
-                  </p>
-                  <div className="flex items-center gap-3 pt-1 border-t border-gray-100 dark:border-zinc-800">
-                    <span className="text-gray-900 dark:text-zinc-100 font-bold">
-                      {donutSlices[hoveredSliceIndex].count.toLocaleString()} {donutSlices[hoveredSliceIndex].count === 1 ? 'record' : 'records'}
+            {/* Donut Chart Canvas Container (Exact Recharts 65-100 radius proportions) */}
+            <div className="relative h-[250px] w-full flex items-center justify-center my-1 select-none">
+              {donutGeometry.total === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 dark:text-zinc-500 text-xs">
+                  <Activity className="w-8 h-8 mb-2 stroke-1 text-gray-300 dark:text-zinc-600" />
+                  <p>No entity records found</p>
+                </div>
+              ) : (
+                <>
+                  {/* Center Donut Label */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-0">
+                    <span className="text-2xl font-bold text-gray-900 dark:text-zinc-100">
+                      {reportsChartTab === 'dataset' ? globalTotalRecords.toLocaleString() : `${activePct}%`}
                     </span>
-                    <span className="text-[#003E83] dark:text-blue-400 font-semibold">
-                      ({donutSlices[hoveredSliceIndex].percentage}%)
+                    <span className="text-[11px] text-gray-500 dark:text-zinc-400 font-medium">
+                      {reportsChartTab === 'dataset' ? 'Total Records' : 'Operational'}
                     </span>
                   </div>
-                </div>
+
+                  {/* Clean SVG Vector Donut with uniform 3.5px gaps */}
+                  <svg viewBox="0 0 250 250" className="w-[240px] h-[240px] relative z-10 overflow-visible">
+                    <g transform="rotate(-90 125 125)">
+                      {donutGeometry.slices.map((slice, idx) => {
+                        const isHovered = hoveredSliceIndex === idx;
+                        return (
+                          <circle
+                            key={`slice-${idx}`}
+                            cx={125}
+                            cy={125}
+                            r={donutGeometry.radius}
+                            fill="none"
+                            stroke={slice.color}
+                            strokeWidth={isHovered ? 38 : 34}
+                            strokeDasharray={slice.strokeDasharray}
+                            strokeDashoffset={slice.strokeDashoffset}
+                            className="cursor-pointer transition-all duration-200"
+                            opacity={hoveredSliceIndex !== null && !isHovered ? 0.45 : 1}
+                            onMouseEnter={() => setHoveredSliceIndex(idx)}
+                            onMouseLeave={() => setHoveredSliceIndex(null)}
+                          />
+                        );
+                      })}
+                    </g>
+                  </svg>
+
+                  {/* Floating Tooltip for Donut Slice (Matching ReportsAnalytics lines 1106-1127) */}
+                  {hoveredSliceIndex !== null && donutGeometry.slices[hoveredSliceIndex] && (
+                    <div className="absolute top-2 right-2 z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-sm shadow-md text-xs space-y-1">
+                      <p className="font-semibold text-gray-900 dark:text-zinc-100 flex items-center gap-1.5">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: donutGeometry.slices[hoveredSliceIndex].color }}
+                        />
+                        {donutGeometry.slices[hoveredSliceIndex].name}
+                      </p>
+                      <div className="flex items-center gap-3 pt-1 border-t border-gray-100 dark:border-zinc-800">
+                        <span className="text-gray-900 dark:text-zinc-100 font-bold">
+                          {donutGeometry.slices[hoveredSliceIndex].count.toLocaleString()}{' '}
+                          {donutGeometry.slices[hoveredSliceIndex].count === 1 ? 'record' : 'records'}
+                        </span>
+                        <span className="text-[#003E83] dark:text-blue-400 font-semibold">
+                          ({donutGeometry.slices[hoveredSliceIndex].percentage}%)
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
-            {/* Legend / Breakdown Grid (Modeled identically to CategoryDistribution of Admin) */}
+            {/* Legend / Breakdown Grid (CategoryDistribution design matching ReportsAnalytics lines 1137-1187) */}
             <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
               {reportsChartTab === 'dataset' ? (
                 <>
-                  {compositionData.slice(0, 6).map((item) => (
+                  {activeComposition.map((item) => (
                     <div key={item.name} className="flex items-center justify-between text-xs min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0 pr-1">
                         <span
@@ -675,10 +719,15 @@ export default function SalesAnalyticsChart({
                       </span>
                     </div>
                   ))}
+                  {activeComposition.length === 0 && (
+                    <p className="text-xs text-gray-400 col-span-2 text-center py-2">
+                      No composition records found
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
-                  {statusBreakdownData.map((item) => (
+                  {activeStatusItems.map((item) => (
                     <div key={item.name} className="flex items-center justify-between text-xs min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0 pr-1">
                         <span
@@ -696,12 +745,12 @@ export default function SalesAnalyticsChart({
                   ))}
                   <div className="flex items-center justify-between text-xs min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0 pr-1">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-purple-500" />
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-[#a855f7]" />
                       <span className="text-gray-700 dark:text-zinc-300 font-medium truncate text-[11px]">
                         Total Entities
                       </span>
                     </div>
-                    <span className="text-purple-600 dark:text-purple-400 text-[10px] font-semibold shrink-0">
+                    <span className="text-[#a855f7] dark:text-purple-400 text-[10px] font-semibold shrink-0">
                       {globalTotalRecords.toLocaleString()}
                     </span>
                   </div>

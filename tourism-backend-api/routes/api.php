@@ -93,6 +93,68 @@ Route::get('/health', function () {
 // Real-Time Sync Pulse (Low-overhead status check for live multi-device synchronization)
 Route::get('/sync/pulse', [SyncController::class, 'pulse']);
 
+/*
+|--------------------------------------------------------------------------
+| Official ABA PayWay Payment System Endpoints (/api/payments/*)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('payments')->group(function () {
+    Route::get('/config', function () {
+        require_once base_path('payment/PaymentController.php');
+        $controller = new \Payment\PaymentController();
+        $response = $controller->configInfo();
+        return response()->json($response, 200);
+    });
+
+    Route::post('/create', function (\Illuminate\Http\Request $request) {
+        require_once base_path('payment/PaymentController.php');
+        $controller = new \Payment\PaymentController();
+        $userId = $request->user()?->id;
+        $response = $controller->create($request->all(), $userId);
+        return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
+    });
+
+    Route::get('/{id}', function (\Illuminate\Http\Request $request, $id) {
+        require_once base_path('payment/PaymentController.php');
+        $controller = new \Payment\PaymentController();
+        $userId = $request->user()?->id;
+        $response = $controller->show($id, $userId);
+        return response()->json($response, ($response['success'] ?? false) ? 200 : 404);
+    })->where('id', '[0-9]+');
+
+    Route::get('/{id}/status', function (\Illuminate\Http\Request $request, $id) {
+        require_once base_path('payment/PaymentController.php');
+        $controller = new \Payment\PaymentController();
+        $userId = $request->user()?->id;
+        $response = $controller->status($id, $userId);
+        return response()->json($response, ($response['success'] ?? false) ? 200 : 400);
+    })->where('id', '[0-9]+');
+
+    Route::post('/{id}/retry', function (\Illuminate\Http\Request $request, $id) {
+        require_once base_path('payment/PaymentController.php');
+        $controller = new \Payment\PaymentController();
+        $userId = $request->user()?->id;
+        $response = $controller->retry($id, $request->all(), $userId);
+        return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
+    })->where('id', '[0-9]+');
+
+    Route::post('/webhook', function (\Illuminate\Http\Request $request) {
+        require_once base_path('payment/PaymentService.php');
+        $service = new \Payment\PaymentService();
+        $payload = $request->all();
+        $ref = $payload['tran_id'] ?? $payload['payment_reference'] ?? $payload['reference'] ?? null;
+        if (!$ref) {
+            return response()->json(['status' => 1, 'message' => 'Missing transaction reference.'], 400);
+        }
+        try {
+            $result = $service->verifyAndSettlePayment($ref, $payload);
+            return response()->json(['status' => 0, 'message' => 'Webhook processed successfully.', 'data' => $result], 200);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 1, 'message' => $e->getMessage()], 500);
+        }
+    });
+});
+
 $aiThrottle = app()->environment('local') ? 'throttle:120,1' : 'throttle:30,1';
 
 // Root AI aliases
@@ -290,11 +352,31 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         Route::put('/bookings/{id}/cancel', [TravelBookingController::class, 'cancel']);
         Route::post('/bookings/{id}/refund-request', [TravelBookingController::class, 'refundRequest']);
 
-        // Tourist Payments & Checkouts
+        // Tourist Payments & Checkouts (ABA PayWay official module integration)
+        Route::get('/payments/config', function () {
+            require_once base_path('payment/PaymentController.php');
+            $controller = new \Payment\PaymentController();
+            return response()->json($controller->configInfo(), 200);
+        });
+        Route::post('/payments/create', function (\Illuminate\Http\Request $request) {
+            require_once base_path('payment/PaymentController.php');
+            $controller = new \Payment\PaymentController();
+            $userId = $request->user()?->id;
+            $response = $controller->create($request->all(), $userId);
+            return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
+        });
         Route::get('/payments', [TravelPaymentController::class, 'index']);
         Route::post('/bookings/{id}/payments', [TravelPaymentController::class, 'initiate']);
         Route::get('/payments/{id}', [TravelPaymentController::class, 'show']);
+        Route::get('/payments/{id}/status', [TravelPaymentController::class, 'verify']);
         Route::post('/payments/{id}/verify', [TravelPaymentController::class, 'verify']);
+        Route::post('/payments/{id}/retry', function (\Illuminate\Http\Request $request, $id) {
+            require_once base_path('payment/PaymentController.php');
+            $controller = new \Payment\PaymentController();
+            $userId = $request->user()?->id;
+            $response = $controller->retry($id, $request->all(), $userId);
+            return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
+        });
 
         // Tourist AI Chat History (Constrained sessionId to alphanumeric/UUID/dash)
         Route::get('/ai/conversations', [TravelAiChatController::class, 'conversations']);

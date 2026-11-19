@@ -198,7 +198,11 @@ export const travelService = {
     return await api.get(`/bookings/${id}/voucher`);
   },
 
-  // Payments & Checkouts
+  // Payments & Checkouts (ABA PayWay Official API Integration)
+  async getPaymentConfig() {
+    return await api.get('/payments/config');
+  },
+
   async getPayments(params = {}) {
     return await api.get('/payments', { params });
   },
@@ -207,12 +211,24 @@ export const travelService = {
     return await api.get(`/payments/${id}`);
   },
 
+  async createPayment(data) {
+    return await api.post('/payments/create', data);
+  },
+
   async initiateBookingPayment(bookingId, data) {
     return await api.post(`/bookings/${bookingId}/payments`, data);
   },
 
+  async getPaymentStatus(paymentId) {
+    return await api.get(`/payments/${paymentId}/status`);
+  },
+
   async verifyPayment(paymentId, data = {}) {
     return await api.post(`/payments/${paymentId}/verify`, data);
+  },
+
+  async retryPayment(paymentId, data = {}) {
+    return await api.post(`/payments/${paymentId}/retry`, data);
   },
 
   // Trip Planner

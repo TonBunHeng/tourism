@@ -39,6 +39,9 @@ import Profile from '../pages/tourist/Profile';
 import Support from '../pages/tourist/Support';
 import Trips from '../pages/tourist/Trips';
 import Achievements from '../pages/tourist/Achievements';
+import CheckoutPayment from '../pages/tourist/CheckoutPayment';
+import PaymentResult from '../pages/tourist/PaymentResult';
+import PaymentDetails from '../pages/tourist/PaymentDetails';
 
 // Business Owner Pages
 import BusinessDashboard from '../pages/business-owner/Dashboard';
@@ -105,11 +108,14 @@ export default function AppRoutes() {
 
               {/* General Tourist Pages */}
               <Route path="/support" element={<Support />} />
+              <Route path="/payment/result" element={<PaymentResult />} />
 
               {/* Protected Tourist Actions */}
               <Route element={<ProtectedRoute allowedRoles={['user', 'business_owner', 'admin', 'super_admin']} />}>
                 <Route path="/trips" element={<Trips />} />
                 <Route path="/bookings" element={<Bookings />} />
+                <Route path="/checkout/:bookingId" element={<CheckoutPayment />} />
+                <Route path="/payments/:id" element={<PaymentDetails />} />
                 <Route path="/favorites" element={<Favorites />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/profile" element={<Profile />} />
