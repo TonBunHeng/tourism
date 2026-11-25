@@ -3,6 +3,7 @@ import { Smartphone, RefreshCw, CheckCircle2, ShieldCheck } from 'lucide-react';
 import PaymentQRDisplay from './PaymentQRDisplay';
 import PaymentCountdown from './PaymentCountdown';
 import PaymentStatus from './PaymentStatus';
+import { CircularSpinner } from '../common/LoadingSpinner';
 
 export default function ABAKHQRPayment({
   booking,
@@ -54,7 +55,7 @@ export default function ABAKHQRPayment({
       </div>
 
       {/* Dynamic QR Display Component */}
-      <div className="p-4 rounded-sm bg-gradient-to-b from-red-50/50 via-slate-50 to-white dark:from-red-950/20 dark:via-zinc-900 dark:to-zinc-900 border border-red-200/60 dark:border-red-900/40">
+      <div className="p-4 rounded-md bg-gradient-to-b from-red-50/50 via-slate-50 to-white dark:from-red-950/20 dark:via-zinc-900 dark:to-zinc-900 border border-red-200/60 dark:border-red-900/40">
         <PaymentQRDisplay
           qrImage={gatewayData?.qr_image}
           qrString={gatewayData?.qr_string}
@@ -83,7 +84,7 @@ export default function ABAKHQRPayment({
             <div className="pt-1">
               <a
                 href={gatewayData.abapay_deeplink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-2xs"
               >
                 <span>Open in ABA Mobile App</span>
               </a>
@@ -103,11 +104,11 @@ export default function ABAKHQRPayment({
           type="button"
           disabled={isVerifying || isExpired}
           onClick={onVerifyPayment}
-          className="px-4 py-2 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           {isVerifying ? (
             <>
-              <RefreshCw size={13} className="animate-spin" />
+              <CircularSpinner size={13} className="text-white" />
               <span>Verifying with ABA...</span>
             </>
           ) : (

@@ -1,0 +1,13 @@
+services:
+  travel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5175:5175"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    env_file:
+      - .env

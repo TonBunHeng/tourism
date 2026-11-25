@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { CreditCard, QrCode, CheckCircle2, Clock, AlertCircle, ArrowUpRight, Receipt, Eye } from 'lucide-react';
 import travelService from '../../services/travelService';
 import PaymentStatus from './PaymentStatus';
+import { CircularSpinner } from '../common/LoadingSpinner';
 
 export default function PaymentHistory({ onSelectPayment }) {
   const [payments, setPayments] = useState([]);
@@ -36,7 +37,7 @@ export default function PaymentHistory({ onSelectPayment }) {
   if (isLoading) {
     return (
       <div className="p-8 text-center space-y-3">
-        <div className="w-6 h-6 border-2 border-[#002D62] border-t-transparent rounded-full animate-spin mx-auto" />
+        <CircularSpinner size={24} className="text-[#002D62] dark:text-blue-400 mx-auto" />
         <p className="text-xs text-slate-500">Loading payment receipts...</p>
       </div>
     );
@@ -44,7 +45,7 @@ export default function PaymentHistory({ onSelectPayment }) {
 
   if (error) {
     return (
-      <div className="p-6 text-center text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 rounded-sm border border-rose-200">
+      <div className="p-6 text-center text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 rounded-md border border-rose-200">
         {error}
       </div>
     );
@@ -52,7 +53,7 @@ export default function PaymentHistory({ onSelectPayment }) {
 
   if (!payments || payments.length === 0) {
     return (
-      <div className="p-8 text-center rounded-sm bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-800 space-y-2">
+      <div className="p-8 text-center rounded-md bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-800 space-y-2">
         <Receipt size={32} className="mx-auto text-slate-400" />
         <h4 className="text-sm font-bold text-slate-700 dark:text-zinc-200">No Payment History</h4>
         <p className="text-xs text-slate-400 max-w-xs mx-auto">
@@ -63,7 +64,7 @@ export default function PaymentHistory({ onSelectPayment }) {
   }
 
   return (
-    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800 rounded-sm">
+    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800 rounded-md">
       <table className="w-full text-left text-xs text-slate-700 dark:text-zinc-300">
         <thead className="bg-slate-50 dark:bg-zinc-800/60 border-b border-slate-200 dark:border-zinc-800 font-bold uppercase text-[10px] text-slate-500 tracking-wider">
           <tr>

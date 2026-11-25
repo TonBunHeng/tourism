@@ -1,4 +1,5 @@
 import { Clock, RefreshCw, ArrowLeft } from 'lucide-react';
+import { CircularSpinner } from '../common/LoadingSpinner';
 
 export default function PaymentExpired({
   onRefresh,
@@ -6,7 +7,7 @@ export default function PaymentExpired({
   isRefreshing = false,
 }) {
   return (
-    <div className="p-6 rounded-sm bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-900/60 text-center space-y-5 animate-fade-in">
+    <div className="p-6 rounded-md bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-900/60 text-center space-y-5 animate-fade-in">
       <div className="mx-auto w-14 h-14 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-inner">
         <Clock size={32} />
       </div>
@@ -26,11 +27,11 @@ export default function PaymentExpired({
             type="button"
             disabled={isRefreshing}
             onClick={onRefresh}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {isRefreshing ? (
               <>
-                <RefreshCw size={13} className="animate-spin" />
+                <CircularSpinner size={13} className="text-white" />
                 <span>Generating New QR...</span>
               </>
             ) : (
@@ -46,7 +47,7 @@ export default function PaymentExpired({
           <button
             type="button"
             onClick={onCancel}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft size={13} />
             <span>Cancel</span>

@@ -110,8 +110,8 @@ export default function AppRoutes() {
               <Route path="/support" element={<Support />} />
               <Route path="/payment/result" element={<PaymentResult />} />
 
-              {/* Protected Tourist Actions */}
-              <Route element={<ProtectedRoute allowedRoles={['user', 'business_owner', 'admin', 'super_admin']} />}>
+              {/* Protected Tourist / Travel Actions */}
+              <Route element={<ProtectedRoute allowedRoles={['travel', 'user', 'business_owner', 'admin', 'super_admin']} />}>
                 <Route path="/trips" element={<Trips />} />
                 <Route path="/bookings" element={<Bookings />} />
                 <Route path="/checkout/:bookingId" element={<CheckoutPayment />} />

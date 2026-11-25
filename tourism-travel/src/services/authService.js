@@ -7,7 +7,7 @@ export const normalizeRole = (role) => {
   if (['admin', 'administrator'].includes(cleaned)) return 'admin';
   if (['guide_editor', 'guide', 'editor', 'tourism_content_editor', 'content_editor'].includes(cleaned)) return 'guide_editor';
   if (['business_owner', 'business', 'owner'].includes(cleaned)) return 'business_owner';
-  if (['user', 'tourist', 'traveler', 'member'].includes(cleaned)) return 'user';
+  if (['user', 'tourist', 'traveler', 'travel', 'member'].includes(cleaned)) return 'user';
   return cleaned || 'unknown';
 };
 

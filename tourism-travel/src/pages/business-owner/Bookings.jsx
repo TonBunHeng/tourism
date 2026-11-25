@@ -20,9 +20,12 @@ import {
   AlertTriangle,
   UserCheck,
   Compass,
-  Car
+  Car,
+  Printer,
+  ChevronDown
 } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
+import { CircularSpinner } from '../../components/common/LoadingSpinner';
 import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -32,6 +35,7 @@ import Pagination from '../../components/common/Pagination';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
 import QrScannerModal from '../../components/business/QrScannerModal';
+import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
 import ModalPortal from '../../components/common/ModalPortal';
 
 export default function BusinessBookings() {
@@ -46,6 +50,7 @@ export default function BusinessBookings() {
 
   // QR Scanner Modal
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+  const [selectedBookingForVoucher, setSelectedBookingForVoucher] = useState(null);
 
   // Staff Assignment State
   const [assigningBooking, setAssigningBooking] = useState(null);
@@ -288,6 +293,23 @@ export default function BusinessBookings() {
     }
   };
 
+  const getOperationalStatusStyle = (opStatus) => {
+    switch (opStatus) {
+      case 'ready':
+        return 'border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400';
+      case 'checked_in':
+        return 'border-teal-300 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30 text-teal-700 dark:text-teal-400';
+      case 'in_progress':
+        return 'border-blue-300 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400';
+      case 'completed':
+        return 'border-indigo-300 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-400';
+      case 'no_show':
+        return 'border-rose-300 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400';
+      default: // pending
+        return 'border-amber-300 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400';
+    }
+  };
+
   // KPI stats summary
   const statsList = useMemo(() => {
     const total = pagination.total || bookings.length;
@@ -349,21 +371,11 @@ export default function BusinessBookings() {
             <button
               type="button"
               onClick={() => setIsQrScannerOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
               title="Scan customer voucher pass QR code"
             >
               <QrCode size={15} />
               <span>Scan QR Pass</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fetchBookings(page, true)}
-              disabled={isRefreshing}
-              className="flex items-center gap-1.5 px-3 py-2 border border-gray-200 dark:border-zinc-700 rounded-sm bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700/60 text-gray-700 dark:text-zinc-200 text-xs sm:text-sm font-medium shadow-xs transition-colors cursor-pointer"
-              title="Refresh bookings list"
-            >
-              <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-blue-600' : ''} />
-              <span>Refresh</span>
             </button>
           </div>
         </div>
@@ -376,7 +388,7 @@ export default function BusinessBookings() {
           return (
             <div
               key={idx}
-              className="bg-white dark:bg-zinc-900 rounded-sm p-4 shadow-xs border border-gray-200 dark:border-zinc-800 flex flex-col justify-between"
+              className="bg-white dark:bg-zinc-900 rounded-md p-4 shadow-xs border border-gray-200 dark:border-zinc-800 flex flex-col justify-between"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -387,7 +399,7 @@ export default function BusinessBookings() {
                     {stat.value}
                   </p>
                 </div>
-                <div className={`p-2 rounded-sm shrink-0 ${stat.bg}`}>
+                <div className={`p-2 rounded-md shrink-0 ${stat.bg}`}>
                   <Icon className={`w-4 h-4 md:w-5 md:h-5 ${stat.color}`} />
                 </div>
               </div>
@@ -402,7 +414,7 @@ export default function BusinessBookings() {
       </div>
 
       {/* Filter Toolbar (matching tourism-admin) */}
-      <div className="bg-white dark:bg-zinc-900 p-3 sm:p-4 rounded-sm border border-gray-200 dark:border-zinc-800 shadow-xs mb-4">
+      <div className="bg-white dark:bg-zinc-900 p-3 sm:p-4 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs mb-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Keyword Search */}
           <div className="relative">
@@ -415,7 +427,7 @@ export default function BusinessBookings() {
                 setPage(1);
               }}
               placeholder="Search ref or guest..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500"
+              className="w-full pl-9 pr-3 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500"
             />
           </div>
 
@@ -427,7 +439,7 @@ export default function BusinessBookings() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-1.5 rounded-sm border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+              className="w-full px-3 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#003E83]"
             >
               <option value="">All Statuses</option>
               <option value="pending">Pending Approval</option>
@@ -445,7 +457,7 @@ export default function BusinessBookings() {
                 setPaymentStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-1.5 rounded-sm border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+              className="w-full px-3 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#003E83]"
             >
               <option value="">All Payments</option>
               <option value="paid">Paid</option>
@@ -463,7 +475,7 @@ export default function BusinessBookings() {
                 setDateFrom(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-1.5 rounded-sm border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200"
+              className="w-full px-3 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200"
             />
           </div>
 
@@ -476,13 +488,13 @@ export default function BusinessBookings() {
                 setDateTo(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-1.5 rounded-sm border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200"
+              className="w-full px-3 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200"
             />
             {(localSearch || statusFilter || paymentStatusFilter || dateFrom || dateTo) && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="p-1.5 rounded-sm text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                className="p-1.5 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                 title="Reset filters"
               >
                 <X size={16} />
@@ -498,7 +510,7 @@ export default function BusinessBookings() {
           <LoadingSpinner text="Retrieving booking requests..." />
         </div>
       ) : bookings.length === 0 ? (
-        <div className="py-12 bg-white dark:bg-zinc-900 rounded-sm border border-gray-200 dark:border-zinc-800">
+        <div className="py-12 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800">
           <EmptyState
             icon={CalendarCheck}
             title="No bookings match current filters"
@@ -506,19 +518,20 @@ export default function BusinessBookings() {
           />
         </div>
       ) : (
-        <div className="rounded-sm bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 overflow-hidden shadow-xs">
+        <div className="rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-gray-50/80 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 font-semibold border-b border-gray-200 dark:border-zinc-800 uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3 px-4 sm:px-6">Booking Ref</th>
-                  <th className="py-3 px-4">Guest Details</th>
-                  <th className="py-3 px-4">Service</th>
-                  <th className="py-3 px-4">Visit Date</th>
-                  <th className="py-3 px-4">Payment</th>
-                  <th className="py-3 px-4">Assigned Staff</th>
-                  <th className="py-3 px-4">Operational Status</th>
-                  <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
+                  <th className="py-3 px-4 sm:px-6 whitespace-nowrap">Booking Ref</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Guest Details</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Service</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Visit Date</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Payment</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Assigned Staff</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Booking Status</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Operational Status</th>
+                  <th className="py-3 px-4 sm:px-6 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-300">
@@ -581,7 +594,7 @@ export default function BusinessBookings() {
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         {assigned ? (
                           <div className="text-[11px]">
                             <span className="font-bold text-slate-900 dark:text-white block">
@@ -593,7 +606,7 @@ export default function BusinessBookings() {
                           <button
                             type="button"
                             onClick={() => handleOpenAssignment(b)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 text-[11px] font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 hover:bg-blue-100/50 transition cursor-pointer"
                           >
                             <UserPlus size={12} />
                             <span>Assign Staff</span>
@@ -601,35 +614,48 @@ export default function BusinessBookings() {
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <div className="space-y-1">
-                          <Badge variant={getStatusBadgeVariant(b.status)}>
-                            {b.status}
-                          </Badge>
-                          {b.status === 'confirmed' && (
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <Badge variant={getStatusBadgeVariant(b.status)}>
+                          {b.status}
+                        </Badge>
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {b.status === 'confirmed' ? (
+                          <div className="relative inline-block w-full min-w-36 max-w-44 whitespace-nowrap">
                             <select
+                              aria-label={`Operational status for booking ${b.booking_reference || b.id}`}
                               value={b.operational_status || 'ready'}
                               onChange={(e) => handleUpdateOperationalStatus(b.id, e.target.value)}
-                              className="block w-full text-[10px] py-0.5 px-1 rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300"
+                              className={`block w-full text-xs font-semibold py-1.5 pl-2.5 pr-7 rounded-md border transition cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-[#002D62]/20 shadow-2xs whitespace-nowrap ${getOperationalStatusStyle(b.operational_status || 'ready')}`}
                             >
-                              <option value="pending">Pending</option>
-                              <option value="ready">Ready</option>
-                              <option value="checked_in">Checked In</option>
-                              <option value="in_progress">In Progress</option>
-                              <option value="completed">Completed</option>
-                              <option value="no_show">No Show</option>
+                              <option value="pending" className="bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200">Pending</option>
+                              <option value="ready" className="bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200">Ready</option>
+                              <option value="checked_in" className="bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200">Checked In</option>
+                              <option value="in_progress" className="bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200">In Progress</option>
+                              <option value="completed" className="bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200">Completed</option>
+                              <option value="no_show" className="bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200">No Show</option>
                             </select>
-                          )}
-                        </div>
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2 text-current opacity-70">
+                              <ChevronDown size={13} />
+                            </div>
+                          </div>
+                        ) : b.status === 'pending' ? (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-zinc-800/70 text-slate-500 dark:text-zinc-400 border border-slate-200/80 dark:border-zinc-700/60 whitespace-nowrap">
+                            Available after confirmation
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400 dark:text-zinc-500">—</span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                        <div className="inline-flex items-center gap-1.5 flex-nowrap justify-end">
                           {b.status === 'refund_pending' && (
                             <button
                               type="button"
                               onClick={() => handleOpenRefundReview(b)}
-                              className="px-2.5 py-1 rounded-sm bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-md bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1"
                               title="Review Tourist Refund Claim"
                             >
                               <AlertTriangle size={12} />
@@ -642,14 +668,14 @@ export default function BusinessBookings() {
                               <button
                                 type="button"
                                 onClick={() => handleConfirm(b.id)}
-                                className="px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition cursor-pointer"
+                                className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition cursor-pointer"
                               >
                                 Confirm
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleReject(b.id)}
-                                className="px-2.5 py-1 rounded-sm border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium text-xs transition cursor-pointer"
+                                className="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium text-xs transition cursor-pointer"
                               >
                                 Decline
                               </button>
@@ -657,29 +683,19 @@ export default function BusinessBookings() {
                           )}
 
                           {b.status === 'confirmed' && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenAssignment(b)}
-                                className="p-1 rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer"
-                                title="Assign Guide or Driver"
-                              >
-                                <UserPlus size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleComplete(b.id)}
-                                className="px-2.5 py-1 rounded-sm bg-[#003E83] hover:bg-[#002e62] text-white font-medium text-xs transition cursor-pointer"
-                              >
-                                Complete
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              onClick={() => handleComplete(b.id)}
+                              className="px-2.5 py-1 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white font-medium text-xs transition cursor-pointer"
+                            >
+                              Complete
+                            </button>
                           )}
 
                           <button
                             type="button"
                             onClick={() => setActiveBooking(b)}
-                            className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-500 hover:text-gray-900 dark:hover:text-white transition cursor-pointer"
+                            className="p-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 text-gray-500 hover:text-gray-900 dark:hover:text-white transition cursor-pointer shadow-2xs"
                             title="View Full Booking"
                           >
                             <ChevronRight size={16} />
@@ -717,7 +733,7 @@ export default function BusinessBookings() {
             onClick={() => setActiveBooking(null)}
           >
           <div
-            className="bg-white dark:bg-zinc-900 rounded-sm shadow-2xl border border-gray-200 dark:border-zinc-800 max-w-lg w-full p-6 space-y-4"
+            className="bg-white dark:bg-zinc-900 rounded-md shadow-2xl border border-gray-200 dark:border-zinc-800 max-w-lg w-full p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-zinc-800">
@@ -729,17 +745,10 @@ export default function BusinessBookings() {
                   Booking Details
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveBooking(null)}
-                className="p-1 rounded-sm text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800"
-              >
-                <X size={18} />
-              </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-sm bg-gray-50 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-700/60">
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-700/60">
                 <div>
                   <span className="text-gray-400 text-[11px] block">Customer Name</span>
                   <span className="font-semibold text-gray-900 dark:text-white">
@@ -766,7 +775,7 @@ export default function BusinessBookings() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-sm bg-gray-50 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-700/60">
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-700/60">
                 <div>
                   <span className="text-gray-400 text-[11px] block">Booking Date</span>
                   <span className="font-semibold text-gray-900 dark:text-white">
@@ -794,7 +803,7 @@ export default function BusinessBookings() {
               </div>
 
               {activeBooking.special_requests && (
-                <div className="p-3 rounded-sm bg-gray-50 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-700/60">
+                <div className="p-3 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-700/60">
                   <span className="text-gray-400 text-[11px] block mb-0.5">Special Requests & Notes</span>
                   <p className="text-gray-700 dark:text-zinc-300">
                     {activeBooking.special_requests}
@@ -804,19 +813,28 @@ export default function BusinessBookings() {
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-200 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setSelectedBookingForVoucher(activeBooking)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-750 text-slate-700 dark:text-zinc-200 font-bold text-xs transition cursor-pointer shadow-2xs"
+                title="Print Official Customer Voucher & Pass"
+              >
+                <Printer size={13} />
+                <span>Print Voucher</span>
+              </button>
               {activeBooking.status === 'pending' && (
                 <>
                   <button
                     type="button"
                     onClick={() => handleConfirm(activeBooking.id)}
-                    className="px-3.5 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition cursor-pointer"
                   >
                     Confirm Booking
                   </button>
                   <button
                     type="button"
                     onClick={() => handleReject(activeBooking.id)}
-                    className="px-3.5 py-1.5 rounded-sm border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 text-xs font-medium transition cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-md border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 text-xs font-medium transition cursor-pointer"
                   >
                     Decline
                   </button>
@@ -826,7 +844,7 @@ export default function BusinessBookings() {
                 <button
                   type="button"
                   onClick={() => handleComplete(activeBooking.id)}
-                  className="px-3.5 py-1.5 rounded-sm bg-[#003E83] hover:bg-[#002e62] text-white font-medium text-xs transition cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white font-medium text-xs transition cursor-pointer"
                 >
                   Mark Completed
                 </button>
@@ -834,7 +852,7 @@ export default function BusinessBookings() {
               <button
                 type="button"
                 onClick={() => setActiveBooking(null)}
-                className="px-3.5 py-1.5 rounded-sm border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 text-xs font-medium cursor-pointer"
+                className="px-3.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 text-xs font-medium cursor-pointer"
               >
                 Close
               </button>
@@ -855,7 +873,7 @@ export default function BusinessBookings() {
       {assigningBooking && (
         <ModalPortal onClose={() => setAssigningBooking(null)}>
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-md rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <UserPlus size={16} className="text-[#002D62] dark:text-blue-400" />
@@ -863,9 +881,6 @@ export default function BusinessBookings() {
                   Assign Staff to #{assigningBooking.booking_reference}
                 </h3>
               </div>
-              <button onClick={() => setAssigningBooking(null)} className="cursor-pointer">
-                <X size={16} className="text-slate-400" />
-              </button>
             </div>
 
             <form onSubmit={handleSubmitAssignment} className="space-y-3.5">
@@ -877,7 +892,7 @@ export default function BusinessBookings() {
                   required
                   value={selectedStaffId}
                   onChange={(e) => setSelectedStaffId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
                 >
                   <option value="">Choose Staff Member</option>
                   {staffList.map((s) => (
@@ -895,7 +910,7 @@ export default function BusinessBookings() {
                 <select
                   value={assignmentRole}
                   onChange={(e) => setAssignmentRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
                 >
                   <option value="tour_guide">Tour Guide</option>
                   <option value="driver">Driver / Chauffeur</option>
@@ -914,7 +929,7 @@ export default function BusinessBookings() {
                   value={assignmentNotes}
                   onChange={(e) => setAssignmentNotes(e.target.value)}
                   placeholder="e.g. Meet at hotel lobby at 8:00 AM sharp with Angkor Pass..."
-                  className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -922,14 +937,14 @@ export default function BusinessBookings() {
                 <button
                   type="button"
                   onClick={() => setAssigningBooking(null)}
-                  className="px-3 py-1.5 rounded-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingAssignment || !selectedStaffId}
-                  className="px-4 py-1.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmittingAssignment ? 'Assigning...' : 'Confirm Assignment'}
                 </button>
@@ -944,7 +959,7 @@ export default function BusinessBookings() {
       {reviewingRefundBooking && (
         <ModalPortal onClose={() => setReviewingRefundBooking(null)}>
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
+          <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle size={18} className="text-purple-600" />
@@ -952,12 +967,9 @@ export default function BusinessBookings() {
                   Review Tourist Cancellation Refund
                 </h3>
               </div>
-              <button onClick={() => setReviewingRefundBooking(null)} className="cursor-pointer">
-                <X size={16} className="text-slate-400" />
-              </button>
             </div>
 
-            <div className="p-3 bg-purple-50 dark:bg-purple-950/30 rounded-sm border border-purple-200 dark:border-purple-800/40 space-y-2 text-slate-700 dark:text-zinc-300">
+            <div className="p-3 bg-purple-50 dark:bg-purple-950/30 rounded-md border border-purple-200 dark:border-purple-800/40 space-y-2 text-slate-700 dark:text-zinc-300">
               <div className="flex justify-between">
                 <span className="text-slate-400">Booking Ref:</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">{reviewingRefundBooking.booking_reference}</span>
@@ -993,7 +1005,7 @@ export default function BusinessBookings() {
                 value={refundRejectionReason}
                 onChange={(e) => setRefundRejectionReason(e.target.value)}
                 placeholder="Explain why this refund is declined (e.g. service was already delivered or cancelled less than 24h)..."
-                className="w-full px-3 py-2 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
               />
             </div>
 
@@ -1001,7 +1013,7 @@ export default function BusinessBookings() {
               <button
                 type="button"
                 onClick={() => setReviewingRefundBooking(null)}
-                className="px-3 py-1.5 rounded-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                className="px-3 py-1.5 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
               >
                 Close
               </button>
@@ -1010,7 +1022,7 @@ export default function BusinessBookings() {
                   type="button"
                   disabled={isSubmittingRefund}
                   onClick={() => handleReviewRefundDecision('reject')}
-                  className="px-3.5 py-1.5 rounded-sm bg-rose-600 hover:bg-rose-700 text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   Decline Refund
                 </button>
@@ -1018,7 +1030,7 @@ export default function BusinessBookings() {
                   type="button"
                   disabled={isSubmittingRefund}
                   onClick={() => handleReviewRefundDecision('approve')}
-                  className="px-4 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmittingRefund ? 'Processing...' : 'Approve Refund'}
                 </button>
@@ -1027,6 +1039,14 @@ export default function BusinessBookings() {
           </div>
         </div>
         </ModalPortal>
+      )}
+
+      {/* Booking Voucher & QR Pass Modal */}
+      {selectedBookingForVoucher && (
+        <BookingVoucherModal
+          booking={selectedBookingForVoucher}
+          onClose={() => setSelectedBookingForVoucher(null)}
+        />
       )}
     </div>
   );

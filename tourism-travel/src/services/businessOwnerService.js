@@ -51,7 +51,7 @@ businessApi.interceptors.response.use(
     if (responseData) {
       if (responseData instanceof Blob) {
         return responseData.text().then((text) => {
-          let parsedMsg = null;
+          let parsedMsg;
           try {
             const parsed = JSON.parse(text);
             parsedMsg = parsed.message || parsed.error;

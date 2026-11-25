@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { PaymentSuccess, PaymentFailed } from '../../components/payment';
 import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
+import { CircularSpinner } from '../../components/common/LoadingSpinner';
 import { setPageTitle } from '../../utils/PagesTitle';
 
 export default function PaymentResult() {
@@ -91,8 +92,8 @@ export default function PaymentResult() {
     <main className="min-h-screen bg-slate-50 dark:bg-zinc-950 py-12 px-4 sm:px-6 flex items-center justify-center">
       <div className="w-full max-w-lg">
         {isLoading ? (
-          <div className="p-8 rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-center space-y-4 shadow-md">
-            <div className="w-10 h-10 border-3 border-[#002D62] border-t-transparent rounded-full animate-spin mx-auto" />
+          <div className="p-8 rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-center space-y-4 shadow-md">
+            <CircularSpinner size={40} className="text-[#002D62] dark:text-blue-400 mx-auto" />
             <h3 className="text-base font-black text-slate-900 dark:text-white">
               Verifying Payment with ABA PayWay...
             </h3>

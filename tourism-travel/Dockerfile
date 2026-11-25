@@ -5,8 +5,8 @@ WORKDIR /app
 # Copy dependency specifications
 COPY package.json package-lock.json* ./
 
-# Install npm dependencies
-RUN npm install
+# Install npm dependencies and record checksum for mounted volume sync
+RUN npm install && sha256sum package.json package-lock.json* > node_modules/.deps-hash
 
 # Copy source code
 COPY . .

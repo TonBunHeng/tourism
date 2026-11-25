@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { 
   Calendar, 
   MapPin, 
-  X
+  Eye
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -84,7 +84,7 @@ export default function Events() {
             {paginatedEvents.map((ev) => (
               <div
                 key={ev.id}
-                className="group rounded-sm bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between"
+                className="group rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between"
               >
                 <div>
                   <div className="relative h-52 w-full overflow-hidden bg-slate-100 dark:bg-zinc-800">
@@ -140,9 +140,10 @@ export default function Events() {
                   <button
                     type="button"
                     onClick={() => setActiveEventDetails(ev)}
-                    className="px-4 py-2 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition cursor-pointer"
+                    className="px-4 py-2 rounded-md border border-slate-300 dark:border-zinc-700 hover:border-[#002D62] text-[#002D62] dark:text-blue-400 bg-white dark:bg-zinc-800 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
                   >
-                    Event Details
+                    <Eye size={13} />
+                    <span>Event Details</span>
                   </button>
                 </div>
               </div>
@@ -167,7 +168,7 @@ export default function Events() {
       {activeEventDetails && (
         <ModalPortal onClose={() => setActiveEventDetails(null)}>
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-6">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-6">
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-zinc-800 pb-4">
               <div>
                 <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
@@ -177,16 +178,13 @@ export default function Events() {
                   {activeEventDetails.location || activeEventDetails.province}
                 </div>
               </div>
-              <button onClick={() => setActiveEventDetails(null)}>
-                <X size={20} className="text-slate-400" />
-              </button>
             </div>
 
             {activeEventDetails.image_url && (
               <img
                 src={activeEventDetails.image_url}
                 alt={activeEventDetails.title}
-                className="w-full h-56 object-cover rounded-sm"
+                className="w-full h-56 object-cover rounded-md"
               />
             )}
 
@@ -201,7 +199,7 @@ export default function Events() {
               <button
                 type="button"
                 onClick={() => setActiveEventDetails(null)}
-                className="px-5 py-2.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-slate-800 dark:text-white font-semibold text-xs"
+                className="px-5 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold text-xs transition cursor-pointer shadow-2xs"
               >
                 Close
               </button>

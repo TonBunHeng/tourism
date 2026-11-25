@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Calendar, 
-  Clock, 
-  Users, 
+import {
+  Calendar,
+  Clock,
+  Users,
   Star,
-  X,
   CreditCard,
   QrCode,
   AlertTriangle,
@@ -13,7 +12,10 @@ import {
   Printer,
   ArrowRight,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Eye,
+  RotateCcw,
+  XCircle
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
@@ -187,14 +189,14 @@ export default function Bookings() {
 
         <Link
           to="/tours"
-          className="px-4 py-2.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold shadow-sm transition self-start sm:self-auto"
+          className="px-4 py-2.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold shadow-sm transition self-start sm:self-auto"
         >
           Book New Experience
         </Link>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-1.5 p-1 rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-semibold overflow-x-auto">
+      <div className="flex items-center gap-1.5 p-1 rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-semibold overflow-x-auto">
         {[
           { key: 'all', label: `All (${bookingStats.total ?? pagination.total})` },
           { key: 'pending', label: `Pending (${bookingStats.pending ?? 0})` },
@@ -210,11 +212,10 @@ export default function Bookings() {
               setCurrentPage(1);
               setSelectedFilter(tab.key);
             }}
-            className={`px-4 py-2 rounded-sm transition cursor-pointer whitespace-nowrap ${
-              selectedFilter === tab.key
-                ? 'bg-[#002D62] text-white shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
-            }`}
+            className={`px-4 py-2 rounded-md transition cursor-pointer whitespace-nowrap ${selectedFilter === tab.key
+              ? 'bg-[#002D62] text-white shadow-xs'
+              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
+              }`}
           >
             {tab.label}
           </button>
@@ -232,7 +233,7 @@ export default function Bookings() {
           action={
             <Link
               to="/tours"
-              className="px-4 py-2 rounded-sm bg-[#002D62] text-white text-xs font-bold shadow-sm"
+              className="px-4 py-2 rounded-md bg-[#002D62] text-white text-xs font-bold shadow-sm"
             >
               Browse Tour Packages
             </Link>
@@ -244,7 +245,7 @@ export default function Bookings() {
             {paginatedBookings.map((b) => (
               <div
                 key={b.id}
-                className="p-6 rounded-sm bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                className="p-6 rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -276,9 +277,16 @@ export default function Bookings() {
                     </div>
                   </div>
 
-                  <h3 className="font-extrabold text-base text-slate-900 dark:text-white line-clamp-1">
-                    {b.service?.name || b.place?.name || b.business?.name || b.tour?.title || 'Tour Reservation'}
-                  </h3>
+                  <div>
+                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white line-clamp-1" title={b.service_name || b.service?.name || b.tour_title || b.tour?.title || b.place_name || b.place?.name || b.business_name || b.business?.name || 'Tour Reservation'}>
+                      {b.service_name || b.service?.name || b.tour_title || b.tour?.title || b.place_name || b.place?.name || b.business_name || b.business?.name || 'Tour Reservation'}
+                    </h3>
+                    {(b.business_name || b.business?.name) && (
+                      <p className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 truncate mt-0.5">
+                        {b.business_name || b.business?.name}
+                      </p>
+                    )}
+                  </div>
 
                   <div className="mt-3.5 space-y-2 text-xs text-slate-600 dark:text-zinc-400">
                     <div className="flex items-center gap-2">
@@ -298,84 +306,105 @@ export default function Bookings() {
                   </div>
 
                   {b.special_requests && (
-                    <div className="mt-3.5 p-3 rounded-sm bg-slate-50 dark:bg-zinc-800/60 text-[11px] text-slate-600 dark:text-zinc-400">
+                    <div className="mt-3.5 p-3 rounded-md bg-slate-50 dark:bg-zinc-800/60 text-[11px] text-slate-600 dark:text-zinc-400">
                       <span className="font-bold text-slate-700 dark:text-zinc-300 block mb-0.5">Special Requests:</span>
                       <p className="line-clamp-2">{b.special_requests}</p>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-xs">
-                  <div>
-                    <div className="text-[10px] text-slate-400 uppercase font-semibold">Total Price</div>
-                    <div className="font-extrabold text-slate-900 dark:text-white text-sm">
-                      {b.total_amount || b.total_price ? `$${Number(b.total_amount || b.total_price).toFixed(2)}` : 'Inquiry / Free'}
+                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
+                  {/* Total Price and Reference / Pay KHQR */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase font-bold tracking-wider block">
+                        Total Price
+                      </span>
+                      <span className="font-black text-slate-900 dark:text-white text-base">
+                        {b.total_amount || b.total_price ? `$${Number(b.total_amount || b.total_price).toFixed(2)}` : 'Inquiry / Free'}
+                      </span>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {/* Pay Now Button (If unpaid and not cancelled/refunded) */}
-                    {b.payment_status !== 'paid' && b.status !== 'cancelled' && b.status !== 'refunded' && Number(b.total_amount || b.total_price || 0) > 0 && (
+                    {/* Pay KHQR Button (if unpaid) */}
+                    {b.payment_status !== 'paid' && b.status !== 'cancelled' && b.status !== 'refunded' && Number(b.total_amount || b.total_price || 0) > 0 ? (
                       <button
                         type="button"
                         onClick={() => setSelectedBookingForCheckout(b)}
-                        className="px-2.5 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1 transition cursor-pointer text-xs shadow-xs"
+                        className="px-3.5 py-1.5 rounded-md border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 transition cursor-pointer text-xs shadow-2xs"
                       >
-                        <CreditCard size={12} />
+                        <CreditCard size={13} />
                         <span>Pay KHQR</span>
                       </button>
+                    ) : (
+                      <div className="text-right">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 block">
+                          Voucher ID
+                        </span>
+                        <span className="font-mono text-xs font-bold text-slate-700 dark:text-zinc-300">
+                          #{b.booking_reference || b.booking_code || `BK-${b.id}`}
+                        </span>
+                      </div>
                     )}
+                  </div>
 
-                    {/* Voucher & QR Pass Button */}
+                  {/* Actions Grid - Symmetrical full width */}
+                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+                    {/* Pass / QR */}
                     <button
                       type="button"
                       onClick={() => setSelectedBookingForVoucher(b)}
-                      className="px-2.5 py-1.5 rounded-sm border border-[#002D62] dark:border-blue-500 text-[#002D62] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-bold flex items-center gap-1 transition cursor-pointer text-xs"
+                      className="flex-1 min-w-0 py-2 px-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-[#002D62] dark:hover:border-blue-400 hover:bg-blue-50/60 dark:hover:bg-blue-950/20 text-[#002D62] dark:text-blue-400 font-bold flex items-center justify-center gap-1.5 transition cursor-pointer text-xs shadow-2xs"
                       title="View Digital Pass & QR Code"
                     >
-                      <QrCode size={12} />
-                      <span>Pass / QR</span>
+                      <QrCode size={13} className="shrink-0" />
+                      <span className="truncate">Pass / QR</span>
                     </button>
 
-                    {/* Request Refund (If paid and not cancelled/refunded) */}
-                    {b.payment_status === 'paid' && b.status !== 'cancelled' && b.status !== 'refunded' && b.status !== 'refund_pending' && (
+                    {/* Refund */}
+                    {b.payment_status === 'paid' && b.status !== 'cancelled' && b.status !== 'refunded' && b.status !== 'refund_pending' && b.status !== 'completed' && (
                       <button
                         type="button"
                         onClick={() => setSelectedBookingForRefund(b)}
-                        className="px-2.5 py-1.5 rounded-sm border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-semibold transition cursor-pointer text-xs"
+                        className="flex-1 min-w-0 py-2 px-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-amber-400 hover:bg-amber-50/60 dark:hover:bg-amber-950/20 text-amber-700 dark:text-amber-400 font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer text-xs shadow-2xs"
                         title="Request Cancellation Refund"
                       >
-                        Refund
+                        <RotateCcw size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span className="truncate">Refund</span>
                       </button>
                     )}
 
+                    {/* Review */}
                     {b.status === 'completed' && (
                       <button
                         type="button"
                         onClick={() => setSelectedBookingForReview(b)}
-                        className="px-2.5 py-1.5 rounded-sm bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 font-bold flex items-center gap-1 transition cursor-pointer text-xs"
+                        className="flex-1 min-w-0 py-2 px-2 rounded-md border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100/70 text-amber-700 dark:text-amber-400 font-bold flex items-center justify-center gap-1.5 transition cursor-pointer text-xs shadow-2xs"
                       >
-                        <Star size={12} className="fill-amber-400 text-amber-400" />
-                        <span>Review</span>
+                        <Star size={13} className="shrink-0 fill-amber-400 text-amber-400" />
+                        <span className="truncate">Review</span>
                       </button>
                     )}
 
+                    {/* Cancel */}
                     {(b.status === 'pending' || b.status === 'awaiting_payment') && (
                       <button
                         type="button"
                         onClick={() => handleCancelBooking(b.id)}
-                        className="px-2.5 py-1.5 rounded-sm border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold transition cursor-pointer text-xs"
+                        className="flex-1 min-w-0 py-2 px-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-rose-400 hover:bg-rose-50/60 dark:hover:bg-rose-950/20 text-rose-600 dark:text-rose-400 font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer text-xs shadow-2xs"
                       >
-                        Cancel
+                        <XCircle size={13} className="shrink-0 text-rose-500" />
+                        <span className="truncate">Cancel</span>
                       </button>
                     )}
 
+                    {/* Details */}
                     <button
                       type="button"
                       onClick={() => setActiveBookingDetails(b)}
-                      className="px-2.5 py-1.5 rounded-sm bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-white font-bold transition text-xs cursor-pointer"
+                      className="flex-1 min-w-0 py-2 px-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold flex items-center justify-center gap-1.5 transition text-xs cursor-pointer shadow-2xs"
                     >
-                      Details
+                      <Eye size={13} className="shrink-0 text-slate-500 dark:text-zinc-400" />
+                      <span className="truncate">Details</span>
                     </button>
                   </div>
                 </div>
@@ -401,72 +430,69 @@ export default function Bookings() {
       {selectedBookingForReview && (
         <ModalPortal onClose={() => setSelectedBookingForReview(null)}>
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <div>
-                <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider">
-                  Post Experience Review
-                </span>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white line-clamp-1">
-                  {selectedBookingForReview.service?.name || selectedBookingForReview.business?.name || 'Completed Booking'}
-                </h3>
-              </div>
-              <button onClick={() => setSelectedBookingForReview(null)}>
-                <X size={18} className="text-slate-400" />
-              </button>
-            </div>
-
-            <form onSubmit={handleReviewSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Rating</label>
-                <div className="flex items-center gap-1.5">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setReviewRating(s)}
-                      className="p-1 hover:scale-110 transition cursor-pointer"
-                    >
-                      <Star size={24} className={s <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-zinc-700'} />
-                    </button>
-                  ))}
-                  <span className="ml-2 font-bold text-amber-500">{reviewRating} / 5 Stars</span>
+            <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+                <div>
+                  <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider">
+                    Post Experience Review
+                  </span>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white line-clamp-1">
+                    {selectedBookingForReview.service?.name || selectedBookingForReview.business?.name || 'Completed Booking'}
+                  </h3>
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                  How was your completed travel experience? *
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder="Share details to store in database..."
-                  className="w-full px-3.5 py-2.5 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
-                />
-              </div>
+              <form onSubmit={handleReviewSubmit} className="space-y-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Rating</label>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setReviewRating(s)}
+                        className="p-1 hover:scale-110 transition cursor-pointer"
+                      >
+                        <Star size={24} className={s <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-zinc-700'} />
+                      </button>
+                    ))}
+                    <span className="ml-2 font-bold text-amber-500">{reviewRating} / 5 Stars</span>
+                  </div>
+                </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => setSelectedBookingForReview(null)}
-                  className="px-4 py-2 rounded-sm text-slate-600 dark:text-zinc-400"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingReview}
-                  className="px-5 py-2.5 rounded-sm bg-[#002D62] text-white font-bold disabled:opacity-50"
-                >
-                  {isSubmittingReview ? 'Submitting to DB...' : 'Post Review'}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                    How was your completed travel experience? *
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="Share details to store in database..."
+                    className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBookingForReview(null)}
+                    className="px-4 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer shadow-2xs"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReview}
+                    className="px-5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSubmittingReview ? 'Submitting to DB...' : 'Post Review'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
         </ModalPortal>
       )}
 
@@ -474,52 +500,64 @@ export default function Bookings() {
       {activeBookingDetails && (
         <ModalPortal onClose={() => setActiveBookingDetails(null)}>
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <div>
-                <span className="text-[11px] font-mono font-bold text-slate-400">
-                  Reference: #{activeBookingDetails.booking_reference || activeBookingDetails.id}
-                </span>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Reservation Summary
-                </h3>
-              </div>
-              <Badge variant={getStatusBadgeVariant(activeBookingDetails.status)}>
-                {activeBookingDetails.status}
-              </Badge>
-            </div>
-
-            <div className="space-y-3 text-xs text-slate-600 dark:text-zinc-300">
-              <div>
-                <strong>Destination / Service:</strong>{' '}
-                <span className="text-slate-900 dark:text-white font-semibold">
-                  {activeBookingDetails.service?.name || activeBookingDetails.place?.name || activeBookingDetails.business?.name || 'Tour'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div><strong>Visit Date:</strong> {activeBookingDetails.booking_date}</div>
-                <div><strong>Time:</strong> {activeBookingDetails.booking_time || 'Flexible'}</div>
-              </div>
-              <div><strong>Party Size:</strong> {activeBookingDetails.guests_count || activeBookingDetails.number_of_guests || 1} Person(s)</div>
-              <div><strong>Payment Status:</strong> {activeBookingDetails.payment_status || 'Unpaid / At Venue'}</div>
-              {activeBookingDetails.special_requests && (
-                <div className="p-3 rounded-sm bg-slate-50 dark:bg-zinc-800">
-                  <strong>Notes:</strong> {activeBookingDetails.special_requests}
+            <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+                <div>
+                  <span className="text-[11px] font-mono font-bold text-slate-400">
+                    Reference: #{activeBookingDetails.booking_reference || activeBookingDetails.id}
+                  </span>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    Reservation Summary
+                  </h3>
                 </div>
-              )}
-            </div>
+                <Badge variant={getStatusBadgeVariant(activeBookingDetails.status)}>
+                  {activeBookingDetails.status}
+                </Badge>
+              </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setActiveBookingDetails(null)}
-                className="px-5 py-2.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-slate-800 dark:text-white font-semibold text-xs"
-              >
-                Close
-              </button>
+              <div className="space-y-3 text-xs text-slate-600 dark:text-zinc-300">
+                <div>
+                  <strong>Destination / Service:</strong>{' '}
+                  <span className="text-slate-900 dark:text-white font-semibold">
+                    {activeBookingDetails.service?.name || activeBookingDetails.place?.name || activeBookingDetails.business?.name || 'Tour'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div><strong>Visit Date:</strong> {activeBookingDetails.booking_date}</div>
+                  <div><strong>Time:</strong> {activeBookingDetails.booking_time || 'Flexible'}</div>
+                </div>
+                <div><strong>Party Size:</strong> {activeBookingDetails.guests_count || activeBookingDetails.number_of_guests || 1} Person(s)</div>
+                <div><strong>Payment Status:</strong> {activeBookingDetails.payment_status || 'Unpaid / At Venue'}</div>
+                {activeBookingDetails.special_requests && (
+                  <div className="p-3 rounded-md bg-slate-50 dark:bg-zinc-800">
+                    <strong>Notes:</strong> {activeBookingDetails.special_requests}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const b = activeBookingDetails;
+                    setActiveBookingDetails(null);
+                    setSelectedBookingForVoucher(b);
+                  }}
+                  className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+                >
+                  <Printer size={13} />
+                  <span>Print Voucher</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveBookingDetails(null)}
+                  className="px-5 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold text-xs transition cursor-pointer shadow-2xs"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
-        </div>
         </ModalPortal>
       )}
 

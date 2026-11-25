@@ -18,6 +18,7 @@ import CurrencyCard from './CurrencyCard';
 import SourcesCard from './SourcesCard';
 import { formatSuggestedTopic, TOPICS_EN, TOPICS_KM } from '../../utils/chatUtils';
 import aiChatService from '../../services/aiChatService';
+import { CircularSpinner } from '../common/LoadingSpinner';
 
 export default function ChatMessageItem({
   message,
@@ -189,19 +190,19 @@ export default function ChatMessageItem({
         {/* Message Bubble Container */}
         {(isUser || textContent.trim() || hasCards) && (
           <div
-            className={`px-4 py-3 rounded-sm text-[14.5px] sm:text-[15px] ${
+            className={`px-4 py-3 rounded-md text-[14.5px] sm:text-[15px] ${
               isKhmerText ? 'leading-[1.75]' : 'leading-relaxed'
             } ${
               isUser
-                ? 'bg-zinc-800 dark:bg-zinc-700 text-white rounded-sm font-normal sm:font-medium shadow-xs'
-                : 'bg-white dark:bg-[#18181b] text-zinc-900 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-800 rounded-sm w-full shadow-2xs'
+                ? 'bg-zinc-800 dark:bg-zinc-700 text-white rounded-md font-normal sm:font-medium shadow-xs'
+                : 'bg-white dark:bg-[#18181b] text-zinc-900 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-800 rounded-md w-full shadow-2xs'
             }`}
           >
             {/* User Attachments Preview */}
             {isUser && message.attachments && message.attachments.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {message.attachments.map((file, idx) => (
-                  <div key={idx} className="flex items-center space-x-1 bg-white/15 px-2 py-0.5 rounded-sm text-xs text-white">
+                  <div key={idx} className="flex items-center space-x-1 bg-white/15 px-2 py-0.5 rounded-md text-xs text-white">
                     <Paperclip size={12} />
                     <span className="truncate max-w-[120px]">{file.name}</span>
                   </div>
@@ -285,12 +286,14 @@ export default function ChatMessageItem({
                     className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400 hover:text-[#003E83] dark:hover:text-blue-400 px-2 py-0.5 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all cursor-pointer group active:scale-95 disabled:opacity-60"
                     title={isKm ? 'ប្តូរសំណួរថ្មី' : 'Refresh questions'}
                   >
-                    <RefreshCw
-                      size={11}
-                      className={`transition-transform duration-500 ${
-                        isRefreshingSuggestions ? 'animate-spin text-[#003E83] dark:text-blue-400' : 'group-hover:-rotate-90'
-                      }`}
-                    />
+                    {isRefreshingSuggestions ? (
+                      <CircularSpinner size={11} className="text-[#003E83] dark:text-blue-400" />
+                    ) : (
+                      <RefreshCw
+                        size={11}
+                        className="transition-transform duration-500 group-hover:-rotate-90"
+                      />
+                    )}
                     <span>{isKm ? 'ប្តូរសំណួរ' : 'Refresh'}</span>
                   </button>
                 </div>
@@ -306,9 +309,9 @@ export default function ChatMessageItem({
                         key={item.id || sIdx}
                         type="button"
                         onClick={() => onSelectSuggestion && onSelectSuggestion(formatted.prompt || formatted.title)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-sm bg-white dark:bg-[#212121] border border-slate-200/90 dark:border-zinc-800 text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 hover:border-[#003E83] dark:hover:border-blue-500 hover:text-[#003E83] dark:hover:text-blue-400 shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-95 cursor-pointer text-left group"
+                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-md bg-white dark:bg-[#212121] border border-slate-200/90 dark:border-zinc-800 text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 hover:border-[#003E83] dark:hover:border-blue-500 hover:text-[#003E83] dark:hover:text-blue-400 shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-95 cursor-pointer text-left group"
                       >
-                        <div className="w-6 h-6 rounded-sm bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-600 dark:text-zinc-400 group-hover:text-[#003E83] dark:group-hover:text-blue-400 transition-colors">
+                        <div className="w-6 h-6 rounded-md bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-600 dark:text-zinc-400 group-hover:text-[#003E83] dark:group-hover:text-blue-400 transition-colors">
                           <IconComp size={14} className="group-hover:scale-110 transition-transform duration-200" />
                         </div>
                         <span className="font-medium line-clamp-2 leading-snug">
@@ -329,7 +332,7 @@ export default function ChatMessageItem({
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center p-1 rounded-sm hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-xs"
+              className="flex items-center p-1 rounded-md hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-xs"
               title={copied ? (isKm ? 'បានចម្លង!' : 'Copied!') : (isKm ? 'ចម្លង' : 'Copy')}
             >
               {copied ? (
@@ -346,7 +349,7 @@ export default function ChatMessageItem({
             <button
               type="button"
               onClick={startEdit}
-              className="p-1 rounded-sm hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-xs"
+              className="p-1 rounded-md hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-xs"
               title={isKm ? 'កែប្រែសារ' : 'Edit message'}
             >
               <Pencil size={13} />
@@ -357,7 +360,7 @@ export default function ChatMessageItem({
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center space-x-1 p-1 rounded-sm hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-xs"
+              className="flex items-center space-x-1 p-1 rounded-md hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-xs"
               title={copied ? 'Copied!' : 'Copy response'}
             >
               {copied ? (
@@ -375,7 +378,7 @@ export default function ChatMessageItem({
             <button
               type="button"
               onClick={onRegenerate}
-              className="p-1 rounded-sm hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-xs"
+              className="p-1 rounded-md hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-xs"
               title={isKm ? 'បង្កើតចម្លើយឡើងវិញ' : 'Regenerate response'}
             >
               <RotateCcw size={12} />
@@ -384,7 +387,7 @@ export default function ChatMessageItem({
             <button
               type="button"
               onClick={() => setFeedback(feedback === 'like' ? null : 'like')}
-              className={`p-1 rounded-sm transition-colors cursor-pointer ${
+              className={`p-1 rounded-md transition-colors cursor-pointer ${
                 feedback === 'like'
                   ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40'
                   : 'hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -397,7 +400,7 @@ export default function ChatMessageItem({
             <button
               type="button"
               onClick={() => setFeedback(feedback === 'dislike' ? null : 'dislike')}
-              className={`p-1 rounded-sm transition-colors cursor-pointer ${
+              className={`p-1 rounded-md transition-colors cursor-pointer ${
                 feedback === 'dislike'
                   ? 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40'
                   : 'hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'

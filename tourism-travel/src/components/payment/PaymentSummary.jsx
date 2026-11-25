@@ -8,7 +8,7 @@ export default function PaymentSummary({ booking, amount, currency = 'USD' }) {
   const totalKhr = Math.round(totalAmount * 4100).toLocaleString();
 
   return (
-    <div className="rounded-sm bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
+    <div className="rounded-md bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
       <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800 pb-2.5">
         <div className="flex items-center gap-2">
           <Receipt size={14} className="text-[#002D62] dark:text-blue-400" />

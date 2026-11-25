@@ -1,4 +1,5 @@
 import { ShieldCheck, Lock, ArrowRight } from 'lucide-react';
+import { CircularSpinner } from '../common/LoadingSpinner';
 
 export default function CardPayment({
   booking,
@@ -12,7 +13,7 @@ export default function CardPayment({
   const amountKhr = Math.round(Number(amount || 0) * 4100).toLocaleString();
 
   return (
-    <div className="p-5 rounded-sm bg-slate-50/70 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700/80 space-y-5">
+    <div className="p-5 rounded-md bg-slate-50/70 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700/80 space-y-5">
       {/* Card Brands and Security Header */}
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-700/80 pb-3">
         <div className="flex items-center gap-2">
@@ -42,7 +43,7 @@ export default function CardPayment({
       </div>
 
       {/* Summary Box */}
-      <div className="bg-white dark:bg-zinc-900 rounded-sm border border-slate-200 dark:border-zinc-800 p-4 space-y-2.5">
+      <div className="bg-white dark:bg-zinc-900 rounded-md border border-slate-200 dark:border-zinc-800 p-4 space-y-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-500 dark:text-zinc-400">Booking Reference</span>
           <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -69,7 +70,7 @@ export default function CardPayment({
       </div>
 
       {/* Security Notice */}
-      <div className="p-3 rounded-sm bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/40 text-xs text-blue-900 dark:text-blue-200 space-y-1">
+      <div className="p-3 rounded-md bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/40 text-xs text-blue-900 dark:text-blue-200 space-y-1">
         <div className="font-bold flex items-center gap-1.5">
           <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
           <span>PCI-DSS Level 1 Hosted Bank Checkout</span>
@@ -85,11 +86,11 @@ export default function CardPayment({
           type="button"
           disabled={isLoading}
           onClick={onProceed}
-          className="w-full py-3 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full py-3 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isLoading ? (
             <>
-              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <CircularSpinner size={16} className="text-white" />
               <span>Connecting to ABA PayWay...</span>
             </>
           ) : (

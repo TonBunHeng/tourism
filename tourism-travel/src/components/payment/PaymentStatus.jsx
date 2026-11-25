@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertCircle, Clock, XCircle, RefreshCw } from 'lucide-react';
+import { CircularSpinner } from '../common/LoadingSpinner';
 
 export default function PaymentStatus({ status = 'pending', className = '' }) {
   const normalized = (status || 'pending').toLowerCase();
@@ -19,7 +20,7 @@ export default function PaymentStatus({ status = 'pending', className = '' }) {
         <span
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold bg-blue-100 dark:bg-blue-950/70 border border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-300 ${className}`}
         >
-          <RefreshCw size={13} className="animate-spin text-blue-600 dark:text-blue-400" />
+          <CircularSpinner size={13} className="text-blue-600 dark:text-blue-400" />
           <span>VERIFYING PAYMENT</span>
         </span>
       );

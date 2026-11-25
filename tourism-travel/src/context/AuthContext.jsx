@@ -113,7 +113,8 @@ export const AuthProvider = ({ children }) => {
   const currentRole = normalizeRole(user?.role);
   const isAuthenticated = Boolean(token && user);
   const isBusinessOwner = currentRole === 'business_owner';
-  const isTourist = currentRole === 'user';
+  const isTourist = currentRole === 'travel' || currentRole === 'user';
+  const isTravel = isTourist;
   const isAdmin = ['super_admin', 'admin', 'guide_editor'].includes(currentRole);
 
   return (
@@ -125,6 +126,7 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         isAuthenticated,
         isTourist,
+        isTravel,
         isBusinessOwner,
         isAdmin,
         login,

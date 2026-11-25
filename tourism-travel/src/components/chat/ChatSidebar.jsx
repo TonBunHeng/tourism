@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   Plus, 
   Search, 
@@ -7,7 +8,8 @@ import {
   Pencil, 
   Trash2, 
   Check, 
-  Settings 
+  Settings,
+  ArrowLeft
 } from 'lucide-react';
 
 export default function ChatSidebar({
@@ -102,7 +104,7 @@ export default function ChatSidebar({
                 onNewChat && onNewChat();
                 if (isMobile) onClose && onClose();
               }}
-              className="w-full flex items-center justify-between px-3 h-9 rounded-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs sm:text-[13px] font-semibold transition-all duration-150 shadow-2xs hover:shadow-xs active:scale-98 cursor-pointer group"
+              className="w-full flex items-center justify-between px-3 h-9 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs sm:text-[13px] font-semibold transition-all duration-150 shadow-2xs hover:shadow-xs active:scale-98 cursor-pointer group"
               title={isKm ? 'កិច្ចសន្ទនាថ្មី' : 'New Chat'}
             >
               <div className="flex items-center gap-2">
@@ -120,7 +122,7 @@ export default function ChatSidebar({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isKm ? 'ស្វែងរកកិច្ចសន្ទនា...' : 'Search chats...'}
-                className="w-full h-8 pl-8 pr-7 rounded-sm bg-zinc-100/90 dark:bg-zinc-900 border border-transparent focus:border-zinc-300 dark:focus:border-zinc-700 focus:bg-white dark:focus:bg-black text-xs text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none transition-all"
+                className="w-full h-8 pl-8 pr-7 rounded-md bg-zinc-100/90 dark:bg-zinc-900 border border-transparent focus:border-zinc-300 dark:focus:border-zinc-700 focus:bg-white dark:focus:bg-black text-xs text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none transition-all"
               />
               {searchQuery && (
                 <button
@@ -141,7 +143,7 @@ export default function ChatSidebar({
                 onNewChat && onNewChat();
                 if (isMobile) onClose && onClose();
               }}
-              className="w-10 h-10 rounded-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-800 dark:text-zinc-200 flex items-center justify-center shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer transition-all"
+              className="w-10 h-10 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-800 dark:text-zinc-200 flex items-center justify-center shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer transition-all"
               title={isKm ? 'កិច្ចសន្ទនាថ្មី (⌘N)' : 'New Chat (⌘N)'}
             >
               <Plus size={18} className="text-zinc-600 dark:text-zinc-400" />
@@ -169,7 +171,7 @@ export default function ChatSidebar({
                       onSelectSession && onSelectSession(session.session_id);
                       if (isMobile) onClose && onClose();
                     }}
-                    className={`group relative flex items-center justify-between w-full h-9 px-2.5 rounded-sm text-xs font-medium transition-all duration-150 cursor-pointer ${
+                    className={`group relative flex items-center justify-between w-full h-9 px-2.5 rounded-md text-xs font-medium transition-all duration-150 cursor-pointer ${
                       isSelected
                         ? 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-white font-semibold'
                         : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -195,7 +197,7 @@ export default function ChatSidebar({
                             onKeyDown={(e) => {
                               if (e.key === 'Escape') handleCancelRename();
                             }}
-                            className="w-full h-6 px-1.5 rounded-sm bg-white dark:bg-zinc-900 border border-zinc-400 dark:border-zinc-600 text-xs text-zinc-900 dark:text-white focus:outline-none"
+                            className="w-full h-6 px-1.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-400 dark:border-zinc-600 text-xs text-zinc-900 dark:text-white focus:outline-none"
                             autoFocus
                           />
                           <button
@@ -225,7 +227,7 @@ export default function ChatSidebar({
                         <button
                           type="button"
                           onClick={(e) => handleStartRename(e, session)}
-                          className="p-1 rounded-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                          className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
                           title={isKm ? 'ប្តូរឈ្មោះ' : 'Rename'}
                         >
                           <Pencil size={11} />
@@ -239,7 +241,7 @@ export default function ChatSidebar({
                               onDeleteSession && onDeleteSession(session.session_id);
                             }
                           }}
-                          className="p-1 rounded-sm text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                          className="p-1 rounded-md text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
                           title={isKm ? 'លុបកិច្ចសន្ទនា' : 'Delete'}
                         >
                           <Trash2 size={11} />
@@ -270,7 +272,7 @@ export default function ChatSidebar({
                       onSelectSession && onSelectSession(session.session_id);
                       if (isMobile) onClose && onClose();
                     }}
-                    className={`w-10 h-10 rounded-sm flex items-center justify-center transition-all duration-150 cursor-pointer relative group shrink-0 ${
+                    className={`w-10 h-10 rounded-md flex items-center justify-center transition-all duration-150 cursor-pointer relative group shrink-0 ${
                       isSelected
                         ? 'bg-zinc-200 dark:bg-zinc-800 text-blue-600 dark:text-blue-400 font-semibold ring-1 ring-zinc-300 dark:ring-zinc-700 shadow-2xs'
                         : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -290,8 +292,20 @@ export default function ChatSidebar({
 
         {/* Sidebar Footer: User Profile & Settings */}
         {isOpen ? (
-          <div className="p-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white/50 dark:bg-zinc-900/40">
-            <div className="flex items-center justify-between">
+          <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white/50 dark:bg-zinc-900/40">
+            {/* Back to Website Link */}
+            <div className="px-3 pt-2.5 pb-1">
+              <Link
+                to="/"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-[#002D62] dark:hover:text-blue-400 hover:bg-zinc-100/90 dark:hover:bg-zinc-800 transition-colors border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700"
+                title={isKm ? 'ត្រឡប់ទៅកាន់គេហទំព័រ' : 'Back to Website'}
+              >
+                <ArrowLeft size={13} className="text-[#002D62] dark:text-blue-400 shrink-0" />
+                <span>{isKm ? 'ត្រឡប់ទៅគេហទំព័រ' : 'Back to Website'}</span>
+              </Link>
+            </div>
+
+            <div className="p-3 pt-1.5 flex items-center justify-between">
               <div className="flex items-center space-x-2.5 min-w-0">
                 {userProfile?.avatar ? (
                   <img
@@ -327,7 +341,7 @@ export default function ChatSidebar({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="w-7 h-7 flex items-center justify-center rounded-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer shrink-0"
+                className="w-7 h-7 flex items-center justify-center rounded-md text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer shrink-0"
                 title={isKm ? 'ការកំណត់' : 'Settings'}
               >
                 <Settings size={14} />
@@ -361,7 +375,7 @@ export default function ChatSidebar({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="w-9 h-9 flex items-center justify-center rounded-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer shrink-0"
+              className="w-9 h-9 flex items-center justify-center rounded-md text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer shrink-0"
               title={isKm ? 'ការកំណត់' : 'Settings'}
             >
               <Settings size={15} />

@@ -54,12 +54,12 @@ All Docker configurations are centralized inside `tourism-docker/`.
 
 ## 🚀 How to Run with Docker
 
-Just clone the repository and run one single command from the project root:
+Just clone the repository and run one single command using `tourism-docker/docker-compose.yml`:
 
 ```bash
 # Clone the repository
 git clone <repository-url>
-cd tourism
+cd tourism/tourism-docker
 
 # Start and build all services in one command:
 docker compose up -d --build
@@ -67,7 +67,7 @@ docker compose up -d --build
 
 Everything (MySQL, Laravel backend migrations & seeders, Admin panel, Tourist portal, and AI chatbot microservice) will be automatically installed, built, configured, and started!
 
-*(You can also optionally run `cd tourism-docker && docker compose up -d --build`)*
+*(You can also run directly from the repo root with `docker compose -f tourism-docker/docker-compose.yml up -d --build`)*
 
 ### 2. Check container status & logs
 

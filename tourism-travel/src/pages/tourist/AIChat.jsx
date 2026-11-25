@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import { Sparkles, RefreshCw, AlertCircle } from 'lucide-react';
+import { CircularSpinner } from '../../components/common/LoadingSpinner';
 import ChatHeader from '../../components/chat/ChatHeader';
 import ChatSidebar from '../../components/chat/ChatSidebar';
 import ChatInput from '../../components/chat/ChatInput';
@@ -26,7 +27,6 @@ export default function AIChat() {
   const { user, token } = useAuth();
   const { showSuccess, showWarning } = useAlert();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const location = useLocation();
 
   // Guests and authenticated users can both access AngkorVers AI freely (matching angkorvers.vercel.app)
@@ -528,7 +528,6 @@ export default function AIChat() {
         language={language}
         isOnline={isOnline}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-        onExit={() => navigate('/')}
       />
 
       {/* 2. Main Workspace Body: Sidebar + Chat Canvas */}
@@ -603,12 +602,14 @@ export default function AIChat() {
                       className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-2 py-0.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all cursor-pointer group active:scale-95"
                       title={isKm ? 'ប្តូរសំណួរថ្មី' : 'Refresh topics'}
                     >
-                      <RefreshCw
-                        size={11}
-                        className={`transition-transform duration-500 ${
-                          isRefreshingTopics ? '-rotate-180 text-zinc-900 dark:text-white' : 'group-hover:-rotate-90'
-                        }`}
-                      />
+                      {isRefreshingTopics ? (
+                        <CircularSpinner size={11} className="text-[#003E83] dark:text-blue-400" />
+                      ) : (
+                        <RefreshCw
+                          size={11}
+                          className="transition-transform duration-500 group-hover:-rotate-90"
+                        />
+                      )}
                       <span>{isKm ? 'ប្តូរសំណួរ' : 'Refresh'}</span>
                     </button>
                   </div>
@@ -622,9 +623,9 @@ export default function AIChat() {
                           key={item.id || idx}
                           type="button"
                           onClick={() => handleSendMessage(item.prompt || item.title)}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-sm bg-white dark:bg-[#212121] border border-zinc-200/90 dark:border-zinc-800 text-xs sm:text-[13px] text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-white shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-95 cursor-pointer text-left group"
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-md bg-white dark:bg-[#212121] border border-zinc-200/90 dark:border-zinc-800 text-xs sm:text-[13px] text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-white shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-95 cursor-pointer text-left group"
                         >
-                          <div className="w-7 h-7 rounded-sm bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors">
+                          <div className="w-7 h-7 rounded-md bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors">
                             <IconComponent size={14} className="group-hover:scale-110 transition-transform duration-200" />
                           </div>
                           <span className="font-medium line-clamp-2 leading-snug">
@@ -666,7 +667,7 @@ export default function AIChat() {
 
                   {/* Error Notification Banner */}
                   {errorWarning && (
-                    <div className="p-3 mb-4 rounded-sm bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300 animate-in fade-in">
+                    <div className="p-3 mb-4 rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300 animate-in fade-in">
                       <AlertCircle size={15} className="text-rose-500 shrink-0 mt-0.5" />
                       <div>
                         <p className="font-bold">{isKm ? 'មានបញ្ហាក្នុងការតភ្ជាប់' : 'Connection Warning'}</p>

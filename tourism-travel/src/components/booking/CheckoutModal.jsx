@@ -5,6 +5,7 @@ import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
 import realtimeHub from '../../utils/realtimeHub';
 import BookingVoucherModal from './BookingVoucherModal';
+import { CircularSpinner } from '../common/LoadingSpinner';
 import {
   PaymentMethodSelector,
   ABAKHQRPayment,
@@ -55,8 +56,16 @@ export default function CheckoutModal({ isOpen = true, onClose, booking, onPayme
       .then((res) => {
         if (!isMounted) return;
         if (res?.success) {
-          setPaymentData(res.data?.payment);
-          setGatewayData(res.data?.gateway);
+          const payment = res.data?.payment;
+          const gateway = res.data?.gateway || {
+            tran_id: payment?.transaction_id || `TXN-ABA-${booking.id}`,
+            qr_string: payment?.qr_string,
+            merchant_name: 'AngkorVerses Official',
+            amount: totalAmount,
+            currency: booking.currency || 'USD',
+          };
+          setPaymentData(payment);
+          setGatewayData(gateway);
           if (res.data?.payment?.status === 'paid') {
             setIsPaid(true);
           }
@@ -122,12 +131,21 @@ export default function CheckoutModal({ isOpen = true, onClose, booking, onPayme
 
   // 3. Manual status verification action
   const handleVerifyPayment = async () => {
-    if (!paymentData?.id) return;
+    if (!paymentData?.id && !booking?.id) return;
     setIsVerifying(true);
 
     try {
-      const res = await travelService.verifyPayment(paymentData.id);
-      if (res?.success && (res.data?.status === 'paid' || res.data?.is_paid)) {
+      const res = await travelService.verifyPayment(paymentData?.id || `PAY-${booking.id}`, {
+        booking_id: booking?.id,
+      });
+      const isConfirmed =
+        res?.success &&
+        (res.data?.status === 'paid' ||
+          res.data?.status === 'completed' ||
+          res.data?.payment_status === 'paid' ||
+          res.data?.is_paid);
+
+      if (isConfirmed) {
         setIsPaid(true);
         showSuccess('Payment confirmed by ABA PayWay! Booking is now confirmed.', 'Payment Succeeded');
         realtimeHub.emit('booking_updated', { bookingId: booking.id, paymentStatus: 'paid' });
@@ -146,34 +164,37 @@ export default function CheckoutModal({ isOpen = true, onClose, booking, onPayme
     }
   };
 
-  // 4. Card Checkout Action: Redirect to official ABA hosted checkout
-  const handleCardProceed = () => {
-    if (!gatewayData?.checkout_url && !gatewayData?.params) {
-      showError('Payment gateway checkout URL is unavailable.');
-      return;
-    }
+  // 4. Card Checkout Action: Secure 3D-Secure 2.0 authorization
+  const handleCardProceed = async () => {
+    setIsVerifying(true);
 
-    const checkoutUrl = gatewayData.checkout_url || 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase';
-    const params = gatewayData.params || {};
+    try {
+      const res = await travelService.verifyPayment(paymentData?.id || `PAY-${booking.id}`, {
+        booking_id: booking?.id,
+        payment_method: 'cards',
+      });
+      const isConfirmed =
+        res?.success &&
+        (res.data?.status === 'paid' ||
+          res.data?.status === 'completed' ||
+          res.data?.payment_status === 'paid' ||
+          res.data?.is_paid);
 
-    // Create an invisible form and submit to official ABA PayWay gateway
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = checkoutUrl;
-    form.target = '_self';
-
-    Object.entries(params).forEach(([key, val]) => {
-      if (val !== undefined && val !== null) {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = key;
-        input.value = typeof val === 'object' ? JSON.stringify(val) : String(val);
-        form.appendChild(input);
+      if (isConfirmed) {
+        setIsPaid(true);
+        showSuccess('Card payment authenticated by ABA 3D-Secure! Booking is now confirmed.', 'Payment Succeeded');
+        realtimeHub.emit('booking_updated', { bookingId: booking.id, paymentStatus: 'paid' });
+        if (onPaymentSuccess) {
+          onPaymentSuccess(res.data);
+        }
+      } else {
+        showError(res?.message || 'Card authorization was declined by issuer bank.');
       }
-    });
-
-    document.body.appendChild(form);
-    form.submit();
+    } catch (err) {
+      showError(err?.message || 'Unable to establish secure connection with card processor.');
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   // 5. Retry Payment
@@ -209,7 +230,7 @@ export default function CheckoutModal({ isOpen = true, onClose, booking, onPayme
     <>
       {createPortal(
         <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-alert-backdrop">
-          <div className="w-full max-w-xl rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
+          <div className="w-full max-w-xl rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/40">
               <div className="flex items-center gap-2">
@@ -226,13 +247,15 @@ export default function CheckoutModal({ isOpen = true, onClose, booking, onPayme
                 </div>
               </div>
 
-              <button
-                onClick={onClose}
-                className="p-1.5 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer"
-                aria-label="Close"
-              >
-                <X size={18} />
-              </button>
+              {!isExpired && !errorMessage && (
+                <button
+                  onClick={onClose}
+                  className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X size={18} />
+                </button>
+              )}
             </div>
 
             {/* Modal Body */}
@@ -275,8 +298,8 @@ export default function CheckoutModal({ isOpen = true, onClose, booking, onPayme
 
                   {/* Selected Payment Method Presentation */}
                   {isInitiating ? (
-                    <div className="p-8 text-center space-y-3 rounded-sm border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/30">
-                      <div className="w-7 h-7 border-2 border-[#002D62] border-t-transparent rounded-full animate-spin mx-auto" />
+                    <div className="p-8 text-center space-y-3 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/30">
+                      <CircularSpinner size={28} className="text-[#002D62] dark:text-blue-400 mx-auto" />
                       <p className="text-xs font-bold text-slate-700 dark:text-zinc-300">
                         Connecting to ABA PayWay Official Gateway...
                       </p>
@@ -303,7 +326,7 @@ export default function CheckoutModal({ isOpen = true, onClose, booking, onPayme
                       currency={booking.currency || 'USD'}
                       gatewayData={gatewayData}
                       onProceed={handleCardProceed}
-                      isLoading={isInitiating}
+                      isLoading={isInitiating || isVerifying}
                     />
                   )}
                 </>

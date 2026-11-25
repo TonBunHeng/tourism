@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { normalizeRole } from '../services/authService';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 
-export default function ProtectedRoute({ allowedRoles = ['user', 'business_owner'] }) {
+export default function ProtectedRoute({ allowedRoles = ['travel', 'business_owner'] }) {
   const { user, token, isLoading } = useAuth();
   const location = useLocation();
 

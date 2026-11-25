@@ -1,4 +1,5 @@
 import { XCircle, RefreshCw, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { CircularSpinner } from '../common/LoadingSpinner';
 
 export default function PaymentFailed({
   errorMessage = 'The bank declined this transaction or connection timed out.',
@@ -7,7 +8,7 @@ export default function PaymentFailed({
   isRetrying = false,
 }) {
   return (
-    <div className="p-6 rounded-sm bg-white dark:bg-zinc-900 border border-rose-200 dark:border-rose-900/60 text-center space-y-5 animate-fade-in">
+    <div className="p-6 rounded-md bg-white dark:bg-zinc-900 border border-rose-200 dark:border-rose-900/60 text-center space-y-5 animate-fade-in">
       <div className="mx-auto w-14 h-14 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-inner">
         <XCircle size={32} />
       </div>
@@ -21,7 +22,7 @@ export default function PaymentFailed({
         </p>
       </div>
 
-      <div className="p-3.5 rounded-sm bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/80 text-xs text-slate-600 dark:text-zinc-300 max-w-md mx-auto text-left space-y-1.5">
+      <div className="p-3.5 rounded-md bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/80 text-xs text-slate-600 dark:text-zinc-300 max-w-md mx-auto text-left space-y-1.5">
         <div className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
           <AlertTriangle size={13} className="text-amber-500" />
           <span>Possible Reasons:</span>
@@ -40,11 +41,11 @@ export default function PaymentFailed({
             type="button"
             disabled={isRetrying}
             onClick={onRetry}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {isRetrying ? (
               <>
-                <RefreshCw size={13} className="animate-spin" />
+                <CircularSpinner size={13} className="text-white" />
                 <span>Creating Fresh Session...</span>
               </>
             ) : (
@@ -60,7 +61,7 @@ export default function PaymentFailed({
           <button
             type="button"
             onClick={onCancel}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft size={13} />
             <span>Return to Booking</span>

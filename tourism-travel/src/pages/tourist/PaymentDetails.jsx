@@ -4,6 +4,7 @@ import { ArrowLeft, Printer, ShieldCheck, Receipt, QrCode, CreditCard } from 'lu
 import travelService from '../../services/travelService';
 import PaymentStatus from '../../components/payment/PaymentStatus';
 import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
+import { CircularSpinner } from '../../components/common/LoadingSpinner';
 import { setPageTitle } from '../../utils/PagesTitle';
 
 export default function PaymentDetails() {
@@ -52,7 +53,7 @@ export default function PaymentDetails() {
     return (
       <main className="min-h-screen bg-slate-50 dark:bg-zinc-950 flex items-center justify-center py-12">
         <div className="text-center space-y-3">
-          <div className="w-8 h-8 border-3 border-[#002D62] border-t-transparent rounded-full animate-spin mx-auto" />
+          <CircularSpinner size={32} className="text-[#002D62] dark:text-blue-400 mx-auto" />
           <p className="text-xs text-slate-500">Loading payment receipt...</p>
         </div>
       </main>
@@ -62,13 +63,13 @@ export default function PaymentDetails() {
   if (error || !payment) {
     return (
       <main className="min-h-screen bg-slate-50 dark:bg-zinc-950 flex items-center justify-center py-12 px-4">
-        <div className="max-w-md w-full p-6 rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-center space-y-4">
+        <div className="max-w-md w-full p-6 rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-center space-y-4">
           <Receipt size={36} className="mx-auto text-slate-400" />
           <h2 className="text-base font-bold text-slate-900 dark:text-white">Receipt Not Found</h2>
           <p className="text-xs text-slate-500">{error || 'The requested transaction could not be located.'}</p>
           <Link
             to="/bookings"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#002D62] text-white font-bold text-xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#002D62] text-white font-bold text-xs"
           >
             <ArrowLeft size={13} />
             <span>Back to Bookings</span>
@@ -96,7 +97,7 @@ export default function PaymentDetails() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-bold text-xs hover:bg-slate-50 print:hidden cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-bold text-xs hover:bg-slate-50 print:hidden cursor-pointer"
           >
             <Printer size={13} />
             <span>Print Receipt</span>
@@ -104,7 +105,7 @@ export default function PaymentDetails() {
         </div>
 
         {/* Official Receipt Card */}
-        <div className="bg-white dark:bg-zinc-900 rounded-sm border border-slate-200 dark:border-zinc-800 shadow-xl overflow-hidden p-6 sm:p-8 space-y-6">
+        <div className="bg-white dark:bg-zinc-900 rounded-md border border-slate-200 dark:border-zinc-800 shadow-xl overflow-hidden p-6 sm:p-8 space-y-6">
           {/* Header */}
           <div className="border-b border-slate-200 dark:border-zinc-800 pb-5 flex items-start justify-between">
             <div className="space-y-1">
@@ -179,7 +180,7 @@ export default function PaymentDetails() {
               <button
                 type="button"
                 onClick={() => setShowVoucher(true)}
-                className="px-4 py-2 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer size={13} />
                 <span>View Digital Voucher</span>

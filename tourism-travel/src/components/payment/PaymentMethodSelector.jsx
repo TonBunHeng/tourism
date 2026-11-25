@@ -56,7 +56,7 @@ export default function PaymentMethodSelector({ selectedMethod, onSelect, disabl
               type="button"
               disabled={disabled}
               onClick={() => onSelect(method.id)}
-              className={`p-3.5 rounded-sm border text-left transition relative flex items-start gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              className={`p-3.5 rounded-md border text-left transition relative flex items-start gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isSelected
                   ? 'border-[#002D62] dark:border-blue-500 bg-blue-50/50 dark:bg-blue-950/20 shadow-xs ring-1 ring-[#002D62] dark:ring-blue-500'
                   : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'

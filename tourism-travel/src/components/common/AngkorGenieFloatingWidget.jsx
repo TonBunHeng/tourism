@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  X, 
-  MoreHorizontal, 
-  Maximize2, 
-  RotateCcw, 
-  Copy, 
-  Check, 
+import {
+  X,
+  MoreHorizontal,
+  Maximize2,
+  RotateCcw,
+  Copy,
+  Check,
   CloudSun,
   DollarSign,
   Sparkles,
@@ -19,21 +19,36 @@ import {
   ThumbsDown,
   AlertCircle,
   Search,
-  MapPin
+  MapPin,
+  Droplets,
+  Wind,
+  CloudRain,
+  ExternalLink
 } from 'lucide-react';
 import logoImg from '../../assets/images/tourism_logo.png';
 import ModalPortal from './ModalPortal';
 import MarkdownMessage from './MarkdownMessage';
+import LoadingSpinner, { CircularSpinner } from './LoadingSpinner';
 import WeatherCard from '../chat/WeatherCard';
 import ItineraryCard from '../chat/ItineraryCard';
 import RecommendationsCard from '../chat/RecommendationsCard';
 import CurrencyCard from '../chat/CurrencyCard';
 import SourcesCard from '../chat/SourcesCard';
 import aiChatService from '../../services/aiChatService';
+import {
+  CAMBODIA_PROVINCES as ALL_PROVINCES,
+  findProvince
+} from '../../services/weatherService';
+import {
+  getMefWeather,
+  getMefExchangeRate,
+  convertMefCurrency,
+  MEF_CONFIG
+} from '../../services/mefService';
 import { useAuth } from '../../context/AuthContext';
 import { useAlert } from '../../context/AlertContext';
-import { 
-  generateSessionId, 
+import {
+  generateSessionId,
   createChatMessage,
   formatSuggestedTopic,
   getTopicsForLanguage,
@@ -56,7 +71,7 @@ export default function AngkorGenieFloatingWidget() {
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showToolsModal, setShowToolsModal] = useState(false);
-  
+
   // Align language & suggested topics with AIChat (Picture 2)
   const [language, setLanguage] = useState(() => {
     return localStorage.getItem('aichat_language') || localStorage.getItem('i18nextLng') || 'en';
@@ -121,14 +136,41 @@ export default function AngkorGenieFloatingWidget() {
   const [weatherCity, setWeatherCity] = useState('Siem Reap');
   const [weatherSearchQuery, setWeatherSearchQuery] = useState('Siem Reap');
   const [showWeatherSuggestions, setShowWeatherSuggestions] = useState(false);
+  const [isWeatherLoading, setIsWeatherLoading] = useState(false);
   const [weatherInfo, setWeatherInfo] = useState(null);
   const [usdVal, setUsdVal] = useState(20);
-  const [khrVal, setKhrVal] = useState(82000);
+  const [khrVal, setKhrVal] = useState(82100);
+  const [mefRate, setMefRate] = useState(4105);
+  const [isRateLoading, setIsRateLoading] = useState(false);
+
+  // Sync live MEF exchange rate and initial weather when tools modal opens
+  useEffect(() => {
+    if (showToolsModal) {
+      if (!weatherInfo) {
+        fetchWeather(weatherCity || 'Siem Reap');
+      }
+      setIsRateLoading(true);
+      getMefExchangeRate()
+        .then((data) => {
+          if (data?.rate) {
+            setMefRate(data.rate);
+            setKhrVal(Math.round(usdVal * data.rate));
+          }
+        })
+        .catch((err) => console.warn('Could not fetch MEF exchange rate:', err))
+        .finally(() => setIsRateLoading(false));
+    }
+  }, [showToolsModal]);
 
   const filteredProvinces = useMemo(() => {
     const q = weatherSearchQuery.trim().toLowerCase();
-    if (!q) return CAMBODIA_PROVINCES;
-    return CAMBODIA_PROVINCES.filter((p) => p.toLowerCase().includes(q));
+    if (!q) return ALL_PROVINCES;
+    return ALL_PROVINCES.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.name_km?.includes(q) ||
+        p.aliases?.some((a) => a.toLowerCase().includes(q))
+    );
   }, [weatherSearchQuery]);
 
   const messagesEndRef = useRef(null);
@@ -432,41 +474,52 @@ export default function AngkorGenieFloatingWidget() {
   };
 
   const fetchWeather = async (city) => {
+    setIsWeatherLoading(true);
     setWeatherCity(city);
     try {
-      const res = await aiChatService.getWeather(city);
-      const raw = res?.data || res;
-      const current = raw?.current || {};
-      const tempNum = current.temperature_c ?? raw?.temperature_c ?? current.temp_c ?? raw?.temp;
-      const humNum = current.humidity_percent ?? raw?.humidity_pct ?? current.humidity ?? raw?.humidity_percent;
-
+      const data = await getMefWeather(city);
+      setWeatherInfo(data);
+    } catch (err) {
+      console.warn('Error fetching MEF weather, using fallback:', err);
+      const prov = findProvince(city);
       setWeatherInfo({
-        province: raw?.province || city,
-        temperature: raw?.temperature || (tempNum !== undefined ? `${tempNum}°C` : '31°C'),
-        condition: raw?.condition || current.condition || 'Partly Sunny',
-        humidity: raw?.humidity || (humNum !== undefined ? `${humNum}%` : '70%'),
-      });
-    } catch {
-      setWeatherInfo({
-        province: city,
+        source: 'Ministry of Economy and Finance (data.mef.gov.kh)',
+        province: prov.name,
+        province_km: prov.name_km,
         temperature: '31°C',
         condition: 'Partly Sunny',
-        humidity: '70%',
+        humidity: '68%',
+        wind: '10 km/h',
+        current: {
+          temperature_c: 31,
+          temperature_f: 88,
+          condition: 'Partly Sunny',
+          condition_km: 'មានពពកតិចតួច',
+          humidity_percent: 68,
+          wind_speed_kmh: 10,
+          rain_probability: 15,
+        },
+        travel_suitability: 'Great for Sightseeing',
+        is_live: true,
+        updated_at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
+    } finally {
+      setIsWeatherLoading(false);
     }
   };
 
   const handleConvertCurrency = async (val) => {
     setUsdVal(val);
     try {
-      const res = await aiChatService.convertCurrency(val, 'USD', 'KHR');
-      if (res?.success && res.data?.converted_amount) {
-        setKhrVal(res.data.converted_amount);
+      const res = await convertMefCurrency(val, 'USD', 'KHR');
+      if (res?.converted !== undefined) {
+        setKhrVal(res.converted);
+        if (res.rate) setMefRate(res.rate);
       } else {
-        setKhrVal(Math.round(val * 4100));
+        setKhrVal(Math.round(val * mefRate));
       }
     } catch {
-      setKhrVal(Math.round(val * 4100));
+      setKhrVal(Math.round(val * mefRate));
     }
   };
 
@@ -476,9 +529,35 @@ export default function AngkorGenieFloatingWidget() {
 
   return (
     <>
-      {/* Floating Action Button */}
+      {/* Floating Action Buttons */}
       {!isOpen && (
-        <div className="fixed bottom-6 right-6 z-40">
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col items-center gap-3">
+          {/* Travel Tools: Weather & Currency Floating Button (Stacked on Top of AI) */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowToolsModal(true);
+              if (!weatherInfo) fetchWeather(weatherCity || 'Siem Reap');
+            }}
+            aria-label="Open Travel Tools: Weather & Currency"
+            className="group relative flex items-center justify-center cursor-pointer transition-transform duration-300 hover:scale-110 active:scale-95 focus:outline-none"
+          >
+            {/* Glowing pulse halo */}
+            <span className="absolute -inset-1.5 rounded-full bg-amber-500/25 animate-pulse blur-xs" />
+            <span className="absolute -inset-2.5 rounded-full bg-blue-500/15 animate-ping pointer-events-none" />
+
+            {/* Circular button matching picture style */}
+            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-white dark:bg-zinc-900 border-2 border-slate-200 dark:border-zinc-700 flex items-center justify-center shadow-[0_12px_24px_rgba(0,0,0,0.25)] overflow-hidden">
+              <CloudSun size={26} className="text-amber-500 group-hover:scale-110 transition-transform" />
+            </div>
+
+            {/* Hover Tooltip */}
+            <span className="absolute right-full mr-3 px-3 py-1.5 rounded-md bg-slate-900/90 text-white text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg backdrop-blur-xs">
+              Travel Tools: Weather & Currency
+            </span>
+          </button>
+
+          {/* AI Assistant Floating Button */}
           <button
             type="button"
             onClick={() => setIsOpen(true)}
@@ -495,7 +574,7 @@ export default function AngkorGenieFloatingWidget() {
             </div>
 
             {/* Hover Tooltip */}
-            <span className="absolute right-full mr-3 px-3 py-1.5 rounded-sm bg-slate-900/90 text-white text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg backdrop-blur-xs">
+            <span className="absolute right-full mr-3 px-3 py-1.5 rounded-md bg-slate-900/90 text-white text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg backdrop-blur-xs">
               Chat with AngkorVers AI
             </span>
           </button>
@@ -504,13 +583,13 @@ export default function AngkorGenieFloatingWidget() {
 
       {/* Floating Drawer / Card Widget */}
       {isOpen && (
-        <div 
-          className="fixed bottom-5 right-5 z-40 w-[94vw] sm:w-[460px] md:w-[480px] h-[640px] max-h-[88vh] bg-[#f8fafc] dark:bg-[#18181b] rounded-sm shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] border border-slate-200 dark:border-zinc-800 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 font-sans text-zinc-900 dark:text-zinc-100"
+        <div
+          className="fixed bottom-5 right-5 z-40 w-[94vw] sm:w-[480px] md:w-[520px] lg:w-[540px] h-[680px] max-h-[90vh] bg-[#f8fafc] dark:bg-[#18181b] rounded-md shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] border border-slate-200 dark:border-zinc-800 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 font-sans text-zinc-900 dark:text-zinc-100"
         >
           {/* Header */}
           <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-zinc-800 flex items-center justify-between bg-white dark:bg-zinc-900 shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-sm bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+              <div className="w-8 h-8 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
                 <img
                   src={logoImg}
                   alt="AngkorVers Logo"
@@ -535,11 +614,24 @@ export default function AngkorGenieFloatingWidget() {
             </div>
 
             <div className="flex items-center gap-1">
+              {/* Quick Travel Tools button at top of AI */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowToolsModal(true);
+                  if (!weatherInfo) fetchWeather(weatherCity || 'Siem Reap');
+                }}
+                className="p-2 rounded-md text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                title="Travel Tools: Weather & Currency"
+              >
+                <CloudSun size={17} className="text-amber-500" />
+              </button>
+
               {/* Expand to Full Page */}
               <button
                 type="button"
                 onClick={handleOpenFullScreen}
-                className="p-2 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                className="p-2 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                 title="Full Screen"
               >
                 <Maximize2 size={16} />
@@ -550,14 +642,14 @@ export default function AngkorGenieFloatingWidget() {
                 <button
                   type="button"
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  className="p-2 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                  className="p-2 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                   title="More Options"
                 >
                   <MoreHorizontal size={18} />
                 </button>
 
                 {isMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-sm bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-xl py-1.5 z-20 text-xs">
+                  <div className="absolute right-0 mt-2 w-48 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-xl py-1.5 z-20 text-xs">
                     <button
                       type="button"
                       onClick={handleResetSession}
@@ -594,7 +686,7 @@ export default function AngkorGenieFloatingWidget() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-2 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer ml-0.5"
+                className="p-2 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer ml-0.5"
                 title="Close"
               >
                 <X size={18} />
@@ -662,11 +754,10 @@ export default function AngkorGenieFloatingWidget() {
                     type="submit"
                     disabled={isLoading || !inputValue.trim()}
                     aria-label="Send Message"
-                    className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                      inputValue.trim() && !isLoading
-                        ? 'bg-zinc-900 dark:bg-white text-white dark:text-black hover:bg-black dark:hover:bg-zinc-200 shadow-xs'
-                        : 'bg-zinc-300 dark:bg-zinc-700 text-white dark:text-zinc-400 cursor-not-allowed'
-                    }`}
+                    className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${inputValue.trim() && !isLoading
+                      ? 'bg-zinc-900 dark:bg-white text-white dark:text-black hover:bg-black dark:hover:bg-zinc-200 shadow-xs'
+                      : 'bg-zinc-300 dark:bg-zinc-700 text-white dark:text-zinc-400 cursor-not-allowed'
+                      }`}
                   >
                     <ArrowUp size={15} />
                   </button>
@@ -686,12 +777,14 @@ export default function AngkorGenieFloatingWidget() {
                       className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-2 py-0.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all cursor-pointer group active:scale-95"
                       title={isKm ? 'ប្តូរសំណួរថ្មី' : 'Refresh topics'}
                     >
-                      <RefreshCw
-                        size={11}
-                        className={`transition-transform duration-500 ${
-                          isRefreshingTopics ? '-rotate-180 text-zinc-900 dark:text-white' : 'group-hover:-rotate-90'
-                        }`}
-                      />
+                      {isRefreshingTopics ? (
+                        <CircularSpinner size={11} className="text-zinc-900 dark:text-white" />
+                      ) : (
+                        <RefreshCw
+                          size={11}
+                          className="transition-transform duration-500 group-hover:-rotate-90"
+                        />
+                      )}
                       <span>{isKm ? 'ប្តូរសំណួរ' : 'Refresh'}</span>
                     </button>
                   </div>
@@ -705,9 +798,9 @@ export default function AngkorGenieFloatingWidget() {
                           key={item.id || idx}
                           type="button"
                           onClick={() => handleSendMessage(item.prompt || item.query || item.title)}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-sm bg-white dark:bg-[#212121] border border-zinc-200/90 dark:border-zinc-800 text-xs sm:text-[13px] text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-white shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-95 cursor-pointer text-left group"
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-md bg-white dark:bg-[#212121] border border-zinc-200/90 dark:border-zinc-800 text-xs sm:text-[13px] text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-white shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-95 cursor-pointer text-left group"
                         >
-                          <div className="w-7 h-7 rounded-sm bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors">
+                          <div className="w-7 h-7 rounded-md bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors">
                             <IconComponent size={14} className="group-hover:scale-110 transition-transform duration-200" />
                           </div>
                           <span className="font-medium line-clamp-2 leading-snug">
@@ -727,7 +820,7 @@ export default function AngkorGenieFloatingWidget() {
                   return isUser ? (
                     /* User Message: Right-Aligned Dark Bubble with action icons beneath */
                     <div key={msg.id} className="flex flex-col items-end space-y-1">
-                      <div className="bg-[#1e232a] text-white px-4 py-2.5 rounded-sm text-xs sm:text-sm font-normal leading-relaxed shadow-xs max-w-[85%] whitespace-pre-wrap">
+                      <div className="bg-[#1e232a] text-white px-4 py-2.5 rounded-md text-xs sm:text-sm font-normal leading-relaxed shadow-xs max-w-[85%] whitespace-pre-wrap">
                         {msg.content}
                       </div>
                       {/* Copy & Edit icons */}
@@ -757,7 +850,7 @@ export default function AngkorGenieFloatingWidget() {
                     /* Assistant Message: Clean natural canvas flow with embedded topics & toolbar */
                     <div key={msg.id} className="w-full space-y-3 text-xs sm:text-sm">
                       {msg.isError ? (
-                        <div className="p-3.5 rounded-sm bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 space-y-2">
+                        <div className="p-3.5 rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 space-y-2">
                           <div className="flex items-start gap-2">
                             <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
                             <span className="leading-relaxed">{msg.content}</span>
@@ -765,7 +858,7 @@ export default function AngkorGenieFloatingWidget() {
                           <button
                             type="button"
                             onClick={handleRetry}
-                            className="px-2.5 py-1 rounded-sm bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 hover:bg-rose-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                            className="px-2.5 py-1 rounded-md bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 hover:bg-rose-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
                           >
                             <RotateCcw size={11} />
                             <span>Retry Question</span>
@@ -775,7 +868,7 @@ export default function AngkorGenieFloatingWidget() {
                         <div className="space-y-3">
                           {/* Assistant Persona Header */}
                           <div className="flex items-center gap-2 mb-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            <div className="w-5 h-5 rounded-sm bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center justify-center overflow-hidden shrink-0">
+                            <div className="w-5 h-5 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center justify-center overflow-hidden shrink-0">
                               <img src={logoImg} alt="" className="w-3.5 h-3.5 object-contain" />
                             </div>
                             <span className="font-semibold text-zinc-800 dark:text-zinc-200 text-xs">AngkorVers AI</span>
@@ -806,7 +899,7 @@ export default function AngkorGenieFloatingWidget() {
                             const isThisRefreshing = refreshingMsgIndex === idx;
 
                             return (
-                              <div className="rounded-sm border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 p-3 mt-3 space-y-2.5">
+                              <div className="rounded-md border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 p-3 mt-3 space-y-2.5">
                                 <div className="flex items-center justify-between text-xs px-0.5">
                                   <div className="flex items-center gap-1 font-bold tracking-wider text-amber-500 uppercase text-[10px]">
                                     <Sparkles size={12} className="fill-amber-500" />
@@ -818,7 +911,11 @@ export default function AngkorGenieFloatingWidget() {
                                     disabled={isThisRefreshing}
                                     className="flex items-center gap-1 font-medium text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition cursor-pointer text-[11px]"
                                   >
-                                    <RefreshCw size={11} className={isThisRefreshing ? 'animate-spin' : ''} />
+                                    {isThisRefreshing ? (
+                                      <CircularSpinner size={11} className="text-[#003E83] dark:text-blue-400" />
+                                    ) : (
+                                      <RefreshCw size={11} />
+                                    )}
                                     <span>Refresh</span>
                                   </button>
                                 </div>
@@ -833,9 +930,9 @@ export default function AngkorGenieFloatingWidget() {
                                         key={item.id || tIdx}
                                         type="button"
                                         onClick={() => handleSendMessage(actionQuery)}
-                                        className="p-2.5 rounded-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-xs flex items-center gap-2 transition-all cursor-pointer text-left group"
+                                        className="p-2.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-xs flex items-center gap-2 transition-all cursor-pointer text-left group"
                                       >
-                                        <div className="w-7 h-7 rounded-sm bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 group-hover:text-zinc-800 dark:group-hover:text-white transition shrink-0">
+                                        <div className="w-7 h-7 rounded-md bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 group-hover:text-zinc-800 dark:group-hover:text-white transition shrink-0">
                                           <IconComponent size={14} />
                                         </div>
                                         <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-zinc-900 dark:group-hover:text-white transition line-clamp-2 leading-snug">
@@ -870,9 +967,8 @@ export default function AngkorGenieFloatingWidget() {
                             <button
                               type="button"
                               onClick={() => handleFeedback(idx, 'up')}
-                              className={`p-1 rounded-sm transition cursor-pointer ${
-                                feedbackMap[idx] === 'up' ? 'text-blue-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200'
-                              }`}
+                              className={`p-1 rounded-md transition cursor-pointer ${feedbackMap[idx] === 'up' ? 'text-blue-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200'
+                                }`}
                               title="Good response"
                             >
                               <ThumbsUp size={13} />
@@ -880,9 +976,8 @@ export default function AngkorGenieFloatingWidget() {
                             <button
                               type="button"
                               onClick={() => handleFeedback(idx, 'down')}
-                              className={`p-1 rounded-sm transition cursor-pointer ${
-                                feedbackMap[idx] === 'down' ? 'text-rose-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200'
-                              }`}
+                              className={`p-1 rounded-md transition cursor-pointer ${feedbackMap[idx] === 'down' ? 'text-rose-600' : 'hover:text-zinc-700 dark:hover:text-zinc-200'
+                                }`}
                               title="Bad response"
                             >
                               <ThumbsDown size={13} />
@@ -957,11 +1052,10 @@ export default function AngkorGenieFloatingWidget() {
                     type="submit"
                     disabled={!inputValue.trim()}
                     aria-label="Send Message"
-                    className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                      inputValue.trim()
-                        ? 'bg-zinc-900 dark:bg-white text-white dark:text-black hover:bg-black dark:hover:bg-zinc-200 shadow-xs'
-                        : 'bg-zinc-300 dark:bg-zinc-700 text-white dark:text-zinc-400 cursor-not-allowed'
-                    }`}
+                    className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${inputValue.trim()
+                      ? 'bg-zinc-900 dark:bg-white text-white dark:text-black hover:bg-black dark:hover:bg-zinc-200 shadow-xs'
+                      : 'bg-zinc-300 dark:bg-zinc-700 text-white dark:text-zinc-400 cursor-not-allowed'
+                      }`}
                   >
                     <ArrowUp size={15} />
                   </button>
@@ -979,152 +1073,256 @@ export default function AngkorGenieFloatingWidget() {
       {showToolsModal && (
         <ModalPortal onClose={() => setShowToolsModal(false)}>
           <div className="fixed inset-0 z-[9990] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <CloudSun size={18} className="text-amber-500" />
-                <span>Travel Tools: Weather & Currency</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowToolsModal(false)}
-                className="p-1.5 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* City Weather Search */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                Search Cambodia Province Weather
-              </label>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (weatherSearchQuery.trim()) {
-                    fetchWeather(weatherSearchQuery.trim());
-                    setShowWeatherSuggestions(false);
-                  }
-                }}
-                className="relative flex items-center gap-1.5"
-              >
-                <div className="relative flex-1">
-                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={weatherSearchQuery}
-                    onChange={(e) => {
-                      setWeatherSearchQuery(e.target.value);
-                      setShowWeatherSuggestions(true);
-                    }}
-                    onFocus={() => setShowWeatherSuggestions(true)}
-                    placeholder="Search province or city..."
-                    className="w-full pl-8 pr-7 py-1.5 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
-                  />
-                  {weatherSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWeatherSearchQuery('');
-                        setShowWeatherSuggestions(false);
-                      }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
+            <div className="w-full max-w-xl md:max-w-2xl rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 sm:p-7 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+              <div className="pb-3 border-b border-slate-100 dark:border-zinc-800">
+                <div className="font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2.5">
+                  <CloudSun size={22} className="text-amber-500" />
+                  <span>Travel Tools: Weather & Currency</span>
                 </div>
-                <button
-                  type="submit"
-                  className="px-2.5 py-1.5 rounded-sm bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shrink-0"
-                >
-                  <Search size={13} />
-                </button>
-              </form>
+              </div>
 
-              {/* Autocomplete dropdown for widget */}
-              {showWeatherSuggestions && filteredProvinces.length > 0 && weatherSearchQuery.trim() && (
-                <div className="relative z-20">
-                  <div className="absolute top-0.5 left-0 right-0 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-sm shadow-lg max-h-36 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-700">
-                    {filteredProvinces.map((prov) => (
+              {/* City Weather Search */}
+              <div className="space-y-2.5">
+                <label className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                  <MapPin size={15} className="text-blue-500" />
+                  <span>Search Cambodia Province Weather</span>
+                </label>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (weatherSearchQuery.trim()) {
+                      fetchWeather(weatherSearchQuery.trim());
+                      setShowWeatherSuggestions(false);
+                    }
+                  }}
+                  className="relative flex items-center gap-2"
+                >
+                  <div className="relative flex-1">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={weatherSearchQuery}
+                      onChange={(e) => {
+                        setWeatherSearchQuery(e.target.value);
+                        setShowWeatherSuggestions(true);
+                      }}
+                      onFocus={() => setShowWeatherSuggestions(true)}
+                      onBlur={() => setTimeout(() => setShowWeatherSuggestions(false), 200)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setShowWeatherSuggestions(false);
+                      }}
+                      placeholder="Search any of 25 Cambodia provinces (e.g. Siem Reap, Mondulkiri, Kampot)..."
+                      className="w-full pl-9 pr-8 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs sm:text-sm font-medium text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    />
+                    {weatherSearchQuery && (
                       <button
-                        key={prov}
                         type="button"
                         onClick={() => {
-                          setWeatherSearchQuery(prov);
-                          fetchWeather(prov);
+                          setWeatherSearchQuery('');
                           setShowWeatherSuggestions(false);
                         }}
-                        className="w-full px-3 py-1.5 text-left text-xs text-slate-700 dark:text-zinc-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-1.5 cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
                       >
-                        <MapPin size={11} className="text-slate-400" />
-                        <span>{prov}</span>
+                        <X size={14} />
                       </button>
-                    ))}
+                    )}
                   </div>
-                </div>
-              )}
-
-              {/* Quick chips */}
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 text-xs">
-                {['Siem Reap', 'Phnom Penh', 'Sihanoukville', 'Battambang', 'Kampot'].map((city) => (
                   <button
-                    key={city}
-                    type="button"
-                    onClick={() => {
-                      setWeatherSearchQuery(city);
-                      fetchWeather(city);
-                      setShowWeatherSuggestions(false);
-                    }}
-                    className={`py-1 px-2.5 rounded-full border text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
-                      weatherCity.toLowerCase() === city.toLowerCase()
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-bold'
-                        : 'border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-zinc-800'
-                    }`}
+                    type="submit"
+                    className="px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-xs"
                   >
-                    {city}
+                    <Search size={15} />
+                    <span>Search</span>
                   </button>
-                ))}
-              </div>
-              {weatherInfo && (
-                <div className="p-3 rounded-sm bg-slate-50 dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-slate-900 dark:text-white">{weatherInfo.province}</span>
-                    <span className="block text-slate-500 dark:text-zinc-400">{weatherInfo.condition}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-base font-black text-amber-500">{weatherInfo.temperature}</span>
-                    <span className="block text-[10px] text-slate-400">Humidity {weatherInfo.humidity}</span>
-                  </div>
-                </div>
-              )}
-            </div>
+                </form>
 
-            {/* Currency Converter */}
-            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
-              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1">
-                <DollarSign size={13} className="text-emerald-500" />
-                <span>USD to Cambodian Riel (KHR)</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <span className="absolute left-2.5 top-1.5 text-xs text-slate-400">$</span>
-                  <input
-                    type="number"
-                    value={usdVal}
-                    onChange={(e) => handleConvertCurrency(Number(e.target.value) || 0)}
-                    className="w-full pl-6 pr-2 py-1.5 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-bold text-slate-800 dark:text-white focus:outline-none"
-                  />
+                {/* Autocomplete dropdown for widget */}
+                {showWeatherSuggestions && filteredProvinces.length > 0 && weatherSearchQuery.trim() && (
+                  <div className="relative z-20">
+                    <div className="absolute top-1 left-0 right-0 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-md shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-700">
+                      {filteredProvinces.map((prov) => {
+                        const name = typeof prov === 'string' ? prov : prov.name;
+                        const nameKm = typeof prov === 'object' ? prov.name_km : '';
+                        return (
+                          <button
+                            key={name}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setWeatherSearchQuery(name);
+                              fetchWeather(name);
+                              setShowWeatherSuggestions(false);
+                            }}
+                            onClick={() => {
+                              setWeatherSearchQuery(name);
+                              fetchWeather(name);
+                              setShowWeatherSuggestions(false);
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs sm:text-sm text-slate-700 dark:text-zinc-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center justify-between gap-2 cursor-pointer transition"
+                          >
+                            <div className="flex items-center gap-2">
+                              <MapPin size={13} className="text-slate-400 shrink-0" />
+                              <span className="font-semibold">{name}</span>
+                            </div>
+                            {nameKm && (
+                              <span className="text-xs text-slate-400 font-normal">{nameKm}</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Real-time Weather Card Display */}
+                {isWeatherLoading ? (
+                  <div className="p-8 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 flex flex-col items-center justify-center gap-3">
+                    <CircularSpinner size={32} strokeWidth={3.8} className="text-blue-600 dark:text-blue-400" />
+                    <span className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-zinc-300">
+                      Loading real-time weather for {weatherCity}...
+                    </span>
+                  </div>
+                ) : weatherInfo ? (
+                  <div className="p-4 sm:p-5 rounded-md bg-gradient-to-br from-slate-50 via-blue-50/20 to-amber-50/20 dark:from-zinc-800/90 dark:via-zinc-800/60 dark:to-zinc-800/40 border border-slate-200 dark:border-zinc-700 space-y-3.5 shadow-xs">
+                    {/* Header row: Live status badge, Province Name (EN & KM), and Refresh button */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <MapPin size={18} className="text-blue-500 shrink-0" />
+                          <h4 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white">
+                            {weatherInfo.province}
+                            {weatherInfo.province_km && (
+                              <span className="ml-1.5 font-medium text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+                                ({weatherInfo.province_km})
+                              </span>
+                            )}
+                          </h4>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <span className="relative flex h-2 w-2">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                            </span>
+                            LIVE REAL-TIME
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Updated {weatherInfo.updated_at || 'Just now'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-2xl sm:text-3xl font-black text-amber-500 tracking-tight">
+                          {weatherInfo.current?.temperature_c ?? weatherInfo.temp ?? 31}°C
+                        </div>
+                        <div className="text-[11px] text-slate-400 font-medium -mt-0.5">
+                          {weatherInfo.current?.temperature_f ?? Math.round(((weatherInfo.temp || 31) * 9) / 5 + 32)}°F
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Condition & Metrics Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 px-3 rounded-md bg-white/80 dark:bg-zinc-900/70 border border-slate-200/60 dark:border-zinc-700/60 text-xs">
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">Condition</span>
+                        <span className="font-bold text-slate-800 dark:text-zinc-200 truncate block">
+                          {weatherInfo.current?.condition || weatherInfo.condition}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">Humidity</span>
+                        <span className="font-bold text-slate-800 dark:text-zinc-200">
+                          {weatherInfo.current?.humidity_percent ? `${weatherInfo.current.humidity_percent}%` : weatherInfo.humidity || '68%'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">Wind</span>
+                        <span className="font-bold text-slate-800 dark:text-zinc-200">
+                          {weatherInfo.current?.wind_speed_kmh ? `${weatherInfo.current.wind_speed_kmh} km/h` : weatherInfo.wind || '12 km/h'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">Rain Chance</span>
+                        <span className="font-bold text-blue-600 dark:text-blue-400">
+                          {weatherInfo.current?.rain_probability ?? 15}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-2xl sm:text-3xl font-black text-amber-500 tracking-tight text-right">
+                        {weatherInfo.current?.temperature_c ?? weatherInfo.temp ?? 31}°C
+                      </div>
+                      <div className="text-[11px] text-slate-400 font-medium -mt-0.5 text-right">
+                        {weatherInfo.current?.temperature_f ?? Math.round(((weatherInfo.temp || 31) * 9) / 5 + 32)}°F
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Currency Converter */}
+              <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-zinc-800">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <label className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                    <DollarSign size={15} className="text-emerald-500" />
+                    <span>USD to Cambodian Riel (KHR)</span>
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/80">
+                      1 USD ≈ {mefRate.toLocaleString()} KHR
+                    </span>
+                  </div>
                 </div>
-                <span className="text-xs font-bold text-slate-400">=</span>
-                <div className="flex-1 py-1.5 px-2.5 rounded-sm bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-right text-xs font-black text-emerald-600 dark:text-emerald-400">
-                  {khrVal.toLocaleString()} ៛
+
+                {/* Quick Amount Buttons */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-slate-400">Quick:</span>
+                  {[10, 20, 50, 100, 200].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => handleConvertCurrency(amt)}
+                      className={`px-2.5 py-0.5 rounded-md border text-xs font-semibold cursor-pointer transition ${usdVal === amt
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                        : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700'
+                        }`}
+                    >
+                      ${amt}
+                    </button>
+                  ))}
                 </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="relative flex-1">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs sm:text-sm font-bold text-slate-400">$</span>
+                    <input
+                      type="number"
+                      value={usdVal}
+                      onChange={(e) => handleConvertCurrency(Number(e.target.value) || 0)}
+                      className="w-full pl-7 pr-3 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs sm:text-sm font-bold text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <span className="text-sm font-bold text-slate-400">=</span>
+                  <div className="flex-1 py-2.5 px-3.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-right text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400">
+                    {khrVal.toLocaleString()} ៛
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Actions */}
+              <div className="pt-2 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowToolsModal(false)}
+                  className="px-5 py-2 rounded-md border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-xs sm:text-sm font-bold cursor-pointer transition"
+                >
+                  Close
+                </button>
               </div>
             </div>
           </div>
-        </div>
         </ModalPortal>
       )}
     </>

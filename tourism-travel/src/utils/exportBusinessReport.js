@@ -768,6 +768,6 @@ export function exportBusinessReportToExcel({ reportData, businessName = 'Angkor
     return { success: true, filename };
   } catch (error) {
     console.error('Error generating Excel file:', error);
-    throw new Error(error.message || 'Failed to generate Excel file.');
+    throw new Error(error.message || 'Failed to generate Excel file.', { cause: error });
   }
 }

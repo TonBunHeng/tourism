@@ -2,6 +2,7 @@ import axios from 'axios';
 import api, { AI_CHAT_SERVICE_URL } from './api';
 import { formatSuggestedTopic, TOPICS_EN, TOPICS_KM, DEFAULT_USER_PROFILE } from '../utils/chatUtils';
 import authService, { normalizeRole } from './authService';
+import { getMefWeather, getMefExchangeRate, convertMefCurrency } from './mefService';
 
 /**
  * Derives unique isolation scope key for the active user:
@@ -18,14 +19,14 @@ export function getChatStorageScope(customUser = null) {
   return 'guest';
 }
 
-// Primary live backend URL matching angkorvers.vercel.app
-const LIVE_VERCEL_API = 'https://angkorvers.vercel.app/api';
+// Primary live backend URL matching https://aichat-backend-pi.vercel.app and https://angkorvers.vercel.app
+export const CHAT_BACKEND_API_URL = 'https://aichat-backend-pi.vercel.app';
+export const CHAT_BOT_APP_URL = 'https://angkorvers.vercel.app';
+const LIVE_VERCEL_API = `${CHAT_BOT_APP_URL}/api`;
 
 // Direct axios client for the dedicated aichatbot microservice (Port 8001 / Vercel API)
 export const aiBotClient = axios.create({
-  baseURL: AI_CHAT_SERVICE_URL && !AI_CHAT_SERVICE_URL.includes('127.0.0.1:8001') && !AI_CHAT_SERVICE_URL.includes('localhost:8001')
-    ? AI_CHAT_SERVICE_URL 
-    : (AI_CHAT_SERVICE_URL || LIVE_VERCEL_API),
+  baseURL: AI_CHAT_SERVICE_URL || CHAT_BACKEND_API_URL,
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -140,10 +141,12 @@ export const aiChatService = {
     const history = typeof payload === 'object' ? payload.history || [] : [];
 
     // Base endpoints to attempt streaming
-    const resolvedChatUrl = (AI_CHAT_SERVICE_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
+    const resolvedChatUrl = (AI_CHAT_SERVICE_URL || CHAT_BACKEND_API_URL).replace(/\/+$/, '');
     const streamEndpoints = [
       `${resolvedChatUrl}/api/chat/stream`,
-      'https://angkorvers.vercel.app/api/chat/stream',
+      `${resolvedChatUrl}/chat/stream`,
+      `${CHAT_BOT_APP_URL}/api/chat/stream`,
+      `${CHAT_BOT_APP_URL}/chat/stream`,
       '/api/chat/stream',
     ];
 
@@ -281,10 +284,15 @@ export const aiChatService = {
       history: history && history.length > 0 ? history : undefined,
     };
 
-    // 1. Attempt Live AngkorVers Online AI Microservice (https://angkorvers.vercel.app/api/chat)
+    // 1. Attempt Live AI Chat Microservice (https://aichat-backend-pi.vercel.app / https://angkorvers.vercel.app)
     try {
-      const res = await aiBotClient.post('/chat', payload);
-      if (res.data) {
+      let res;
+      try {
+        res = await aiBotClient.post('/chat', payload);
+      } catch {
+        res = await aiBotClient.post('/api/chat', payload);
+      }
+      if (res?.data) {
         const root = res.data;
         const inner = root.data && typeof root.data === 'object' ? root.data : {};
         const replyText = 
@@ -755,7 +763,7 @@ export const aiChatService = {
   },
 
   /**
-   * Fetch Weather
+   * Fetch Weather (Ministry of Economy and Finance data.mef.gov.kh API)
    */
   async getWeather(province = 'Siem Reap', days = 3) {
     try {
@@ -767,15 +775,16 @@ export const aiChatService = {
     }
     try {
       const res = await api.get('/ai/weather', { params: { province, days } });
-      return res.data?.data || res.data;
+      if (res.data?.data) return res.data.data;
+      if (res.data) return res.data;
     } catch {
       // ignore
     }
-    return null;
+    return await getMefWeather(province);
   },
 
   /**
-   * Fetch Currency
+   * Fetch Currency (Ministry of Economy and Finance data.mef.gov.kh API)
    */
   async getCurrencyRate() {
     try {
@@ -791,11 +800,11 @@ export const aiChatService = {
     } catch {
       // ignore
     }
-    return null;
+    return await getMefExchangeRate();
   },
 
   /**
-   * Convert Currency
+   * Convert Currency (Ministry of Economy and Finance data.mef.gov.kh API)
    */
   async convertCurrency(amount, from = 'USD', to = 'KHR') {
     try {
@@ -810,7 +819,7 @@ export const aiChatService = {
     } catch {
       // ignore
     }
-    return { amount, from_currency: from, to_currency: to, result: from === 'USD' ? amount * 4100 : amount / 4100 };
+    return await convertMefCurrency(amount, from, to);
   },
 
   /**

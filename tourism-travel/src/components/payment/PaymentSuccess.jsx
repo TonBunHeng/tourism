@@ -10,7 +10,7 @@ export default function PaymentSuccess({
   const currency = payment?.currency || booking?.currency || 'USD';
 
   return (
-    <div className="p-6 rounded-sm bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-900/60 text-center space-y-5 animate-fade-in">
+    <div className="p-6 rounded-md bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-900/60 text-center space-y-5 animate-fade-in">
       {/* Success Badge */}
       <div className="mx-auto w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
         <CheckCircle2 size={36} />
@@ -30,7 +30,7 @@ export default function PaymentSuccess({
       </div>
 
       {/* Confirmation Card */}
-      <div className="p-4 rounded-sm bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/80 text-left text-xs space-y-2 max-w-md mx-auto">
+      <div className="p-4 rounded-md bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/80 text-left text-xs space-y-2 max-w-md mx-auto">
         <div className="flex items-center justify-between">
           <span className="text-slate-500 dark:text-zinc-400">Payment Reference</span>
           <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -58,7 +58,7 @@ export default function PaymentSuccess({
           <button
             type="button"
             onClick={onOpenVoucher}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-sm bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Printer size={14} />
             <span>View & Print Official Voucher</span>
@@ -69,7 +69,7 @@ export default function PaymentSuccess({
           <button
             type="button"
             onClick={onViewBookings}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span>My Bookings</span>
             <ArrowRight size={14} />

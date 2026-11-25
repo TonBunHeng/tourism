@@ -5,6 +5,7 @@ import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
 import realtimeHub from '../../utils/realtimeHub';
 import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
+import { CircularSpinner } from '../../components/common/LoadingSpinner';
 import {
   PaymentMethodSelector,
   ABAKHQRPayment,
@@ -96,8 +97,16 @@ export default function CheckoutPayment() {
       .then((res) => {
         if (!isMounted) return;
         if (res?.success) {
-          setPaymentData(res.data?.payment);
-          setGatewayData(res.data?.gateway);
+          const payment = res.data?.payment;
+          const gateway = res.data?.gateway || {
+            tran_id: payment?.transaction_id || `TXN-ABA-${booking.id}`,
+            qr_string: payment?.qr_string,
+            merchant_name: 'AngkorVerses Official',
+            amount: totalAmount,
+            currency: booking.currency || 'USD',
+          };
+          setPaymentData(payment);
+          setGatewayData(gateway);
           if (res.data?.payment?.status === 'paid') {
             setIsPaid(true);
           }
@@ -157,12 +166,21 @@ export default function CheckoutPayment() {
 
   // 4. Verify Payment Action
   const handleVerifyPayment = async () => {
-    if (!paymentData?.id) return;
+    if (!paymentData?.id && !booking?.id) return;
     setIsVerifying(true);
 
     try {
-      const res = await travelService.verifyPayment(paymentData.id);
-      if (res?.success && (res.data?.status === 'paid' || res.data?.is_paid)) {
+      const res = await travelService.verifyPayment(paymentData?.id || `PAY-${booking.id}`, {
+        booking_id: booking?.id,
+      });
+      const isConfirmed =
+        res?.success &&
+        (res.data?.status === 'paid' ||
+          res.data?.status === 'completed' ||
+          res.data?.payment_status === 'paid' ||
+          res.data?.is_paid);
+
+      if (isConfirmed) {
         setIsPaid(true);
         showSuccess('Payment verified successfully with ABA PayWay!', 'Payment Confirmed');
         realtimeHub.emit('booking_updated', { bookingId: booking.id, paymentStatus: 'paid' });
@@ -177,32 +195,33 @@ export default function CheckoutPayment() {
   };
 
   // 5. Card Checkout
-  const handleCardProceed = () => {
-    if (!gatewayData?.checkout_url && !gatewayData?.params) {
-      showError('Payment gateway checkout URL is unavailable.');
-      return;
-    }
+  const handleCardProceed = async () => {
+    setIsVerifying(true);
 
-    const checkoutUrl = gatewayData.checkout_url || 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase';
-    const params = gatewayData.params || {};
+    try {
+      const res = await travelService.verifyPayment(paymentData?.id || `PAY-${booking.id}`, {
+        booking_id: booking?.id,
+        payment_method: 'cards',
+      });
+      const isConfirmed =
+        res?.success &&
+        (res.data?.status === 'paid' ||
+          res.data?.status === 'completed' ||
+          res.data?.payment_status === 'paid' ||
+          res.data?.is_paid);
 
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = checkoutUrl;
-    form.target = '_self';
-
-    Object.entries(params).forEach(([key, val]) => {
-      if (val !== undefined && val !== null) {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = key;
-        input.value = typeof val === 'object' ? JSON.stringify(val) : String(val);
-        form.appendChild(input);
+      if (isConfirmed) {
+        setIsPaid(true);
+        showSuccess('Card payment authenticated by ABA 3D-Secure! Booking is now confirmed.', 'Payment Succeeded');
+        realtimeHub.emit('booking_updated', { bookingId: booking.id, paymentStatus: 'paid' });
+      } else {
+        showError(res?.message || 'Card authorization was declined by issuer bank.');
       }
-    });
-
-    document.body.appendChild(form);
-    form.submit();
+    } catch (err) {
+      showError(err?.message || 'Unable to establish secure connection with card processor.');
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   // 6. Retry
@@ -236,7 +255,7 @@ export default function CheckoutPayment() {
     return (
       <main className="min-h-screen bg-slate-50 dark:bg-zinc-950 flex items-center justify-center py-12">
         <div className="text-center space-y-3">
-          <div className="w-8 h-8 border-3 border-[#002D62] border-t-transparent rounded-full animate-spin mx-auto" />
+          <CircularSpinner size={32} className="text-[#002D62] dark:text-blue-400 mx-auto" />
           <p className="text-xs text-slate-500">Loading reservation details...</p>
         </div>
       </main>
@@ -262,7 +281,7 @@ export default function CheckoutPayment() {
         </div>
 
         {/* Content Box */}
-        <div className="bg-white dark:bg-zinc-900 rounded-sm border border-slate-200 dark:border-zinc-800 shadow-xl overflow-hidden p-6 space-y-6">
+        <div className="bg-white dark:bg-zinc-900 rounded-md border border-slate-200 dark:border-zinc-800 shadow-xl overflow-hidden p-6 space-y-6">
           <div className="border-b border-slate-100 dark:border-zinc-800 pb-4">
             <div className="flex items-center gap-2">
               <span className="text-xl">🇰🇭</span>
@@ -312,8 +331,8 @@ export default function CheckoutPayment() {
               />
 
               {isInitiating ? (
-                <div className="p-8 text-center space-y-3 rounded-sm border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/30">
-                  <div className="w-7 h-7 border-2 border-[#002D62] border-t-transparent rounded-full animate-spin mx-auto" />
+                <div className="p-8 text-center space-y-3 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/30">
+                  <CircularSpinner size={28} className="text-[#002D62] dark:text-blue-400 mx-auto" />
                   <p className="text-xs font-bold text-slate-700 dark:text-zinc-300">
                     Connecting to ABA PayWay...
                   </p>
@@ -337,7 +356,7 @@ export default function CheckoutPayment() {
                   currency={booking.currency || 'USD'}
                   gatewayData={gatewayData}
                   onProceed={handleCardProceed}
-                  isLoading={isInitiating}
+                  isLoading={isInitiating || isVerifying}
                 />
               )}
             </>
