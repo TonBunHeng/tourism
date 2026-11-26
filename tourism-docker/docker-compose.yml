@@ -54,8 +54,8 @@ services:
       - DB_USERNAME=root
       - DB_PASSWORD=
       - AI_CHAT_API_URL=http://aichatbot:8001
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
-      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_CLIENT_ID
+      - GOOGLE_CLIENT_SECRET
       - GOOGLE_REDIRECT_URI=http://localhost:8000/api/travel/auth/google/callback
     volumes:
       - ../tourism-backend-api:/var/www
@@ -120,7 +120,7 @@ services:
       - VITE_API_URL=http://localhost:8000/api/travel
       - VITE_AI_CHAT_URL=http://localhost:8001
       - VITE_ADMIN_URL=http://localhost:5174
-      - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - VITE_GOOGLE_CLIENT_ID
     networks:
       - tourism-network
     depends_on:
