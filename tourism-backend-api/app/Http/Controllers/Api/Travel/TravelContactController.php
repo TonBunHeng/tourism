@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Api\Travel;
 
 use App\Http\Controllers\Controller;
-use App\Models\Chat;
-use App\Models\ChatMessage;
 use App\Models\Notification;
 use App\Models\User;
 use App\Traits\ApiResponse;
@@ -29,32 +27,6 @@ class TravelContactController extends Controller
         ]);
 
         $ticketCode = 'INQ-' . strtoupper(substr(md5(uniqid()), 0, 8));
-        $currentUser = $request->user('sanctum');
-
-        // Create Chat thread if authenticated, or find/create system guest user
-        $userId = $currentUser?->id;
-        if (!$userId) {
-            $userByEmail = User::where('email', $validated['email'])->first();
-            $userId = $userByEmail?->id;
-        }
-
-        if ($userId) {
-            $chat = Chat::create([
-                'user_id' => $userId,
-                'category' => $validated['subject'] ?: 'Customer Support',
-                'priority' => 'medium',
-                'status' => 'active',
-                'last_message' => substr($validated['message'], 0, 150),
-                'last_message_time' => now()->format('H:i'),
-            ]);
-
-            ChatMessage::create([
-                'chat_id' => $chat->id,
-                'sender_type' => 'user',
-                'sender_user_id' => $userId,
-                'message_text' => "[Ticket: {$ticketCode}] " . $validated['message'],
-            ]);
-        }
 
         // Notify Admins
         $adminUsers = User::whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN])->get();

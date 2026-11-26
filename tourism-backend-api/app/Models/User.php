@@ -162,16 +162,6 @@ class User extends Authenticatable
         return $this->hasMany(GalleryMedia::class, 'uploaded_by_user_id');
     }
 
-    public function chats()
-    {
-        return $this->hasMany(Chat::class, 'user_id');
-    }
-
-    public function chatMessages()
-    {
-        return $this->hasMany(ChatMessage::class, 'sender_user_id');
-    }
-
     public function deletionRequests()
     {
         return $this->hasMany(DeletionRequest::class, 'user_id');

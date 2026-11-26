@@ -2,7 +2,7 @@
 -- Smart Tourism Information System - Database Schema
 -- Target Engine: MySQL 8.0+
 -- File: database.sql
--- Contains: All 45 database tables used in the project
+-- Contains: All 60 database tables used in the project
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS `tourism_db` 
@@ -15,6 +15,23 @@ USE `tourism_db`;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Drop tables if they already exist to allow clean re-import
+DROP TABLE IF EXISTS `payouts`;
+DROP TABLE IF EXISTS `business_balances`;
+DROP TABLE IF EXISTS `commission_transactions`;
+DROP TABLE IF EXISTS `commission_settings`;
+DROP TABLE IF EXISTS `refunds`;
+DROP TABLE IF EXISTS `invoices`;
+DROP TABLE IF EXISTS `payment_transactions`;
+DROP TABLE IF EXISTS `payments`;
+DROP TABLE IF EXISTS `booking_items`;
+DROP TABLE IF EXISTS `attraction_tickets`;
+DROP TABLE IF EXISTS `transport_vehicles`;
+DROP TABLE IF EXISTS `restaurant_tables`;
+DROP TABLE IF EXISTS `hotel_rooms`;
+DROP TABLE IF EXISTS `booking_status_history`;
+DROP TABLE IF EXISTS `booking_assignments`;
+DROP TABLE IF EXISTS `business_members`;
+DROP TABLE IF EXISTS `tours`;
 DROP TABLE IF EXISTS `bookings`;
 DROP TABLE IF EXISTS `business_promotions`;
 DROP TABLE IF EXISTS `business_hours`;
@@ -35,8 +52,6 @@ DROP TABLE IF EXISTS `system_settings`;
 DROP TABLE IF EXISTS `user_achievements`;
 DROP TABLE IF EXISTS `deletion_request_items`;
 DROP TABLE IF EXISTS `deletion_requests`;
-DROP TABLE IF EXISTS `chat_messages`;
-DROP TABLE IF EXISTS `chats`;
 DROP TABLE IF EXISTS `gallery_likes`;
 DROP TABLE IF EXISTS `gallery_comments`;
 DROP TABLE IF EXISTS `gallery_media_tags`;
@@ -78,9 +93,16 @@ CREATE TABLE `users` (
   `provider_email` VARCHAR(150) NULL,
   `email_verified_at` TIMESTAMP NULL,
   `avatar` LONGTEXT NULL,
-  `role` ENUM('Super Admin', 'Admin', 'Guide / Editor', 'User') NOT NULL DEFAULT 'User',
+  `role` VARCHAR(50) NOT NULL DEFAULT 'user',
   `status` ENUM('Active', 'Inactive', 'Suspended') NOT NULL DEFAULT 'Active',
   `location` VARCHAR(100) NULL,
+  `license_no` VARCHAR(50) NULL,
+  `languages` JSON NULL,
+  `daily_rate` DECIMAL(8, 2) NULL,
+  `experience_years` INT UNSIGNED NULL,
+  `specialties` TEXT NULL,
+  `rating` DECIMAL(3, 2) NOT NULL DEFAULT 5.00,
+  `reviews_count` INT UNSIGNED NOT NULL DEFAULT 0,
   `verified` BOOLEAN NOT NULL DEFAULT FALSE,
   `two_factor_auth` BOOLEAN NOT NULL DEFAULT FALSE,
   `subscription` ENUM('Free', 'Basic', 'Premium') NOT NULL DEFAULT 'Free',
@@ -522,45 +544,6 @@ CREATE TABLE `gallery_likes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
--- 24. TABLE: chats
--- Chat support sessions between users and System Admin / AI
--- ============================================================================
-CREATE TABLE `chats` (
-  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `user_id` INT UNSIGNED NOT NULL,
-  `category` VARCHAR(100) NOT NULL DEFAULT 'Travel Planning',
-  `priority` ENUM('low', 'medium', 'high', 'critical') NOT NULL DEFAULT 'medium',
-  `status` ENUM('active', 'closed', 'archived') NOT NULL DEFAULT 'active',
-  `unread_count` INT UNSIGNED NOT NULL DEFAULT 0,
-  `last_message` TEXT NULL,
-  `last_message_time` VARCHAR(30) NULL,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT `fk_chats_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  INDEX `idx_chats_user_id` (`user_id`),
-  INDEX `idx_chats_status` (`status`),
-  INDEX `idx_chats_priority` (`priority`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ============================================================================
--- 25. TABLE: chat_messages
--- Messages within chat support conversations
--- ============================================================================
-CREATE TABLE `chat_messages` (
-  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `chat_id` INT UNSIGNED NOT NULL,
-  `sender_type` ENUM('user', 'admin', 'ai') NOT NULL,
-  `sender_user_id` INT UNSIGNED NULL,
-  `message_text` TEXT NOT NULL,
-  `is_read` BOOLEAN NOT NULL DEFAULT FALSE,
-  `is_ai` BOOLEAN NOT NULL DEFAULT FALSE,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT `fk_chat_messages_chat` FOREIGN KEY (`chat_id`) REFERENCES `chats` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT `fk_chat_messages_user` FOREIGN KEY (`sender_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  INDEX `idx_chat_messages_chat_id` (`chat_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ============================================================================
 -- 26. TABLE: deletion_requests
 -- User data deletion or listing removal requests
 -- ============================================================================
@@ -950,21 +933,37 @@ CREATE TABLE `business_promotions` (
 -- ============================================================================
 CREATE TABLE `bookings` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `booking_reference` VARCHAR(32) NOT NULL UNIQUE,
+  `booking_reference` VARCHAR(32) NOT NULL,
   `user_id` INT UNSIGNED NOT NULL,
   `business_id` INT UNSIGNED NOT NULL,
+  `booking_type` VARCHAR(30) NOT NULL DEFAULT 'general',
   `service_id` INT UNSIGNED NULL,
   `customer_name` VARCHAR(150) NOT NULL,
   `customer_email` VARCHAR(150) NOT NULL,
   `customer_phone` VARCHAR(50) NULL,
+  `pickup_location` VARCHAR(255) NULL,
+  `dropoff_location` VARCHAR(255) NULL,
   `booking_date` DATE NOT NULL,
+  `check_in_date` DATE NULL,
+  `check_out_date` DATE NULL,
   `booking_time` VARCHAR(20) NULL,
   `number_of_guests` INT UNSIGNED NOT NULL DEFAULT 1,
+  `unit_count` INT UNSIGNED NOT NULL DEFAULT 1,
   `total_price` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `deposit_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `paid_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `remaining_balance` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
   `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
-  `status` ENUM('pending', 'confirmed', 'cancelled', 'completed', 'rejected') NOT NULL DEFAULT 'pending',
-  `payment_status` ENUM('unpaid', 'paid', 'refunded') NOT NULL DEFAULT 'unpaid',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `operational_status` VARCHAR(30) NOT NULL DEFAULT 'READY',
+  `payment_status` VARCHAR(30) NOT NULL DEFAULT 'unpaid',
   `special_requests` TEXT NULL,
+  `cancellation_policy` VARCHAR(50) NOT NULL DEFAULT 'flexible',
+  `refundable_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `cancellation_fee` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `qr_code_token` VARCHAR(64) NULL,
+  `qr_scanned_at` TIMESTAMP NULL,
+  `qr_scanned_by` INT UNSIGNED NULL,
   `rejection_reason` TEXT NULL,
   `cancellation_reason` TEXT NULL,
   `confirmed_at` TIMESTAMP NULL,
@@ -972,13 +971,882 @@ CREATE TABLE `bookings` (
   `completed_at` TIMESTAMP NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_bookings_reference` UNIQUE (`booking_reference`),
+  CONSTRAINT `uk_bookings_qr_code_token` UNIQUE (`qr_code_token`),
   CONSTRAINT `fk_bookings_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_bookings_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_bookings_service` FOREIGN KEY (`service_id`) REFERENCES `business_services` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_bookings_qr_scanned_by` FOREIGN KEY (`qr_scanned_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   INDEX `idx_bookings_reference` (`booking_reference`),
   INDEX `idx_bookings_user_id` (`user_id`),
   INDEX `idx_bookings_business_id` (`business_id`),
+  INDEX `idx_bookings_booking_type` (`booking_type`),
   INDEX `idx_bookings_service_id` (`service_id`),
   INDEX `idx_bookings_status` (`status`),
+  INDEX `idx_bookings_operational_status` (`operational_status`),
+  INDEX `idx_bookings_payment_status` (`payment_status`),
   INDEX `idx_bookings_booking_date` (`booking_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 46. TABLE: tours
+-- Guided tour packages and experiences across Cambodia
+-- ============================================================================
+CREATE TABLE `tours` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `title` VARCHAR(255) NOT NULL,
+  `slug` VARCHAR(255) NOT NULL,
+  `destination` VARCHAR(255) NOT NULL DEFAULT 'Siem Reap',
+  `province_id` INT UNSIGNED NULL,
+  `province` VARCHAR(255) NULL,
+  `duration` VARCHAR(50) NOT NULL DEFAULT '1 Full Day',
+  `duration_days` INT UNSIGNED NOT NULL DEFAULT 1,
+  `price` DECIMAL(10, 2) NOT NULL DEFAULT 50.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `rating` DECIMAL(3, 2) NOT NULL DEFAULT 5.00,
+  `reviews_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `badge` VARCHAR(255) NULL DEFAULT 'Featured',
+  `category` VARCHAR(255) NOT NULL DEFAULT 'Cultural & Heritage',
+  `image_url` LONGTEXT NULL,
+  `description` TEXT NULL,
+  `highlights` JSON NULL,
+  `itinerary` JSON NULL,
+  `included` JSON NULL,
+  `max_travelers` INT UNSIGNED NOT NULL DEFAULT 10,
+  `group_size` VARCHAR(50) NOT NULL DEFAULT 'Max 10 guests',
+  `difficulty` VARCHAR(50) NOT NULL DEFAULT 'Easy / Moderate Walking',
+  `status` ENUM('active', 'draft', 'archived') NOT NULL DEFAULT 'active',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_tours_slug` UNIQUE (`slug`),
+  CONSTRAINT `fk_tours_province` FOREIGN KEY (`province_id`) REFERENCES `provinces` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_tours_status` (`status`),
+  INDEX `idx_tours_destination` (`destination`),
+  INDEX `idx_tours_category` (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 47. TABLE: business_members
+-- Staff members, guides, drivers, and roles linked to a business
+-- ============================================================================
+CREATE TABLE `business_members` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `role` VARCHAR(50) NOT NULL DEFAULT 'hotel_staff',
+  `permissions` JSON NULL,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_business_members_business_user_role` UNIQUE (`business_id`, `user_id`, `role`),
+  CONSTRAINT `fk_business_members_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_business_members_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_business_members_business_role` (`business_id`, `role`),
+  INDEX `idx_business_members_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 48. TABLE: booking_assignments
+-- Staff, driver, and tour guide assignments for bookings
+-- ============================================================================
+CREATE TABLE `booking_assignments` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `assigned_user_id` INT UNSIGNED NOT NULL,
+  `assigned_by_user_id` INT UNSIGNED NULL,
+  `role` VARCHAR(50) NOT NULL DEFAULT 'staff',
+  `notes` TEXT NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'ASSIGNED',
+  `assigned_at` TIMESTAMP NULL,
+  `completed_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_booking_assignments_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_booking_assignments_assigned_user` FOREIGN KEY (`assigned_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_booking_assignments_assigned_by` FOREIGN KEY (`assigned_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_booking_assignments_booking_id` (`booking_id`),
+  INDEX `idx_booking_assignments_assigned_user_id` (`assigned_user_id`),
+  INDEX `idx_booking_assignments_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 49. TABLE: booking_status_history
+-- Audit trail of booking status and operational status transitions
+-- ============================================================================
+CREATE TABLE `booking_status_history` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `changed_by_user_id` INT UNSIGNED NULL,
+  `old_status` VARCHAR(50) NULL,
+  `new_status` VARCHAR(50) NOT NULL,
+  `old_operational_status` VARCHAR(50) NULL,
+  `new_operational_status` VARCHAR(50) NULL,
+  `reason` TEXT NULL,
+  `metadata` JSON NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_booking_status_history_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_booking_status_history_changed_by` FOREIGN KEY (`changed_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_booking_status_history_booking_id` (`booking_id`),
+  INDEX `idx_booking_status_history_new_status` (`new_status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 50. TABLE: hotel_rooms
+-- Room inventory and pricing for hotel and resort businesses
+-- ============================================================================
+CREATE TABLE `hotel_rooms` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(150) NOT NULL,
+  `room_type` VARCHAR(50) NOT NULL DEFAULT 'standard',
+  `description` TEXT NULL,
+  `capacity_guests` INT UNSIGNED NOT NULL DEFAULT 2,
+  `price_per_night` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `total_units` INT UNSIGNED NOT NULL DEFAULT 1,
+  `available_units` INT UNSIGNED NOT NULL DEFAULT 1,
+  `amenities` JSON NULL,
+  `images` JSON NULL,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_hotel_rooms_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_hotel_rooms_business_id` (`business_id`),
+  INDEX `idx_hotel_rooms_room_type` (`room_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 51. TABLE: restaurant_tables
+-- Table inventory and seating zones for restaurant businesses
+-- ============================================================================
+CREATE TABLE `restaurant_tables` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `table_number` VARCHAR(50) NOT NULL,
+  `seating_capacity` INT UNSIGNED NOT NULL DEFAULT 2,
+  `location_zone` VARCHAR(50) NOT NULL DEFAULT 'indoor',
+  `requires_deposit` BOOLEAN NOT NULL DEFAULT FALSE,
+  `deposit_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `is_available` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_restaurant_tables_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_restaurant_tables_business_id` (`business_id`),
+  INDEX `idx_restaurant_tables_location_zone` (`location_zone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 52. TABLE: transport_vehicles
+-- Fleet vehicles and rates for transport businesses
+-- ============================================================================
+CREATE TABLE `transport_vehicles` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `vehicle_type` VARCHAR(50) NOT NULL DEFAULT 'tuk_tuk',
+  `model_name` VARCHAR(100) NOT NULL,
+  `license_plate` VARCHAR(50) NULL,
+  `max_passengers` INT UNSIGNED NOT NULL DEFAULT 4,
+  `base_rate` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `per_km_rate` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_transport_vehicles_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_transport_vehicles_business_id` (`business_id`),
+  INDEX `idx_transport_vehicles_vehicle_type` (`vehicle_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 53. TABLE: attraction_tickets
+-- Ticket types and daily limits for attraction businesses
+-- ============================================================================
+CREATE TABLE `attraction_tickets` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(150) NOT NULL,
+  `ticket_type` VARCHAR(50) NOT NULL DEFAULT 'adult',
+  `description` TEXT NULL,
+  `price` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `validity_days` INT UNSIGNED NOT NULL DEFAULT 1,
+  `daily_limit` INT UNSIGNED NOT NULL DEFAULT 100,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_attraction_tickets_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_attraction_tickets_business_id` (`business_id`),
+  INDEX `idx_attraction_tickets_ticket_type` (`ticket_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 54. TABLE: booking_items
+-- Itemized line items belonging to a booking
+-- ============================================================================
+CREATE TABLE `booking_items` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `item_type` VARCHAR(50) NOT NULL,
+  `item_id` INT UNSIGNED NULL,
+  `item_name` VARCHAR(150) NOT NULL,
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `unit_price` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `subtotal` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `details` JSON NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_booking_items_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_booking_items_booking_type` (`booking_id`, `item_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 55. TABLE: payments
+-- Payment records for bookings across supported payment gateways
+-- ============================================================================
+CREATE TABLE `payments` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `payment_reference` VARCHAR(64) NOT NULL,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `payment_method` VARCHAR(50) NOT NULL DEFAULT 'khqr',
+  `payment_type` VARCHAR(30) NOT NULL DEFAULT 'full',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `provider_tx_id` VARCHAR(150) NULL,
+  `provider_response` JSON NULL,
+  `idempotency_key` VARCHAR(100) NULL,
+  `paid_at` TIMESTAMP NULL,
+  `expired_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_payments_reference` UNIQUE (`payment_reference`),
+  CONSTRAINT `uk_payments_idempotency_key` UNIQUE (`idempotency_key`),
+  CONSTRAINT `fk_payments_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payments_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_payments_booking_id` (`booking_id`),
+  INDEX `idx_payments_user_id` (`user_id`),
+  INDEX `idx_payments_business_id` (`business_id`),
+  INDEX `idx_payments_status` (`status`),
+  INDEX `idx_payments_payment_method` (`payment_method`),
+  INDEX `idx_payments_payment_reference` (`payment_reference`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 56. TABLE: payment_transactions
+-- Immutable log of payment charges, retries, and webhook payloads
+-- ============================================================================
+CREATE TABLE `payment_transactions` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `payment_id` INT UNSIGNED NOT NULL,
+  `transaction_type` VARCHAR(30) NOT NULL DEFAULT 'charge',
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'success',
+  `provider_reference` VARCHAR(150) NULL,
+  `raw_payload` JSON NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_payment_transactions_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_payment_transactions_payment_id` (`payment_id`),
+  INDEX `idx_payment_transactions_type` (`transaction_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 57. TABLE: invoices
+-- Official billing invoices generated for bookings and payments
+-- ============================================================================
+CREATE TABLE `invoices` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `invoice_number` VARCHAR(50) NOT NULL,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `payment_id` INT UNSIGNED NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `subtotal` DECIMAL(10, 2) NOT NULL,
+  `tax_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `discount_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `total_amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'issued',
+  `issued_date` DATE NOT NULL,
+  `due_date` DATE NULL,
+  `paid_at` TIMESTAMP NULL,
+  `pdf_url` VARCHAR(255) NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_invoices_number` UNIQUE (`invoice_number`),
+  CONSTRAINT `fk_invoices_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_invoices_invoice_number` (`invoice_number`),
+  INDEX `idx_invoices_booking_id` (`booking_id`),
+  INDEX `idx_invoices_business_id` (`business_id`),
+  INDEX `idx_invoices_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 58. TABLE: refunds
+-- Customer refund requests and admin/business review outcomes
+-- ============================================================================
+CREATE TABLE `refunds` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `refund_reference` VARCHAR(64) NOT NULL,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `payment_id` INT UNSIGNED NULL,
+  `requested_by` INT UNSIGNED NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `cancellation_fee` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `net_refund_amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `reason` TEXT NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `reviewed_by` INT UNSIGNED NULL,
+  `rejection_reason` TEXT NULL,
+  `provider_refund_id` VARCHAR(150) NULL,
+  `reviewed_at` TIMESTAMP NULL,
+  `processed_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_refunds_reference` UNIQUE (`refund_reference`),
+  CONSTRAINT `fk_refunds_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_refunds_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_refunds_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_refunds_reviewed_by` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_refunds_refund_reference` (`refund_reference`),
+  INDEX `idx_refunds_booking_id` (`booking_id`),
+  INDEX `idx_refunds_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 59. TABLE: commission_settings
+-- Platform, category, and business-level commission rate rules
+-- ============================================================================
+CREATE TABLE `commission_settings` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `name` VARCHAR(100) NOT NULL,
+  `scope` VARCHAR(30) NOT NULL DEFAULT 'platform_default',
+  `category_id` INT UNSIGNED NULL,
+  `business_id` INT UNSIGNED NULL,
+  `rate_percentage` DECIMAL(5, 2) NOT NULL DEFAULT 10.00,
+  `fixed_fee` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_commission_settings_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_settings_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_commission_settings_scope` (`scope`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 60. TABLE: commission_transactions
+-- Commission splits recorded per paid booking
+-- ============================================================================
+CREATE TABLE `commission_transactions` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `payment_id` INT UNSIGNED NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `gross_amount` DECIMAL(10, 2) NOT NULL,
+  `commission_rate` DECIMAL(5, 2) NOT NULL,
+  `commission_amount` DECIMAL(10, 2) NOT NULL,
+  `business_net_amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'accrued',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_commission_transactions_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_transactions_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_transactions_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_commission_transactions_booking_id` (`booking_id`),
+  INDEX `idx_commission_transactions_business_id` (`business_id`),
+  INDEX `idx_commission_transactions_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 61. TABLE: business_balances
+-- Wallet balance ledger for each business owner
+-- ============================================================================
+CREATE TABLE `business_balances` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `total_earnings` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `total_commission_paid` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `available_balance` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `pending_balance` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `total_withdrawn` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_business_balances_business_id` UNIQUE (`business_id`),
+  CONSTRAINT `fk_business_balances_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 62. TABLE: payouts
+-- Settlement and withdrawal requests from business owners
+-- ============================================================================
+CREATE TABLE `payouts` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `payout_reference` VARCHAR(64) NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `requested_by` INT UNSIGNED NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `payout_method` VARCHAR(50) NOT NULL DEFAULT 'bakong',
+  `account_name` VARCHAR(150) NOT NULL,
+  `account_number` VARCHAR(100) NOT NULL,
+  `bank_name` VARCHAR(100) NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `approved_by` INT UNSIGNED NULL,
+  `settlement_reference` VARCHAR(150) NULL,
+  `notes` TEXT NULL,
+  `rejection_reason` TEXT NULL,
+  `approved_at` TIMESTAMP NULL,
+  `processed_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_payouts_reference` UNIQUE (`payout_reference`),
+  CONSTRAINT `fk_payouts_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payouts_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payouts_approved_by` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_payouts_payout_reference` (`payout_reference`),
+  INDEX `idx_payouts_business_id` (`business_id`),
+  INDEX `idx_payouts_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ============================================================================
+-- 46. TABLE: tours
+-- Guided tour packages and experiences across Cambodia
+-- ============================================================================
+CREATE TABLE `tours` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `title` VARCHAR(255) NOT NULL,
+  `slug` VARCHAR(255) NOT NULL,
+  `destination` VARCHAR(255) NOT NULL DEFAULT 'Siem Reap',
+  `province_id` INT UNSIGNED NULL,
+  `province` VARCHAR(255) NULL,
+  `duration` VARCHAR(50) NOT NULL DEFAULT '1 Full Day',
+  `duration_days` INT UNSIGNED NOT NULL DEFAULT 1,
+  `price` DECIMAL(10, 2) NOT NULL DEFAULT 50.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `rating` DECIMAL(3, 2) NOT NULL DEFAULT 5.00,
+  `reviews_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `badge` VARCHAR(255) NULL DEFAULT 'Featured',
+  `category` VARCHAR(255) NOT NULL DEFAULT 'Cultural & Heritage',
+  `image_url` LONGTEXT NULL,
+  `description` TEXT NULL,
+  `highlights` JSON NULL,
+  `itinerary` JSON NULL,
+  `included` JSON NULL,
+  `max_travelers` INT UNSIGNED NOT NULL DEFAULT 10,
+  `group_size` VARCHAR(50) NOT NULL DEFAULT 'Max 10 guests',
+  `difficulty` VARCHAR(50) NOT NULL DEFAULT 'Easy / Moderate Walking',
+  `status` ENUM('active', 'draft', 'archived') NOT NULL DEFAULT 'active',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_tours_slug` UNIQUE (`slug`),
+  CONSTRAINT `fk_tours_province` FOREIGN KEY (`province_id`) REFERENCES `provinces` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_tours_status` (`status`),
+  INDEX `idx_tours_destination` (`destination`),
+  INDEX `idx_tours_category` (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 47. TABLE: business_members
+-- Staff members, guides, drivers, and roles linked to a business
+-- ============================================================================
+CREATE TABLE `business_members` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `role` VARCHAR(50) NOT NULL DEFAULT 'hotel_staff',
+  `permissions` JSON NULL,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_business_members_business_user_role` UNIQUE (`business_id`, `user_id`, `role`),
+  CONSTRAINT `fk_business_members_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_business_members_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_business_members_business_role` (`business_id`, `role`),
+  INDEX `idx_business_members_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 48. TABLE: booking_assignments
+-- Staff, driver, and tour guide assignments for bookings
+-- ============================================================================
+CREATE TABLE `booking_assignments` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `assigned_user_id` INT UNSIGNED NOT NULL,
+  `assigned_by_user_id` INT UNSIGNED NULL,
+  `role` VARCHAR(50) NOT NULL DEFAULT 'staff',
+  `notes` TEXT NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'ASSIGNED',
+  `assigned_at` TIMESTAMP NULL,
+  `completed_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_booking_assignments_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_booking_assignments_assigned_user` FOREIGN KEY (`assigned_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_booking_assignments_assigned_by` FOREIGN KEY (`assigned_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_booking_assignments_booking_id` (`booking_id`),
+  INDEX `idx_booking_assignments_assigned_user_id` (`assigned_user_id`),
+  INDEX `idx_booking_assignments_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 49. TABLE: booking_status_history
+-- Audit trail of booking status and operational status transitions
+-- ============================================================================
+CREATE TABLE `booking_status_history` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `changed_by_user_id` INT UNSIGNED NULL,
+  `old_status` VARCHAR(50) NULL,
+  `new_status` VARCHAR(50) NOT NULL,
+  `old_operational_status` VARCHAR(50) NULL,
+  `new_operational_status` VARCHAR(50) NULL,
+  `reason` TEXT NULL,
+  `metadata` JSON NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_booking_status_history_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_booking_status_history_changed_by` FOREIGN KEY (`changed_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_booking_status_history_booking_id` (`booking_id`),
+  INDEX `idx_booking_status_history_new_status` (`new_status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 50. TABLE: hotel_rooms
+-- Room inventory and pricing for hotel and resort businesses
+-- ============================================================================
+CREATE TABLE `hotel_rooms` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(150) NOT NULL,
+  `room_type` VARCHAR(50) NOT NULL DEFAULT 'standard',
+  `description` TEXT NULL,
+  `capacity_guests` INT UNSIGNED NOT NULL DEFAULT 2,
+  `price_per_night` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `total_units` INT UNSIGNED NOT NULL DEFAULT 1,
+  `available_units` INT UNSIGNED NOT NULL DEFAULT 1,
+  `amenities` JSON NULL,
+  `images` JSON NULL,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_hotel_rooms_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_hotel_rooms_business_id` (`business_id`),
+  INDEX `idx_hotel_rooms_room_type` (`room_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 51. TABLE: restaurant_tables
+-- Table inventory and seating zones for restaurant businesses
+-- ============================================================================
+CREATE TABLE `restaurant_tables` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `table_number` VARCHAR(50) NOT NULL,
+  `seating_capacity` INT UNSIGNED NOT NULL DEFAULT 2,
+  `location_zone` VARCHAR(50) NOT NULL DEFAULT 'indoor',
+  `requires_deposit` BOOLEAN NOT NULL DEFAULT FALSE,
+  `deposit_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `is_available` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_restaurant_tables_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_restaurant_tables_business_id` (`business_id`),
+  INDEX `idx_restaurant_tables_location_zone` (`location_zone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 52. TABLE: transport_vehicles
+-- Fleet vehicles and rates for transport businesses
+-- ============================================================================
+CREATE TABLE `transport_vehicles` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `vehicle_type` VARCHAR(50) NOT NULL DEFAULT 'tuk_tuk',
+  `model_name` VARCHAR(100) NOT NULL,
+  `license_plate` VARCHAR(50) NULL,
+  `max_passengers` INT UNSIGNED NOT NULL DEFAULT 4,
+  `base_rate` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `per_km_rate` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_transport_vehicles_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_transport_vehicles_business_id` (`business_id`),
+  INDEX `idx_transport_vehicles_vehicle_type` (`vehicle_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 53. TABLE: attraction_tickets
+-- Ticket types and daily limits for attraction businesses
+-- ============================================================================
+CREATE TABLE `attraction_tickets` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(150) NOT NULL,
+  `ticket_type` VARCHAR(50) NOT NULL DEFAULT 'adult',
+  `description` TEXT NULL,
+  `price` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `validity_days` INT UNSIGNED NOT NULL DEFAULT 1,
+  `daily_limit` INT UNSIGNED NOT NULL DEFAULT 100,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_attraction_tickets_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_attraction_tickets_business_id` (`business_id`),
+  INDEX `idx_attraction_tickets_ticket_type` (`ticket_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 54. TABLE: booking_items
+-- Itemized line items belonging to a booking
+-- ============================================================================
+CREATE TABLE `booking_items` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `item_type` VARCHAR(50) NOT NULL,
+  `item_id` INT UNSIGNED NULL,
+  `item_name` VARCHAR(150) NOT NULL,
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `unit_price` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `subtotal` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `details` JSON NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_booking_items_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_booking_items_booking_type` (`booking_id`, `item_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 55. TABLE: payments
+-- Payment records for bookings across supported payment gateways
+-- ============================================================================
+CREATE TABLE `payments` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `payment_reference` VARCHAR(64) NOT NULL,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `payment_method` VARCHAR(50) NOT NULL DEFAULT 'khqr',
+  `payment_type` VARCHAR(30) NOT NULL DEFAULT 'full',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `provider_tx_id` VARCHAR(150) NULL,
+  `provider_response` JSON NULL,
+  `idempotency_key` VARCHAR(100) NULL,
+  `paid_at` TIMESTAMP NULL,
+  `expired_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_payments_reference` UNIQUE (`payment_reference`),
+  CONSTRAINT `uk_payments_idempotency_key` UNIQUE (`idempotency_key`),
+  CONSTRAINT `fk_payments_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payments_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_payments_booking_id` (`booking_id`),
+  INDEX `idx_payments_user_id` (`user_id`),
+  INDEX `idx_payments_business_id` (`business_id`),
+  INDEX `idx_payments_status` (`status`),
+  INDEX `idx_payments_payment_method` (`payment_method`),
+  INDEX `idx_payments_payment_reference` (`payment_reference`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 56. TABLE: payment_transactions
+-- Immutable log of payment charges, retries, and webhook payloads
+-- ============================================================================
+CREATE TABLE `payment_transactions` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `payment_id` INT UNSIGNED NOT NULL,
+  `transaction_type` VARCHAR(30) NOT NULL DEFAULT 'charge',
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'success',
+  `provider_reference` VARCHAR(150) NULL,
+  `raw_payload` JSON NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_payment_transactions_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_payment_transactions_payment_id` (`payment_id`),
+  INDEX `idx_payment_transactions_type` (`transaction_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 57. TABLE: invoices
+-- Official billing invoices generated for bookings and payments
+-- ============================================================================
+CREATE TABLE `invoices` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `invoice_number` VARCHAR(50) NOT NULL,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `payment_id` INT UNSIGNED NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `subtotal` DECIMAL(10, 2) NOT NULL,
+  `tax_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `discount_amount` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `total_amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'issued',
+  `issued_date` DATE NOT NULL,
+  `due_date` DATE NULL,
+  `paid_at` TIMESTAMP NULL,
+  `pdf_url` VARCHAR(255) NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_invoices_number` UNIQUE (`invoice_number`),
+  CONSTRAINT `fk_invoices_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_invoices_invoice_number` (`invoice_number`),
+  INDEX `idx_invoices_booking_id` (`booking_id`),
+  INDEX `idx_invoices_business_id` (`business_id`),
+  INDEX `idx_invoices_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 58. TABLE: refunds
+-- Customer refund requests and admin/business review outcomes
+-- ============================================================================
+CREATE TABLE `refunds` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `refund_reference` VARCHAR(64) NOT NULL,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `payment_id` INT UNSIGNED NULL,
+  `requested_by` INT UNSIGNED NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `cancellation_fee` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `net_refund_amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `reason` TEXT NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `reviewed_by` INT UNSIGNED NULL,
+  `rejection_reason` TEXT NULL,
+  `provider_refund_id` VARCHAR(150) NULL,
+  `reviewed_at` TIMESTAMP NULL,
+  `processed_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_refunds_reference` UNIQUE (`refund_reference`),
+  CONSTRAINT `fk_refunds_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_refunds_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_refunds_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_refunds_reviewed_by` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_refunds_refund_reference` (`refund_reference`),
+  INDEX `idx_refunds_booking_id` (`booking_id`),
+  INDEX `idx_refunds_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 59. TABLE: commission_settings
+-- Platform, category, and business-level commission rate rules
+-- ============================================================================
+CREATE TABLE `commission_settings` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `name` VARCHAR(100) NOT NULL,
+  `scope` VARCHAR(30) NOT NULL DEFAULT 'platform_default',
+  `category_id` INT UNSIGNED NULL,
+  `business_id` INT UNSIGNED NULL,
+  `rate_percentage` DECIMAL(5, 2) NOT NULL DEFAULT 10.00,
+  `fixed_fee` DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_commission_settings_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_settings_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_commission_settings_scope` (`scope`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 60. TABLE: commission_transactions
+-- Commission splits recorded per paid booking
+-- ============================================================================
+CREATE TABLE `commission_transactions` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT UNSIGNED NOT NULL,
+  `payment_id` INT UNSIGNED NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `gross_amount` DECIMAL(10, 2) NOT NULL,
+  `commission_rate` DECIMAL(5, 2) NOT NULL,
+  `commission_amount` DECIMAL(10, 2) NOT NULL,
+  `business_net_amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'accrued',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_commission_transactions_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_transactions_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_commission_transactions_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `idx_commission_transactions_booking_id` (`booking_id`),
+  INDEX `idx_commission_transactions_business_id` (`business_id`),
+  INDEX `idx_commission_transactions_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 61. TABLE: business_balances
+-- Wallet balance ledger for each business owner
+-- ============================================================================
+CREATE TABLE `business_balances` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `business_id` INT UNSIGNED NOT NULL,
+  `total_earnings` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `total_commission_paid` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `available_balance` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `pending_balance` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `total_withdrawn` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_business_balances_business_id` UNIQUE (`business_id`),
+  CONSTRAINT `fk_business_balances_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 62. TABLE: payouts
+-- Settlement and withdrawal requests from business owners
+-- ============================================================================
+CREATE TABLE `payouts` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `payout_reference` VARCHAR(64) NOT NULL,
+  `business_id` INT UNSIGNED NOT NULL,
+  `requested_by` INT UNSIGNED NOT NULL,
+  `amount` DECIMAL(10, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'USD',
+  `payout_method` VARCHAR(50) NOT NULL DEFAULT 'bakong',
+  `account_name` VARCHAR(150) NOT NULL,
+  `account_number` VARCHAR(100) NOT NULL,
+  `bank_name` VARCHAR(100) NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `approved_by` INT UNSIGNED NULL,
+  `settlement_reference` VARCHAR(150) NULL,
+  `notes` TEXT NULL,
+  `rejection_reason` TEXT NULL,
+  `approved_at` TIMESTAMP NULL,
+  `processed_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `uk_payouts_reference` UNIQUE (`payout_reference`),
+  CONSTRAINT `fk_payouts_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payouts_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_payouts_approved_by` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  INDEX `idx_payouts_payout_reference` (`payout_reference`),
+  INDEX `idx_payouts_business_id` (`business_id`),
+  INDEX `idx_payouts_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
