@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import bookingService from '../../services/bookingService';
 import SimplePagination from '../../components/common/SimplePagination';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import BookingDetailsModal from './BookingDetailsModal';
 import BookingCancelModal from './BookingCancelModal';
 import { useAlert } from '../../context/AlertContext';
@@ -452,77 +453,56 @@ export default function Bookings() {
                       </td>
 
                       <td className="px-4 py-3.5 text-right whitespace-nowrap text-xs">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {isPending && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateStatus(b.id, 'confirmed')}
-                                className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                                title={t('bookings.confirmBooking', 'Confirm Booking')}
-                              >
-                                <CheckCircle2 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => { setBookingToCancel(b); setIsCancelModalOpen(true); }}
-                                className="p-1.5 text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                                title={t('bookings.cancelBooking', 'Cancel / Decline')}
-                              >
-                                <XCircle className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
-
-                          {isConfirmed && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateStatus(b.id, 'completed')}
-                                className="p-1.5 text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                                title={t('bookings.completeBooking', 'Complete Booking')}
-                              >
-                                <CheckCircle2 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => { setBookingToCancel(b); setIsCancelModalOpen(true); }}
-                                className="p-1.5 text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                                title={t('bookings.cancelBooking', 'Cancel / Decline')}
-                              >
-                                <XCircle className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBooking(b)}
-                            className="p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('bookings.viewDetails', 'View Booking Details')}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-
-                          <a
-                            href={getVisitUrl(b)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center"
-                            title={t('bookings.visitPublicPage', 'Visit Public Page')}
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteBooking(b)}
-                            className="p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('bookings.deleteBooking', 'Delete Booking')}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <TableActionGroup
+                          actions={[
+                            {
+                              key: 'view',
+                              label: t('bookings.viewDetails', 'View Booking Details'),
+                              icon: Eye,
+                              onClick: () => setSelectedBooking(b),
+                              className: 'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'visit',
+                              label: t('bookings.visitPublicPage', 'Visit Public Page'),
+                              icon: ExternalLink,
+                              href: getVisitUrl(b),
+                              className: 'p-1.5 border border-[#003E83]/25 dark:border-blue-400/30 text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            isPending && {
+                              key: 'confirm',
+                              label: t('bookings.confirmBooking', 'Confirm Booking'),
+                              icon: CheckCircle2,
+                              menuTone: 'success',
+                              onClick: () => handleUpdateStatus(b.id, 'confirmed'),
+                              className: 'p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            isConfirmed && {
+                              key: 'complete',
+                              label: t('bookings.completeBooking', 'Complete Booking'),
+                              icon: CheckCircle2,
+                              menuTone: 'success',
+                              onClick: () => handleUpdateStatus(b.id, 'completed'),
+                              className: 'p-1.5 text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            (isPending || isConfirmed) && {
+                              key: 'cancel',
+                              label: t('bookings.cancelBooking', 'Cancel / Decline'),
+                              icon: XCircle,
+                              menuTone: 'danger',
+                              onClick: () => { setBookingToCancel(b); setIsCancelModalOpen(true); },
+                              className: 'p-1.5 text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'delete',
+                              label: t('bookings.deleteBooking', 'Delete Booking'),
+                              icon: Trash2,
+                              menuTone: 'danger',
+                              onClick: () => handleDeleteBooking(b),
+                              className: 'p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

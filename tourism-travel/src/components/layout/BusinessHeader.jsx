@@ -341,24 +341,24 @@ export default function BusinessHeader({
             <button
               type="button"
               onClick={handleToggleTheme}
-              className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-95 text-gray-600 dark:text-zinc-300 transition-all duration-150 cursor-pointer"
+              className="h-9 w-9 flex items-center justify-center rounded-md border border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-95 text-gray-600 dark:text-zinc-300 transition-all duration-150 cursor-pointer"
               aria-label="Toggle dark mode"
               title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {isDarkMode ? (
-                <Moon size={20} className="text-blue-400 transition-transform duration-200" />
+                <Moon size={18} className="text-blue-400 transition-transform duration-200" />
               ) : (
-                <Sun size={20} className="text-amber-500 transition-transform duration-200" />
+                <Sun size={18} className="text-amber-500 transition-transform duration-200" />
               )}
             </button>
 
             {/* Quick Switch to Tourist View Button */}
             <Link
               to="/"
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-600 dark:text-zinc-300 text-xs font-semibold transition"
+              className="hidden sm:flex h-9 items-center gap-1.5 px-3 rounded-md border border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-600 dark:text-zinc-300 text-xs font-semibold transition"
               title="Switch to Tourist Client View"
             >
-              <Globe size={18} className="text-blue-500 shrink-0" />
+              <Globe size={17} className="text-blue-500 shrink-0" />
               <span>Tourist View</span>
             </Link>
 
@@ -367,7 +367,7 @@ export default function BusinessHeader({
               <button
                 type="button"
                 onClick={toggleNotifications}
-                className={`relative p-2 rounded-md active:scale-95 transition-all duration-150 cursor-pointer ${
+                className={`relative h-9 w-9 flex items-center justify-center rounded-md border border-gray-200 dark:border-zinc-700 active:scale-95 transition-all duration-150 cursor-pointer ${
                   showNotifications
                     ? 'bg-gray-100 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400'
                     : 'hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-600 dark:text-zinc-300'
@@ -375,7 +375,7 @@ export default function BusinessHeader({
                 aria-label="Notifications"
                 title="Notifications"
               >
-                <Bell size={20} className="transition-transform duration-200" />
+                <Bell size={18} className="transition-transform duration-200" />
                 {unreadCount > 0 && (
                   <span className="absolute top-1 right-1 flex items-center justify-center min-w-[16px] h-4 px-1 text-[10px] font-bold text-white bg-red-600 rounded-md shadow-xs">
                     {unreadCount > 9 ? '9+' : unreadCount}
@@ -465,25 +465,21 @@ export default function BusinessHeader({
               <button
                 type="button"
                 onClick={toggleProfileMenu}
-                className="p-0.5 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-95 transition-all duration-150 cursor-pointer"
+                className={`h-9 w-9 rounded-md bg-blue-100 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400 border flex items-center justify-center font-bold text-xs overflow-hidden active:scale-95 transition-all duration-150 cursor-pointer ${
+                  showProfileMenu
+                    ? 'border-[#003E83] ring-2 ring-blue-200 dark:ring-blue-900/50'
+                    : 'border-gray-200 dark:border-zinc-700'
+                }`}
                 aria-label="User Profile"
                 title="Business Owner Profile"
               >
-                <div
-                  className={`w-8 h-8 rounded-md bg-blue-100 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400 border flex items-center justify-center font-bold text-xs overflow-hidden transition-all duration-150 ${
-                    showProfileMenu
-                      ? 'border-[#003E83] ring-2 ring-blue-200 dark:ring-blue-900/50'
-                      : 'border-gray-200 dark:border-zinc-700'
-                  }`}
-                >
-                  {userAvatar ? (
-                    <img src={userAvatar} alt={userName} className="w-full h-full object-cover" />
-                  ) : userName ? (
-                    userName.charAt(0).toUpperCase()
-                  ) : (
-                    <User size={16} />
-                  )}
-                </div>
+                {userAvatar ? (
+                  <img src={userAvatar} alt={userName} className="w-full h-full object-cover" />
+                ) : userName ? (
+                  userName.charAt(0).toUpperCase()
+                ) : (
+                  <User size={16} />
+                )}
               </button>
 
               {showProfileMenu && (
@@ -512,7 +508,7 @@ export default function BusinessHeader({
                     <Link
                       to="/business/profile"
                       onClick={() => setShowProfileMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
+                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
                     >
                       <Store size={16} className="text-gray-400" />
                       <span>Manage Business Profile</span>
@@ -521,7 +517,7 @@ export default function BusinessHeader({
                     <Link
                       to="/business/settings"
                       onClick={() => setShowProfileMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
+                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
                     >
                       <Settings size={16} className="text-gray-400" />
                       <span>Settings & Account</span>
@@ -530,7 +526,7 @@ export default function BusinessHeader({
                     <Link
                       to="/"
                       onClick={() => setShowProfileMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
+                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
                     >
                       <Globe size={16} className="text-blue-500" />
                       <span>Switch to Tourist App</span>
@@ -542,7 +538,7 @@ export default function BusinessHeader({
                         setShowProfileMenu(false);
                         setShowLogoutAlert(true);
                       }}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors duration-150 w-full text-left cursor-pointer"
+                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors duration-150 w-full text-left cursor-pointer"
                     >
                       <LogOut size={16} className="text-red-500 dark:text-red-400" />
                       <span>Log Out</span>

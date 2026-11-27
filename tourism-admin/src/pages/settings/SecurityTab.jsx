@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Shield,
@@ -7,17 +7,39 @@ import {
   ShieldCheck,
   Monitor,
   Info,
-  Trash2
+  Trash2,
+  Loader2,
+  ChevronDown
 } from 'lucide-react';
+import authService from '../../services/authService';
 import { useAlert } from '../../context/AlertContext';
 import { useLanguage } from '../../i18n';
 
 export default function SecurityTab({ settings, setSettings }) {
   const { t } = useLanguage();
-  const { showError } = useAlert();
+  const { showConfirm, showSuccess, showError } = useAlert();
   const [show2FAModal, setShow2FAModal] = useState(false);
+  const [sessions, setSessions] = useState([]);
+  const [loadingSessions, setLoadingSessions] = useState(true);
+  const [revokingId, setRevokingId] = useState(null);
 
-  const sessions = [];
+  const loadSessions = useCallback(async () => {
+    setLoadingSessions(true);
+    try {
+      const res = await authService.getSessions();
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setSessions(list);
+    } catch (err) {
+      console.error('Failed to load active administrator sessions:', err);
+      setSessions([]);
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
 
   useEffect(() => {
     if (show2FAModal) {
@@ -42,10 +64,33 @@ export default function SecurityTab({ settings, setSettings }) {
     }));
   };
 
-  const handleRevokeSession = () => showError(
-    t('settings.sessionsUnavailable', 'Session management is not connected to the server yet.'),
-    t('settings.actionUnavailableTitle', 'Action unavailable')
-  );
+  const handleRevokeSession = async (sessionId) => {
+    const confirmed = await showConfirm({
+      title: t('settings.revokeSessionConfirmTitle', 'Revoke Administrator Session'),
+      message: t('settings.revokeSessionConfirmMsg', 'Are you sure you want to terminate this remote session? The user will be immediately logged out.'),
+      confirmText: t('settings.btnRevokeConfirm', 'Revoke Session'),
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
+
+    setRevokingId(sessionId);
+    try {
+      await authService.revokeSession(sessionId);
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      showSuccess(
+        t('settings.revokeSuccessMsg', 'Remote session revoked successfully.'),
+        t('settings.revokeSuccessTitle', 'Session Terminated')
+      );
+    } catch (err) {
+      showError(
+        err.message || t('settings.sessionsUnavailable', 'Failed to revoke administrator session.'),
+        t('settings.actionUnavailableTitle', 'Action unavailable')
+      );
+    } finally {
+      setRevokingId(null);
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -118,46 +163,55 @@ export default function SecurityTab({ settings, setSettings }) {
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
               {t('settings.labelSessionTimeout', 'Admin Session Timeout')}
             </label>
-            <select
-              value={settings.sessionTimeout || '30'}
-              onChange={(e) => handleChange('sessionTimeout', e.target.value)}
-              className="w-full h-10 px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all"
-            >
-              <option value="15">{t('settings.timeout15', '15 Minutes (High Security)')}</option>
-              <option value="30">{t('settings.timeout30', '30 Minutes (Recommended)')}</option>
-              <option value="60">{t('settings.timeout60', '1 Hour')}</option>
-              <option value="240">{t('settings.timeout240', '4 Hours')}</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.sessionTimeout || '30'}
+                onChange={(e) => handleChange('sessionTimeout', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="15">{t('settings.timeout15', '15 Minutes (High Security)')}</option>
+                <option value="30">{t('settings.timeout30', '30 Minutes (Recommended)')}</option>
+                <option value="60">{t('settings.timeout60', '1 Hour')}</option>
+                <option value="240">{t('settings.timeout240', '4 Hours')}</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
               {t('settings.labelPasswordPolicy', 'Password Complexity Level')}
             </label>
-            <select
-              value={settings.passwordPolicy || 'strong'}
-              onChange={(e) => handleChange('passwordPolicy', e.target.value)}
-              className="w-full h-10 px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all"
-            >
-              <option value="standard">{t('settings.policyStandard', 'Standard (8+ chars)')}</option>
-              <option value="strong">{t('settings.policyStrong', 'Strong (8+ chars, numbers & symbols)')}</option>
-              <option value="strict">{t('settings.policyStrict', 'Strict (12+ chars, mixed case, symbols)')}</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.passwordPolicy || 'strong'}
+                onChange={(e) => handleChange('passwordPolicy', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="standard">{t('settings.policyStandard', 'Standard (8+ chars)')}</option>
+                <option value="strong">{t('settings.policyStrong', 'Strong (8+ chars, numbers & symbols)')}</option>
+                <option value="strict">{t('settings.policyStrict', 'Strict (12+ chars, mixed case, symbols)')}</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
               {t('settings.labelLoginAttempts', 'Max Failed Logins (Lockout)')}
             </label>
-            <select
-              value={settings.loginAttempts || '5'}
-              onChange={(e) => handleChange('loginAttempts', e.target.value)}
-              className="w-full h-10 px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all"
-            >
-              <option value="3">{t('settings.attempts3', '3 Attempts (Strict)')}</option>
-              <option value="5">{t('settings.attempts5', '5 Attempts (Standard)')}</option>
-              <option value="10">{t('settings.attempts10', '10 Attempts (Relaxed)')}</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.loginAttempts || '5'}
+                onChange={(e) => handleChange('loginAttempts', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="3">{t('settings.attempts3', '3 Attempts (Strict)')}</option>
+                <option value="5">{t('settings.attempts5', '5 Attempts (Standard)')}</option>
+                <option value="10">{t('settings.attempts10', '10 Attempts (Relaxed)')}</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
         </div>
       </div>
@@ -177,7 +231,12 @@ export default function SecurityTab({ settings, setSettings }) {
         </div>
 
         <div className="divide-y divide-[var(--color-border-subtle-light)] dark:divide-[var(--color-border-dark)]">
-          {sessions.length === 0 ? (
+          {loadingSessions ? (
+            <div className="p-6 flex items-center justify-center gap-2 text-sm text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+              <Loader2 className="w-4 h-4 animate-spin text-[#003E83] dark:text-blue-400" />
+              <span>{t('settings.loadingSessions', 'Loading active administrator sessions...')}</span>
+            </div>
+          ) : sessions.length === 0 ? (
             <p className="p-6 text-sm text-center text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
               {t('settings.noSessionsAvailable', 'No session data is available from the server.')}
             </p>
@@ -210,10 +269,15 @@ export default function SecurityTab({ settings, setSettings }) {
                 <button
                   type="button"
                   onClick={() => handleRevokeSession(sess.id)}
-                  className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
+                  disabled={revokingId === sess.id}
+                  className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer disabled:opacity-50"
                   title={t('settings.tooltipRevokeSession', 'Revoke Session')}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {revokingId === sess.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
                 </button>
               )}
             </div>

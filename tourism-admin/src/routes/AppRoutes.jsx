@@ -49,7 +49,7 @@ const SUPER_ADMIN_ONLY_ROLES = ['super_admin', 'Super Admin'];
 
 const AppRoutes = () => {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <SearchProvider>
         <Routes>
 

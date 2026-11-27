@@ -187,8 +187,7 @@
 }
 
 .page-transition {
-  animation: pageFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: opacity, transform;
+  animation: pageFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .zoom-in,
@@ -316,4 +315,13 @@ html[lang="km"] button,
 html[lang="km"] select,
 html[lang="km"] textarea {
   font-family: 'Kantumruy Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+@layer base {
+  button:where([class*="rounded"]):not(aside nav button):not(th button):not(input ~ button):not([class*="border-0"]):not([class*="border-none"]),
+  a:where([class*="rounded"][class*="p-"], [class*="rounded"][class*="px-"]):not(aside a):not(nav a):not([class*="border-0"]):not([class*="border-none"]) {
+    border-width: 1px;
+    border-style: solid;
+    border-color: color-mix(in srgb, currentColor 25%, transparent);
+  }
 }

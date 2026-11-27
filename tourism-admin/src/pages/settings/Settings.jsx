@@ -10,7 +10,8 @@ import {
   applySidebarStyle,
   applyCompactSidebar,
   applyFontSize,
-  applyFontFamily
+  applyFontFamily,
+  applyBranding
 } from "../../utils/Theme";
 import {
   Settings as SettingsIcon,
@@ -329,11 +330,28 @@ export default function Settings() {
         });
 
         loaded.theme = getInitialTheme();
+        try {
+          const savedExpanded = localStorage.getItem('sidebar_expanded');
+          if (savedExpanded !== null) {
+            const parsedExpanded = JSON.parse(savedExpanded);
+            if (typeof parsedExpanded === 'boolean') {
+              loaded.compactSidebar = !parsedExpanded;
+            }
+          } else if (localStorage.getItem('compact_sidebar') !== null) {
+            loaded.compactSidebar = getInitialCompactSidebar();
+          }
+        } catch {
+          loaded.compactSidebar = getInitialCompactSidebar();
+        }
         applyTheme(loaded.theme);
         applySidebarStyle(loaded.sidebarStyle);
-        applyCompactSidebar(loaded.compactSidebar);
         applyFontSize(loaded.fontSize);
         applyFontFamily(loaded.fontFamily);
+        applyBranding({
+          appName: loaded.appName || loaded.siteName,
+          logoUrl: loaded.logoUrl || '',
+          faviconUrl: loaded.faviconUrl || ''
+        });
         setSettings(loaded);
         if (!silent) {
           showSuccess(
@@ -419,17 +437,36 @@ export default function Settings() {
         });
       });
 
-      // Synchronize key pairs for public endpoint compatibility
+      // Synchronize key pairs for public endpoint & snake_case compatibility
       const syncPairs = [
         { key: 'site_name', val: settings.siteName, group: 'general' },
         { key: 'app_name', val: settings.appName || settings.siteName, group: 'general' },
+        { key: 'organization_name', val: settings.organizationName, group: 'general' },
+        { key: 'site_description', val: settings.siteDescription, group: 'general' },
         { key: 'support_email', val: settings.contactEmail, group: 'general' },
         { key: 'support_phone', val: settings.contactPhone, group: 'general' },
+        { key: 'emergency_police', val: settings.emergencyPolice, group: 'general' },
+        { key: 'emergency_tourist_police', val: settings.emergencyTouristPolice, group: 'general' },
+        { key: 'emergency_ambulance', val: settings.emergencyAmbulance, group: 'general' },
+        { key: 'emergency_fire', val: settings.emergencyFire, group: 'general' },
         { key: 'maintenance_mode', val: settings.maintenanceMode ? 'true' : 'false', group: 'general' },
+        { key: 'maintenance_message', val: settings.maintenanceMessage, group: 'general' },
+        { key: 'logo_url', val: settings.logoUrl || '', group: 'general' },
+        { key: 'favicon_url', val: settings.faviconUrl || '', group: 'general' },
         { key: 'default_language', val: settings.defaultLanguage, group: 'general' },
         { key: 'default_currency', val: settings.defaultCurrency, group: 'general' },
         { key: 'terms_of_service_url', val: settings.termsOfServiceUrl, group: 'general' },
         { key: 'privacy_policy_url', val: settings.privacyPolicyUrl, group: 'general' },
+        { key: 'sidebar_style', val: settings.sidebarStyle, group: 'appearance' },
+        { key: 'compact_sidebar', val: settings.compactSidebar ? 'true' : 'false', group: 'appearance' },
+        { key: 'font_size', val: settings.fontSize, group: 'appearance' },
+        { key: 'font_family', val: settings.fontFamily, group: 'appearance' },
+        { key: 'two_factor_auth', val: settings.twoFactorAuth ? 'true' : 'false', group: 'security' },
+        { key: 'session_timeout', val: settings.sessionTimeout, group: 'security' },
+        { key: 'password_policy', val: settings.passwordPolicy, group: 'security' },
+        { key: 'login_attempts', val: settings.loginAttempts, group: 'security' },
+        { key: 'backup_schedule', val: settings.backupSchedule, group: 'backup' },
+        { key: 'backup_retention', val: settings.backupRetention, group: 'backup' },
       ];
 
       syncPairs.forEach((pair) => {
@@ -444,8 +481,16 @@ export default function Settings() {
 
       await settingService.updateSettings(settingsArray);
 
-      // Re-apply theme setting on save
+      // Re-apply theme, appearance & branding settings on save
       if (settings.theme) applyTheme(settings.theme);
+      if (settings.sidebarStyle) applySidebarStyle(settings.sidebarStyle);
+      if (settings.fontSize) applyFontSize(settings.fontSize);
+      if (settings.fontFamily) applyFontFamily(settings.fontFamily);
+      applyBranding({
+        appName: settings.appName || settings.siteName,
+        logoUrl: settings.logoUrl || '',
+        faviconUrl: settings.faviconUrl || ''
+      });
 
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -473,6 +518,11 @@ export default function Settings() {
     if (confirmed) {
       setSettings(defaultSettings);
       applyTheme('system');
+      applySidebarStyle('light');
+      applyCompactSidebar(false);
+      applyFontSize('medium');
+      applyFontFamily('inter');
+      applyBranding({ appName: defaultSettings.appName, logoUrl: '', faviconUrl: '' });
       showSuccess(
         t('settings.resetSuccessMsg', 'Settings restored to system defaults.'),
         t('settings.resetSuccessTitle', 'Settings Reset')

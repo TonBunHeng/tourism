@@ -232,3 +232,12 @@ body {
   }
 }
 
+@layer base {
+  button:where([class*="rounded"]):not(aside nav button):not(th button):not(input ~ button):not([class*="border-0"]):not([class*="border-none"]),
+  a:where([class*="rounded"][class*="p-"], [class*="rounded"][class*="px-"]):not(aside a):not(nav a):not([class*="border-0"]):not([class*="border-none"]) {
+    border-width: 1px;
+    border-style: solid;
+    border-color: color-mix(in srgb, currentColor 25%, transparent);
+  }
+}
+

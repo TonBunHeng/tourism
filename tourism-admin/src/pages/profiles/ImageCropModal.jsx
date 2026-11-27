@@ -95,13 +95,6 @@ export default function ImageCropModal({ isOpen, imageSrc, onClose, onCropComple
           <h3 className="text-base font-bold text-gray-900 dark:text-zinc-100">
             {t('profile.cropModalTitle', 'Crop & Position Profile Picture')}
           </h3>
-          <button 
-            onClick={onClose} 
-            className="p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors cursor-pointer"
-            aria-label={t('common.close', 'Close')}
-          >
-            <X className="w-5 h-5 text-gray-400" />
-          </button>
         </div>
 
         {/* Crop Viewport Box */}

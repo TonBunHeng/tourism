@@ -7,6 +7,7 @@ import tourService from '../../services/tourService';
 import deletionRequestService from '../../services/deletionRequestService';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import TourModal from './TourModal';
 import TourDetailsModal from './TourDetailsModal';
 import { useAlert } from '../../context/AlertContext';
@@ -665,47 +666,38 @@ export default function Tours() {
                       </td>
 
                       <td className="pl-1 pr-4 py-3 text-right text-xs">
-                        <div className="flex items-center justify-end gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setViewingTour(tour)}
-                            className="p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer shrink-0"
-                            title={t('tours.viewDetails', 'View Details')}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => { setEditingTour(tour); setIsModalOpen(true); }}
-                            className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer shrink-0"
-                            title={t('tours.editPackage', 'Edit Package')}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatus(tour)}
-                            className={`p-1.5 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer shrink-0 ${
-                              isActive
-                                ? 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30'
-                                : 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30'
-                            }`}
-                            title={isActive ? t('tours.moveToDraft', 'Move to Draft') : t('tours.publishTour', 'Publish Tour')}
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteTour(tour)}
-                            className="p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer shrink-0"
-                            title={t('tours.deletePackage', 'Delete Package')}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <TableActionGroup
+                          actions={[
+                            {
+                              key: 'view',
+                              label: t('tours.viewDetails', 'View Details'),
+                              icon: Eye,
+                              onClick: () => setViewingTour(tour),
+                              className: 'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer shrink-0 inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'edit',
+                              label: t('tours.editPackage', 'Edit Package'),
+                              icon: Edit,
+                              onClick: () => { setEditingTour(tour); setIsModalOpen(true); },
+                              className: 'p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer shrink-0 inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'toggle',
+                              label: isActive ? t('tours.moveToDraft', 'Move to Draft') : t('tours.publishTour', 'Publish Tour'),
+                              icon: CheckCircle,
+                              menuTone: isActive ? 'warning' : 'success',
+                              onClick: () => handleToggleStatus(tour),
+                            },
+                            {
+                              key: 'delete',
+                              label: t('tours.deletePackage', 'Delete Package'),
+                              icon: Trash2,
+                              menuTone: 'danger',
+                              onClick: () => handleDeleteTour(tour),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

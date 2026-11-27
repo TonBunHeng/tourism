@@ -1150,14 +1150,6 @@ export default function ReportsTable({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedItem(null)}
-                className="p-1.5 rounded-md text-[var(--color-text-muted-light)] hover:text-[var(--color-text-primary-light)] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                aria-label={t('reports.btnClose', 'Close')}
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
             {/* Modal Body with Specific Tab/Entity Details */}

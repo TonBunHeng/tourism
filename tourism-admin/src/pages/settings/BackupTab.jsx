@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Database,
@@ -8,30 +8,55 @@ import {
   Trash2,
   AlertTriangle,
   RefreshCw,
-  Zap
+  Zap,
+  ChevronDown
 } from 'lucide-react';
+import settingService from '../../services/settingService';
 import { useAlert } from '../../context/AlertContext';
 import { useLanguage } from '../../i18n';
 
 export default function BackupTab({ settings, setSettings }) {
   const { t } = useLanguage();
-  const { showConfirm, showError } = useAlert();
-  const backups = [];
+  const { showConfirm, showSuccess, showError } = useAlert();
+  const [backups, setBackups] = useState([]);
+  const [loadingBackups, setLoadingBackups] = useState(true);
 
-  const creatingBackup = false;
-  const clearingCache = false;
-  const purgingTemp = false;
-  const optimizingDb = false;
+  const [creatingBackup, setCreatingBackup] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [purgingTemp, setPurgingTemp] = useState(false);
+  const [optimizingDb, setOptimizingDb] = useState(false);
 
   const [restoreModalOpen, setRestoreModalOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
-  const restoring = false;
+  const [restoring, setRestoring] = useState(false);
+
+  const fetchBackups = useCallback(async () => {
+    setLoadingBackups(true);
+    try {
+      const res = await settingService.getBackups();
+      setBackups(Array.isArray(res?.data) ? res.data : []);
+    } catch (err) {
+      console.error('Failed to load backups:', err);
+      setBackups([]);
+    } finally {
+      setLoadingBackups(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchBackups();
+  }, [fetchBackups]);
+
+  const closeRestoreModal = () => {
+    setRestoreModalOpen(false);
+    setSelectedFile(null);
+  };
 
   useEffect(() => {
     if (restoreModalOpen) {
       document.body.style.overflow = 'hidden';
       const handleKeyDown = (e) => {
-        if (e.key === 'Escape') setRestoreModalOpen(false);
+        if (e.key === 'Escape') closeRestoreModal();
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => {
@@ -50,12 +75,26 @@ export default function BackupTab({ settings, setSettings }) {
     }));
   };
 
-  const unavailable = () => showError(
-    t('settings.backupUnavailable', 'This maintenance action is not connected to the server yet.'),
-    t('settings.backupUnavailableTitle', 'Action unavailable')
-  );
-
-  const handleCreateBackup = unavailable;
+  const handleCreateBackup = async () => {
+    setCreatingBackup(true);
+    try {
+      const res = await settingService.createBackup();
+      const created = res?.data;
+      if (created) {
+        setBackups((prev) => [created, ...prev]);
+        showSuccess(
+          t('settings.backupCreatedMsg', { name: created.name, size: created.size }, `Database snapshot "${created.name}" (${created.size}) generated and stored successfully.`),
+          t('settings.backupCreatedTitle', 'Backup Created')
+        );
+      } else {
+        await fetchBackups();
+      }
+    } catch (err) {
+      showError(err.message || t('settings.backupUnavailable', 'Failed to create database snapshot.'), t('settings.backupUnavailableTitle', 'Backup Failed'));
+    } finally {
+      setCreatingBackup(false);
+    }
+  };
 
   const handleDeleteBackup = async (id) => {
     const target = backups.find((b) => b.id === id);
@@ -69,22 +108,103 @@ export default function BackupTab({ settings, setSettings }) {
     });
 
     if (confirmed) {
-      unavailable();
+      try {
+        await settingService.deleteBackup(target.name);
+        setBackups((prev) => prev.filter((b) => b.id !== id));
+        showSuccess(
+          t('settings.deleteSuccessMsg', 'Backup file has been removed from server storage.'),
+          t('settings.deleteSuccessTitle', 'Deleted')
+        );
+      } catch (err) {
+        showError(err.message || t('settings.backupUnavailable', 'Failed to delete backup snapshot.'), t('settings.backupUnavailableTitle', 'Delete Failed'));
+      }
     }
   };
 
-  const handleDownloadBackup = unavailable;
-
-  const handleRestoreSubmit = () => {
-    if (!selectedFile) return;
-    unavailable();
+  const handleDownloadBackup = async (backup) => {
+    try {
+      const blobData = await settingService.downloadBackup(backup.name);
+      const blob = blobData instanceof Blob ? blobData : new Blob([blobData], { type: 'application/sql' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = backup.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showSuccess(
+        t('settings.downloadSuccessMsg', { name: backup.name }, `Backup snapshot "${backup.name}" downloaded to your device.`),
+        t('settings.downloadSuccessTitle', 'Download Complete')
+      );
+    } catch (err) {
+      showError(err.message || t('settings.backupUnavailable', 'Failed to download backup snapshot.'), t('settings.backupUnavailableTitle', 'Download Failed'));
+    }
   };
 
-  const handleClearCache = unavailable;
+  const handleRestoreSubmit = async () => {
+    if (!selectedFile) return;
+    setRestoring(true);
+    try {
+      await settingService.restoreBackup(selectedFile);
+      setRestoreModalOpen(false);
+      showSuccess(
+        t('settings.dbRestoredMsg', { name: selectedFile.name }, `Database state restored successfully from "${selectedFile.name}".`),
+        t('settings.dbRestoredTitle', 'Database Restored')
+      );
+      setSelectedFile(null);
+      await fetchBackups();
+    } catch (err) {
+      showError(err.message || t('settings.backupUnavailable', 'Database restore failed.'), t('settings.backupUnavailableTitle', 'Restore Failed'));
+    } finally {
+      setRestoring(false);
+    }
+  };
 
-  const handlePurgeTemp = unavailable;
+  const handleClearCache = async () => {
+    setClearingCache(true);
+    try {
+      const res = await settingService.clearCache();
+      showSuccess(
+        res?.message || t('settings.cacheClearedMsg', 'Application configuration, route cache, and compiled views have been purged.'),
+        t('settings.cacheClearedTitle', 'Cache Cleared')
+      );
+    } catch (err) {
+      showError(err.message || t('settings.backupUnavailable', 'Failed to purge system cache.'), t('settings.backupUnavailableTitle', 'Action Failed'));
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
-  const handleOptimizeDb = unavailable;
+  const handlePurgeTemp = async () => {
+    setPurgingTemp(true);
+    try {
+      const res = await settingService.purgeTemp();
+      showSuccess(
+        res?.message || t('settings.storageCleanedMsg', 'Temporary upload artifacts and cached fragments have been purged.'),
+        t('settings.storageCleanedTitle', 'Storage Cleaned')
+      );
+    } catch (err) {
+      showError(err.message || t('settings.backupUnavailable', 'Failed to purge temporary files.'), t('settings.backupUnavailableTitle', 'Action Failed'));
+    } finally {
+      setPurgingTemp(false);
+    }
+  };
+
+  const handleOptimizeDb = async () => {
+    setOptimizingDb(true);
+    try {
+      const res = await settingService.optimizeDb();
+      showSuccess(
+        res?.message || t('settings.dbOptimizedMsg', 'All database tables and indexes have been optimized.'),
+        t('settings.dbOptimizedTitle', 'Database Optimized')
+      );
+    } catch (err) {
+      showError(err.message || t('settings.backupUnavailable', 'Database optimization failed.'), t('settings.backupUnavailableTitle', 'Action Failed'));
+    } finally {
+      setOptimizingDb(false);
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -138,32 +258,38 @@ export default function BackupTab({ settings, setSettings }) {
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
               {t('settings.labelSnapshotFrequency', 'Automated Snapshot Frequency')}
             </label>
-            <select
-              value={settings.backupSchedule || 'daily'}
-              onChange={(e) => handleChange('backupSchedule', e.target.value)}
-              className="w-full h-10 px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)]"
-            >
-              <option value="daily">{t('settings.freqDaily', 'Daily at 02:00 AM (ICT)')}</option>
-              <option value="weekly">{t('settings.freqWeekly', 'Weekly (Sunday Midnight)')}</option>
-              <option value="monthly">{t('settings.freqMonthly', 'Monthly (1st of month)')}</option>
-              <option value="disabled">{t('settings.freqDisabled', 'Disabled (Manual Only)')}</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.backupSchedule || 'daily'}
+                onChange={(e) => handleChange('backupSchedule', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="daily">{t('settings.freqDaily', 'Daily at 02:00 AM (ICT)')}</option>
+                <option value="weekly">{t('settings.freqWeekly', 'Weekly (Sunday Midnight)')}</option>
+                <option value="monthly">{t('settings.freqMonthly', 'Monthly (1st of month)')}</option>
+                <option value="disabled">{t('settings.freqDisabled', 'Disabled (Manual Only)')}</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
               {t('settings.labelRetentionPolicy', 'Snapshot Retention Policy')}
             </label>
-            <select
-              value={settings.backupRetention || '30'}
-              onChange={(e) => handleChange('backupRetention', e.target.value)}
-              className="w-full h-10 px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)]"
-            >
-              <option value="7">{t('settings.retain7', 'Retain last 7 days')}</option>
-              <option value="14">{t('settings.retain14', 'Retain last 14 days')}</option>
-              <option value="30">{t('settings.retain30', 'Retain last 30 days (Recommended)')}</option>
-              <option value="90">{t('settings.retain90', 'Retain last 90 days')}</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.backupRetention || '30'}
+                onChange={(e) => handleChange('backupRetention', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="7">{t('settings.retain7', 'Retain last 7 days')}</option>
+                <option value="14">{t('settings.retain14', 'Retain last 14 days')}</option>
+                <option value="30">{t('settings.retain30', 'Retain last 30 days (Recommended)')}</option>
+                <option value="90">{t('settings.retain90', 'Retain last 90 days')}</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
         </div>
       </div>
@@ -265,7 +391,16 @@ export default function BackupTab({ settings, setSettings }) {
               </tr>
             </thead>
             <tbody className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] divide-y divide-[var(--color-border-light)] dark:divide-[var(--color-border-dark)]">
-              {backups.length === 0 ? (
+              {loadingBackups ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-xs text-[var(--color-text-muted-light)] dark:text-[var(--color-text-muted-dark)] font-medium">
+                    <span className="inline-flex items-center gap-2">
+                      <RefreshCw className="w-4 h-4 animate-spin text-[#003E83] dark:text-blue-400" />
+                      {t('settings.loadingBackups', 'Loading stored backup snapshots...')}
+                    </span>
+                  </td>
+                </tr>
+              ) : backups.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-xs text-[var(--color-text-muted-light)] dark:text-[var(--color-text-muted-dark)] font-medium">
                     {t('settings.noBackupsFound', 'No backup archives found. Create a manual snapshot to protect data.')}
@@ -340,7 +475,7 @@ export default function BackupTab({ settings, setSettings }) {
       {restoreModalOpen && createPortal(
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-alert-backdrop"
-          onClick={() => setRestoreModalOpen(false)}
+          onClick={closeRestoreModal}
           role="dialog"
           aria-modal="true"
           aria-labelledby="restore-modal-title"
@@ -393,7 +528,7 @@ export default function BackupTab({ settings, setSettings }) {
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => setRestoreModalOpen(false)}
+                onClick={closeRestoreModal}
                 className="flex-1 py-2.5 px-4 border border-gray-300 dark:border-zinc-800 bg-transparent hover:bg-gray-100 dark:hover:bg-zinc-800/80 text-gray-700 dark:text-zinc-300 font-medium rounded-md transition-colors cursor-pointer text-sm"
               >
                 {t('settings.btnCancel', 'Cancel')}

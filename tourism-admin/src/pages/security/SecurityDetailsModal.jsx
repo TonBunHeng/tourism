@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   ShieldAlert,
@@ -28,14 +29,22 @@ export default function SecurityDetailsModal({
   const { t } = useLanguage();
 
   useEffect(() => {
+    if (!isOpen || !alert) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, alert, onClose]);
 
   if (!isOpen || !alert) return null;
 
@@ -60,7 +69,7 @@ export default function SecurityDetailsModal({
   const isHighRisk = (alert.attempts || 0) >= 6;
   const isBlocked = !!alert.is_ip_blocked;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop"
       onClick={onClose}
@@ -72,7 +81,7 @@ export default function SecurityDetailsModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="p-4 border-b border-gray-200 dark:border-zinc-800 flex items-center justify-between bg-red-50/50 dark:bg-red-950/20">
+        <div className="p-4 border-b border-gray-200 dark:border-zinc-800 flex items-center justify-between bg-red-50/50 dark:bg-red-950/20 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 rounded-md border bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 shrink-0">
               <ShieldAlert className="w-5 h-5" />
@@ -99,18 +108,10 @@ export default function SecurityDetailsModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            title={t('security.btnClose', 'Close')}
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-sm">
+        <div className="flex-1 min-h-0 p-6 overflow-y-auto space-y-5 text-sm">
           {/* Main Summary Message */}
           <div>
             <h3 className="text-lg font-bold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] leading-snug">
@@ -220,7 +221,7 @@ export default function SecurityDetailsModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-slate-50/60 dark:bg-zinc-800/40 flex items-center justify-between gap-2 flex-wrap">
+        <div className="p-4 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-slate-50/60 dark:bg-zinc-800/40 flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -277,6 +278,7 @@ export default function SecurityDetailsModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

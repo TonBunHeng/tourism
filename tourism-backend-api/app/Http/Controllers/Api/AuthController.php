@@ -8,6 +8,7 @@ use App\Models\BlockedIp;
 use App\Models\LoginAttempt;
 use App\Models\Notification;
 use App\Models\SecurityAlert;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
@@ -139,8 +140,12 @@ class AuthController extends Controller
 
         $throttleKey = 'admin_login:' . Str::lower($email) . '|' . $ip;
 
-        // Rate limiting check (e.g., max 10 attempts in 5 minutes)
-        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+        $configuredAttempts = SystemSetting::whereIn('setting_key', ['loginAttempts', 'login_attempts'])
+            ->value('setting_value');
+        $maxLoginAttempts = max(1, min(50, (int) ($configuredAttempts ?: 5)));
+
+        // Rate limiting check configured via System Settings (default 5 attempts in 5 minutes)
+        if (RateLimiter::tooManyAttempts($throttleKey, $maxLoginAttempts)) {
             $seconds = RateLimiter::availableIn($throttleKey);
             return $this->errorResponse("Too many login attempts. Please try again in {$seconds} seconds.", 429);
         }
@@ -399,10 +404,28 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
+        $policy = strtolower((string) (SystemSetting::whereIn('setting_key', ['passwordPolicy', 'password_policy'])
+            ->value('setting_value') ?? 'strong'));
+
+        $minLength = $policy === 'strict' ? 12 : 8;
+
         $validated = $request->validate([
             'current_password' => 'required|string',
-            'new_password' => 'required|string|min:6|confirmed',
+            'new_password' => "required|string|min:{$minLength}|confirmed",
         ]);
+
+        $newPassword = $validated['new_password'];
+        if ($policy === 'strong' && (!preg_match('/[0-9]/', $newPassword) || !preg_match('/[^a-zA-Z0-9]/', $newPassword))) {
+            return $this->errorResponse('Password must contain at least one number and one special symbol.', 422);
+        }
+        if ($policy === 'strict' && (
+            !preg_match('/[A-Z]/', $newPassword)
+            || !preg_match('/[a-z]/', $newPassword)
+            || !preg_match('/[0-9]/', $newPassword)
+            || !preg_match('/[^a-zA-Z0-9]/', $newPassword)
+        )) {
+            return $this->errorResponse('Strict policy requires uppercase, lowercase, numbers, and special symbols (12+ chars).', 422);
+        }
 
         if (!Hash::check($validated['current_password'], $user->password_hash)) {
             return $this->errorResponse('Current password does not match.', 422);
@@ -428,6 +451,131 @@ class AuthController extends Controller
         $user->update(['avatar' => $avatar]);
 
         return $this->successResponse(new UserResource($user), 'Avatar updated successfully.');
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $currentToken = $user->currentAccessToken();
+        $currentTokenId = $currentToken?->id;
+
+        $tokens = $user->tokens()
+            ->where(function ($query) {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
+            ->orderByDesc('last_used_at')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $loginAttempts = LoginAttempt::where('email', strtolower($user->email))
+            ->where('success', true)
+            ->orderByDesc('attempted_at')
+            ->limit(30)
+            ->get();
+
+        $sessions = $tokens->map(function ($token) use ($request, $user, $currentTokenId, $loginAttempts) {
+            $isCurrent = $currentTokenId !== null && (int) $token->id === (int) $currentTokenId;
+
+            $matchedAttempt = null;
+            if ($token->created_at) {
+                $matchedAttempt = $loginAttempts->first(function ($attempt) use ($token) {
+                    if (!$attempt->attempted_at) {
+                        return false;
+                    }
+                    return abs($attempt->attempted_at->diffInSeconds($token->created_at)) <= 120;
+                });
+            }
+
+            if (!$matchedAttempt && $isCurrent) {
+                $matchedAttempt = $loginAttempts->first();
+            }
+
+            $ip = $isCurrent
+                ? ($request->ip() ?: $matchedAttempt?->ip_address)
+                : $matchedAttempt?->ip_address;
+
+            $userAgent = $isCurrent
+                ? ($request->userAgent() ?: $matchedAttempt?->user_agent)
+                : $matchedAttempt?->user_agent;
+
+            $lastActivity = $token->last_used_at ?? $token->created_at;
+
+            return [
+                'id' => $token->id,
+                'device' => $this->formatDeviceName($userAgent, $token->name),
+                'location' => $user->location ?: 'Admin Portal',
+                'ip' => $ip ?: 'N/A',
+                'lastActive' => $lastActivity ? $lastActivity->diffForHumans() : 'Just now',
+                'last_used_at' => $lastActivity?->toIso8601String(),
+                'created_at' => $token->created_at?->toIso8601String(),
+                'isCurrent' => $isCurrent,
+            ];
+        })->values();
+
+        return $this->successResponse($sessions, 'Active administrator sessions retrieved successfully.');
+    }
+
+    public function revokeSession(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $currentTokenId = $user->currentAccessToken()?->id;
+
+        $token = $user->tokens()->where('id', $id)->first();
+        if (!$token) {
+            return $this->errorResponse('Session not found.', 404);
+        }
+
+        if ($currentTokenId !== null && (int) $token->id === (int) $currentTokenId) {
+            return $this->errorResponse('Cannot revoke the current active session.', 422);
+        }
+
+        $token->delete();
+
+        AuditLogger::log(
+            'session_revoked',
+            'User',
+            $user->id,
+            "User {$user->name} ({$user->role}) revoked remote session #{$id}.",
+            null,
+            ['revoked_token_id' => $id],
+            $user->id
+        );
+
+        return $this->successResponse(null, 'Remote session revoked successfully.');
+    }
+
+    private function formatDeviceName(?string $userAgent, ?string $tokenName = null): string
+    {
+        if (!$userAgent) {
+            return $tokenName === 'admin_auth_token' ? 'Web Browser Session' : ($tokenName ?: 'Admin Session');
+        }
+
+        $browser = 'Web Browser';
+        if (str_contains($userAgent, 'Edg/')) {
+            $browser = 'Microsoft Edge';
+        } elseif (str_contains($userAgent, 'Chrome/') && !str_contains($userAgent, 'Edg/')) {
+            $browser = 'Google Chrome';
+        } elseif (str_contains($userAgent, 'Firefox/')) {
+            $browser = 'Mozilla Firefox';
+        } elseif (str_contains($userAgent, 'Safari/') && !str_contains($userAgent, 'Chrome/')) {
+            $browser = 'Safari';
+        }
+
+        $os = null;
+        if (str_contains($userAgent, 'Macintosh') || str_contains($userAgent, 'Mac OS X')) {
+            $os = 'macOS';
+        } elseif (str_contains($userAgent, 'Windows')) {
+            $os = 'Windows';
+        } elseif (str_contains($userAgent, 'iPhone') || str_contains($userAgent, 'iPad')) {
+            $os = 'iOS';
+        } elseif (str_contains($userAgent, 'Android')) {
+            $os = 'Android';
+        } elseif (str_contains($userAgent, 'Linux')) {
+            $os = 'Linux';
+        }
+
+        return $os ? "{$browser} on {$os}" : $browser;
     }
 
     public function logout(Request $request): JsonResponse

@@ -1,9 +1,12 @@
 import axios from 'axios';
 
 /**
- * Dynamically resolves localhost/127.0.0.1 to the current browser hostname
- * when accessed over a local LAN Wi-Fi network (e.g. 10.x.x.x, 192.168.x.x).
+ * Dynamically resolves local/LAN URLs (localhost, 127.0.0.1, or private LAN IPs)
+ * to the current browser host & protocol across any Wi-Fi, private LAN, or public domain/IP.
  */
+const LOCAL_OR_PRIVATE_HOST_RE = /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?/i;
+const IPV4_OR_LOCAL_RE = /^(localhost|127\.0\.0\.1|\[::1\]|(\d{1,3}\.){3}\d{1,3})$/i;
+
 export function resolveBackendHost(url, defaultPort = '8000') {
   if (!url || typeof url !== 'string') return url;
 
@@ -12,21 +15,29 @@ export function resolveBackendHost(url, defaultPort = '8000') {
   }
 
   const currentHost = window.location.hostname;
+  const currentProto = window.location.protocol || 'http:';
+  const currentPort = window.location.port;
 
-  // When accessing from another device on the local network (LAN IP, mDNS, etc.)
-  // and the configured backend URL points to localhost or 127.0.0.1:
-  if (currentHost && currentHost !== 'localhost' && currentHost !== '127.0.0.1') {
-    return url.replace(
-      /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?/i,
-      (match, protocol, host, port) => {
-        const proto = protocol || `${window.location.protocol}//`;
-        const resolvedPort = port || (defaultPort ? `:${defaultPort}` : '');
-        return `${proto}${currentHost}${resolvedPort}`;
-      }
-    );
+  if (!currentHost || currentHost === 'localhost' || currentHost === '127.0.0.1') {
+    return url;
   }
 
-  return url;
+  const isPublicReverseProxy =
+    currentProto === 'https:' &&
+    !currentPort &&
+    !IPV4_OR_LOCAL_RE.test(currentHost) &&
+    !currentHost.endsWith('.local');
+
+  return url.replace(
+    LOCAL_OR_PRIVATE_HOST_RE,
+    (match, protocol, host, port) => {
+      if (isPublicReverseProxy) {
+        return window.location.origin;
+      }
+      const resolvedPort = port || (defaultPort ? `:${defaultPort}` : '');
+      return `${currentProto}//${currentHost}${resolvedPort}`;
+    }
+  );
 }
 
 // Base API URL configuration
@@ -118,8 +129,24 @@ api.interceptors.response.use(
 
     if (status === 403) {
       const sanitized = sanitizeErrorMessage(responseData?.message, 403);
+      const isIpBlocked = responseData?.error === 'IP_BLOCKED' || Boolean(responseData?.ip_blocked);
+
+      if (isIpBlocked && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('ip-blocked', {
+            detail: {
+              ip: responseData?.ip || null,
+              message: sanitized,
+            },
+          })
+        );
+      }
+
       return Promise.reject({
         success: false,
+        error: responseData?.error || null,
+        ip_blocked: isIpBlocked,
+        ip: responseData?.ip || null,
         message: sanitized,
         status: 403,
       });

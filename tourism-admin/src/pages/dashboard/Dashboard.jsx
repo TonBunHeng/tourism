@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, CalendarCheck, Sparkles, MapPinned,
+  CalendarCheck, Sparkles, MapPinned,
   UserCheck, Building2, ShieldCheck, ArrowRight,
   Tags, Globe, Images, CalendarDays, Star, Heart,
   Bell, FileText, Users, Trash2, Settings, User
@@ -62,8 +62,6 @@ export default function Dashboard() {
     ['booking_updated', 'review_updated', 'business_updated', 'notification_received']
   );
 
-  const pendingVerifications = dashboardData?.stats?.pending_verifications || 0;
-  const pendingBookings = dashboardData?.stats?.pending_bookings || 0;
   const role = authService.getCurrentUser()?.role;
   const isPrivileged = isFullAdminRole(role);
   const isSuperAdmin = isSuperAdminRole(role);
@@ -105,51 +103,7 @@ export default function Dashboard() {
         canViewReports={isPrivileged}
       />
 
-      {/* 2. Urgent Attention Banner (Pending Bookings & Verifications) */}
-      {(pendingVerifications > 0 || pendingBookings > 0) && (
-        <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 shrink-0">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                {t('dashboard.actionRequired', 'Action Required in Tourism System')}
-              </h4>
-              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
-                {t('dashboard.youHave', 'You have')}{' '}
-                {pendingBookings > 0 && <strong>{t('dashboard.pendingBookingsCount', '{count} pending booking(s)').replace('{count}', pendingBookings)}</strong>}
-                {pendingBookings > 0 && pendingVerifications > 0 && t('dashboard.andText', ' and ')}
-                {pendingVerifications > 0 && <strong>{t('dashboard.verificationRequestsCount', '{count} verification request(s)').replace('{count}', pendingVerifications)}</strong>}{' '}
-                {t('dashboard.requiringAttention', 'requiring administrator attention.')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {pendingBookings > 0 && (
-              <Link
-                to="/bookings"
-                className="px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition-colors flex items-center gap-1"
-              >
-                <span>{t('dashboard.reviewBookingsBtn', 'Review Bookings ({count})').replace('{count}', pendingBookings)}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            )}
-            {isPrivileged && pendingVerifications > 0 && (
-              <Link
-                to="/businesses"
-                className="px-3 py-1.5 rounded-md text-xs font-semibold bg-white dark:bg-zinc-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-100/50 transition-colors flex items-center gap-1"
-              >
-                <span>{t('dashboard.verifyRequestsBtn', 'Verify Requests ({count})').replace('{count}', pendingVerifications)}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 3. Primary System KPIs & Operational Metrics (Front & Center) */}
+      {/* 2. Primary System KPIs & Operational Metrics (Front & Center) */}
       <div>
         <DashboardStats
           apiStats={dashboardData?.stats}

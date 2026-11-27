@@ -111,13 +111,6 @@ export default function BookingDetailsModal({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-md text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
           </div>
         </div>
 
@@ -277,7 +270,7 @@ export default function BookingDetailsModal({
               })()}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3.5 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-[#003E83] dark:text-blue-400 rounded-md text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              className="px-3.5 py-2 border border-[#003E83]/25 dark:border-blue-400/30 bg-white dark:bg-zinc-900 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 text-[#003E83] dark:text-blue-400 rounded-md text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>{t('bookings.visitPage', 'Visit Page')}</span>

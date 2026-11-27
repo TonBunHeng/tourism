@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FileText,
   Download,
@@ -157,9 +158,9 @@ export default function SecurityExportModal({ isOpen, onClose, alerts = [], meta
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs transition-opacity duration-150 animate-alert-backdrop"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs transition-opacity duration-150 animate-alert-backdrop"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -290,6 +291,7 @@ export default function SecurityExportModal({ isOpen, onClose, alerts = [], meta
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

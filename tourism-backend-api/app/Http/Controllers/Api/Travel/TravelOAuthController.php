@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Travel\TravelUserResource;
 use App\Models\Notification;
 use App\Models\User;
+use App\Traits\ResolvesFrontendUrl;
 use Illuminate\Http\Request;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
@@ -13,6 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class TravelOAuthController extends Controller
 {
+    use ResolvesFrontendUrl;
     /**
      * Redirect the user to the Google authentication page.
      *
@@ -25,8 +27,8 @@ class TravelOAuthController extends Controller
             $clientId = config('services.google.client_id');
             $clientSecret = config('services.google.client_secret');
 
-            // Capture the originating frontend URL (e.g. http://localhost:5175)
-            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5175');
+            // Capture the originating frontend URL dynamically across localhost, Wi-Fi LAN, or public domains
+            $frontendUrl = $this->resolveFrontendUrl($request);
             $referer = $request->header('Referer');
             if ($referer && !str_contains($referer, 'google.com') && !str_contains($referer, 'accounts.google')) {
                 $cleanReferer = preg_replace('#/(login|register).*$#', '', $referer);
@@ -55,7 +57,7 @@ class TravelOAuthController extends Controller
 
             return $driver->stateless()->with(['state' => $statePayload])->redirect();
         } catch (\Throwable $e) {
-            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5175');
+            $frontendUrl = $this->resolveFrontendUrl($request);
             return redirect($frontendUrl . '/login?error=' . urlencode('Google connection error: ' . $e->getMessage()));
         }
     }
@@ -69,7 +71,7 @@ class TravelOAuthController extends Controller
     public function handleGoogleCallback(Request $request): Response
     {
         // Default frontend URL
-        $frontendUrl = env('FRONTEND_URL', 'http://localhost:5175');
+        $frontendUrl = $this->resolveFrontendUrl($request);
 
         // Extract originating frontend URL from state parameter if present
         $state = $request->query('state');
@@ -89,7 +91,7 @@ class TravelOAuthController extends Controller
 
         // Safety guarantee: Ensure frontendUrl never points to google.com
         if (str_contains($frontendUrl, 'google.com') || str_contains($frontendUrl, 'accounts.google')) {
-            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5175');
+            $frontendUrl = $this->resolveFrontendUrl($request);
         }
 
         try {

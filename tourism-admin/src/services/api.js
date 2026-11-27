@@ -2,9 +2,12 @@ import axios from 'axios';
 import { clearPageCache } from '../utils/pageCache';
 
 /**
- * Dynamically resolves localhost/127.0.0.1 to the current browser hostname
- * when accessed over a local LAN Wi-Fi network (e.g. 10.x.x.x, 192.168.x.x).
+ * Dynamically resolves local/LAN URLs (localhost, 127.0.0.1, or private LAN IPs)
+ * to the current browser host & protocol across any Wi-Fi, private LAN, or public domain/IP.
  */
+const LOCAL_OR_PRIVATE_HOST_RE = /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?/i;
+const IPV4_OR_LOCAL_RE = /^(localhost|127\.0\.0\.1|\[::1\]|(\d{1,3}\.){3}\d{1,3})$/i;
+
 export function resolveBackendHost(url, defaultPort = '8000') {
   if (!url || typeof url !== 'string') return url;
 
@@ -13,19 +16,30 @@ export function resolveBackendHost(url, defaultPort = '8000') {
   }
 
   const currentHost = window.location.hostname;
+  const currentProto = window.location.protocol || 'http:';
+  const currentPort = window.location.port;
 
-  if (currentHost && currentHost !== 'localhost' && currentHost !== '127.0.0.1') {
-    return url.replace(
-      /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?/i,
-      (match, protocol, host, port) => {
-        const proto = protocol || `${window.location.protocol}//`;
-        const resolvedPort = port || (defaultPort ? `:${defaultPort}` : '');
-        return `${proto}${currentHost}${resolvedPort}`;
-      }
-    );
+  if (!currentHost || currentHost === 'localhost' || currentHost === '127.0.0.1') {
+    return url;
   }
 
-  return url;
+  // Behind a public HTTPS domain/tunnel without a dev port (e.g. https://admin.example.com)
+  const isPublicReverseProxy =
+    currentProto === 'https:' &&
+    !currentPort &&
+    !IPV4_OR_LOCAL_RE.test(currentHost) &&
+    !currentHost.endsWith('.local');
+
+  return url.replace(
+    LOCAL_OR_PRIVATE_HOST_RE,
+    (match, protocol, host, port) => {
+      if (isPublicReverseProxy) {
+        return window.location.origin;
+      }
+      const resolvedPort = port || (defaultPort ? `:${defaultPort}` : '');
+      return `${currentProto}//${currentHost}${resolvedPort}`;
+    }
+  );
 }
 
 /**
@@ -36,11 +50,12 @@ export function getTravelPortalBaseUrl() {
   if (import.meta.env.VITE_TRAVEL_URL) {
     return resolveBackendHost(import.meta.env.VITE_TRAVEL_URL, '5175');
   }
-  const { protocol, hostname } = window.location;
-  const isLanOrLocal = ['localhost', '127.0.0.1'].includes(hostname) ||
-    /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) ||
-    hostname.endsWith('.local');
-  return isLanOrLocal ? `${protocol}//${hostname}:5175` : '';
+  const { protocol, hostname, port, origin } = window.location;
+  const isIpOrLocal = IPV4_OR_LOCAL_RE.test(hostname) || hostname.endsWith('.local');
+  if (isIpOrLocal || port) {
+    return `${protocol}//${hostname}:5175`;
+  }
+  return origin;
 }
 
 const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
@@ -116,8 +131,11 @@ api.interceptors.response.use(
       sessionStorage.clear();
       window.dispatchEvent(new Event('user-profile-updated'));
 
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.href = '/login';
+      if (typeof window !== 'undefined') {
+        const loginPath = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/login`;
+        if (window.location.pathname !== loginPath) {
+          window.location.href = loginPath;
+        }
       }
 
       return Promise.reject({
@@ -127,11 +145,27 @@ api.interceptors.response.use(
       });
     }
 
-    // 403 Forbidden: Authorized session, but insufficient privileges
+    // 403 Forbidden: Authorized session, insufficient privileges, or blocked IP
     if (status === 403) {
       const sanitized = sanitizeErrorMessage(responseData?.message, 403);
+      const isIpBlocked = responseData?.error === 'IP_BLOCKED' || Boolean(responseData?.ip_blocked);
+
+      if (isIpBlocked && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('ip-blocked', {
+            detail: {
+              ip: responseData?.ip || null,
+              message: sanitized,
+            },
+          })
+        );
+      }
+
       return Promise.reject({
         success: false,
+        error: responseData?.error || null,
+        ip_blocked: isIpBlocked,
+        ip: responseData?.ip || null,
         message: sanitized,
         status: 403,
       });

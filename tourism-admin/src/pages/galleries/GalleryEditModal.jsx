@@ -81,13 +81,6 @@ export default function GalleryEditModal({
           <h3 className="text-base font-bold text-gray-900 dark:text-zinc-100">
             {t('gallery.editModalTitle', 'Edit Media')}
           </h3>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-all active:scale-90 cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         <form onSubmit={onSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">

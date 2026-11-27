@@ -7,6 +7,7 @@ import guideService from '../../services/guideService';
 import deletionRequestService from '../../services/deletionRequestService';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import GuideModal from './GuideModal';
 import GuideDetailsModal from './GuideDetailsModal';
 import { useAlert } from '../../context/AlertContext';
@@ -361,15 +362,6 @@ export default function Guides() {
           <div className="flex items-center gap-2 self-stretch sm:self-auto">
             <button
               type="button"
-              onClick={fetchGuides}
-              disabled={isRefreshing}
-              className="p-2 text-xs md:text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] transition-colors shrink-0 cursor-pointer shadow-xs disabled:opacity-50"
-              title={t('guides.refreshTooltip', 'Refresh directory')}
-            >
-              <RefreshCw className={`w-4 h-4 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              type="button"
               onClick={() => { setEditingGuide(null); setIsModalOpen(true); }}
               className="flex items-center justify-center gap-1.5 md:gap-2 px-4 py-2 text-xs md:text-sm font-medium rounded-md bg-[#003E83] hover:bg-[#002e62] text-white transition-colors shrink-0 w-full sm:w-auto cursor-pointer shadow-xs"
             >
@@ -603,42 +595,38 @@ export default function Guides() {
                       </td>
 
                       <td className="px-4 py-3.5 text-right whitespace-nowrap text-xs">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => setViewingGuide(guide)}
-                            className="p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('guides.tooltipViewDetails', 'View Details')}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => { setEditingGuide(guide); setIsModalOpen(true); }}
-                            className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('guides.tooltipEditGuide', 'Edit Guide')}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleToggleStatus(guide)}
-                            className={`p-1.5 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer ${isActive
-                              ? 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30'
-                              : 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30'
-                              }`}
-                            title={isActive ? t('guides.tooltipMarkInactive', 'Mark Inactive') : t('guides.tooltipAccreditGuide', 'Accredit Guide')}
-                          >
-                            <ShieldCheck className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleDeleteGuide(guide)}
-                            className="p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('guides.tooltipDeleteGuide', 'Delete Guide')}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <TableActionGroup
+                          actions={[
+                            {
+                              key: 'view',
+                              label: t('guides.tooltipViewDetails', 'View Details'),
+                              icon: Eye,
+                              onClick: () => setViewingGuide(guide),
+                              className: 'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'edit',
+                              label: t('guides.tooltipEditGuide', 'Edit Guide'),
+                              icon: Edit,
+                              onClick: () => { setEditingGuide(guide); setIsModalOpen(true); },
+                              className: 'p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'toggle',
+                              label: isActive ? t('guides.tooltipMarkInactive', 'Mark Inactive') : t('guides.tooltipAccreditGuide', 'Accredit Guide'),
+                              icon: ShieldCheck,
+                              menuTone: isActive ? 'warning' : 'success',
+                              onClick: () => handleToggleStatus(guide),
+                            },
+                            {
+                              key: 'delete',
+                              label: t('guides.tooltipDeleteGuide', 'Delete Guide'),
+                              icon: Trash2,
+                              menuTone: 'danger',
+                              onClick: () => handleDeleteGuide(guide),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -723,35 +711,39 @@ export default function Guides() {
                   )}
 
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--color-border-light)] dark:border-[var(--color-border-dark)]">
-                    <button
-                      onClick={() => setViewingGuide(guide)}
-                      className="p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] rounded-md cursor-pointer"
-                      title={t('guides.tooltipViewDetails', 'View Details')}
-                    >
-                      <Eye className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => { setEditingGuide(guide); setIsModalOpen(true); }}
-                      className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 rounded-md cursor-pointer"
-                      title={t('guides.tooltipEditGuide', 'Edit Guide')}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleToggleStatus(guide)}
-                      className={`p-1.5 rounded-md cursor-pointer ${isActive ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'
-                        }`}
-                      title={isActive ? t('guides.tooltipMarkInactive', 'Mark Inactive') : t('guides.tooltipAccreditGuide', 'Accredit Guide')}
-                    >
-                      <ShieldCheck className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteGuide(guide)}
-                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
-                      title={t('guides.tooltipDeleteGuide', 'Delete Guide')}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <TableActionGroup
+                      gapClass="gap-2"
+                      actions={[
+                        {
+                          key: 'view',
+                          label: t('guides.tooltipViewDetails', 'View Details'),
+                          icon: Eye,
+                          onClick: () => setViewingGuide(guide),
+                          className: 'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] rounded-md cursor-pointer inline-flex items-center justify-center',
+                        },
+                        {
+                          key: 'edit',
+                          label: t('guides.tooltipEditGuide', 'Edit Guide'),
+                          icon: Edit,
+                          onClick: () => { setEditingGuide(guide); setIsModalOpen(true); },
+                          className: 'p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 rounded-md cursor-pointer inline-flex items-center justify-center',
+                        },
+                        {
+                          key: 'toggle',
+                          label: isActive ? t('guides.tooltipMarkInactive', 'Mark Inactive') : t('guides.tooltipAccreditGuide', 'Accredit Guide'),
+                          icon: ShieldCheck,
+                          menuTone: isActive ? 'warning' : 'success',
+                          onClick: () => handleToggleStatus(guide),
+                        },
+                        {
+                          key: 'delete',
+                          label: t('guides.tooltipDeleteGuide', 'Delete Guide'),
+                          icon: Trash2,
+                          menuTone: 'danger',
+                          onClick: () => handleDeleteGuide(guide),
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               );

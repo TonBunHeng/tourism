@@ -1,204 +1,181 @@
-# 🇰🇭 AngkorVerses Tourism Portal — Full System
+# AngkorVerses Tourism Portal — Full System
 
-A complete full-stack tourism management and tourist experience platform for the **AngkorVerses — Kingdom of Cambodia**.
+A full-stack tourism management and tourist experience platform for **AngkorVerses — Kingdom of Cambodia**.
 
-The platform is composed of a unified Laravel REST API backend, a dedicated React 19 administrative portal, and a tourist client web application.
-
----
-
-## 📚 Component Documentation Links
-
-- **Backend REST API:** [tourism-backend-api/README.md](file:///Users/bunheng/Desktop/tourism/tourism-backend-api/README.md) — Comprehensive API reference, RBAC endpoints, seeder details, and moderation workflows.
-- **Admin Management Panel:** [tourism-admin/README.md](file:///Users/bunheng/Desktop/tourism/tourism-admin/README.md) — Administrative dashboards, review moderation, business verification, live user tracking, and security controls.
-- **Tourist Web Application:** [tourism-travel/README.md](file:///Users/bunheng/Desktop/tourism/tourism-travel/README.md) — Tourist exploration, trip planner, business directory, booking system, and AI travel assistant.
+The platform consists of a unified Laravel REST API backend, a dedicated React 19 administrative portal, a tourist web application, and a FastAPI RAG AI chatbot microservice.
 
 ---
 
-## 🏛️ Project Directory Structure
+## Component Documentation
+
+- **Backend REST API:** [tourism-backend-api/README.md](tourism-backend-api/README.md) — API reference, RBAC endpoints, database seeders, and moderation workflows.
+- **Admin Management Panel:** [tourism-admin/README.md](tourism-admin/README.md) — Administrative dashboards, review moderation, business verification, live user tracking, and security controls.
+- **Tourist Web Application:** [tourism-travel/README.md](tourism-travel/README.md) — Tourist exploration, trip planner, business directory, booking system, and AI travel assistant.
+- **Payment System Architecture:** [PAYMENT_SYSTEM.md](PAYMENT_SYSTEM.md) — Payment integration and financial workflows.
+
+---
+
+## Project Directory Structure
 
 ```text
 tourism/
-├── README.md                      # Global project documentation & instructions
-├── aichatbot/                     # AI Tourism Chatbot Microservice (FastAPI, Python 3.9+, RAG, Port 8001)
+├── README.md                      # Global project documentation & run instructions
+├── PAYMENT_SYSTEM.md              # Payment gateway & finance workflow documentation
+├── aichatbot/                     # AI Tourism Chatbot Microservice (FastAPI, Python, RAG, Port 8001)
+│   ├── .venv/                     # Local Python virtual environment
 │   ├── run.py                     # Entrypoint server script
 │   ├── app/                       # FastAPI routes, models & RAG orchestrator
 │   └── storage/tourism/           # Curated Cambodia tourism datasets & vector storage
-├── tourism-docker/                # Centralized Docker orchestration directory
-│   └── docker-compose.yml         # Main Docker Compose multi-service configuration
-├── tourism-backend-api/           # Laravel 12/13 REST API (PHP 8.4 FPM, Sanctum, MySQL)
-│   ├── Dockerfile
-│   └── docker/
-│       ├── entrypoint.sh          # Auto-migration, auto-seeding & permission setup
-│       └── nginx/default.conf     # Nginx FastCGI configuration
+├── tourism-backend-api/           # Laravel 13 REST API (PHP 8.4/8.5, Sanctum, MySQL)
 ├── tourism-admin/                 # Admin Management Web App (React 19, Vite 8, Tailwind CSS v4)
-│   └── Dockerfile
 └── tourism-travel/                # Tourist Client Web App (React 19, Vite 8, Tailwind CSS v4)
-    └── Dockerfile
 ```
 
 ---
 
-## 🐳 Docker Architecture & Services
+## Services & Ports
 
-All Docker configurations are centralized inside `tourism-docker/`.
-
-| Service | Container Name | Port | Description |
+| Service | Directory | Port | Description |
 |---|---|---|---|
-| **nginx** | `tourism-nginx` | `8000` | Nginx Reverse Proxy exposing the Laravel backend API |
-| **backend** | `tourism-backend` | `9000` (internal) | Laravel API (PHP 8.4 FPM, Composer, Auto-migrations & Database Seeders) |
-| **admin** | `tourism-admin` | `5174` | Admin Management Web App (React 19, Vite, Tailwind CSS v4) |
-| **travel** | `tourism-travel` | `5175` | Tourist Client Web App (React 19, Vite, Tailwind CSS v4) |
-| **mysql** | `tourism-mysql` | `3307` (host) / `3306` (container) | MySQL 8.0 Database with persistent data volume (`tourism-mysql-data`) |
+| **Backend API** | `tourism-backend-api` | `8000` | Laravel REST API (`php artisan serve`, Sanctum auth, MySQL) |
+| **Admin Portal** | `tourism-admin` | `5174` | Admin Management Web App (React 19, Vite, Tailwind CSS v4) |
+| **Tourist Portal** | `tourism-travel` | `5175` | Tourist Client Web App (React 19, Vite, Tailwind CSS v4) |
+| **AI Chatbot** | `aichatbot` | `8001` | FastAPI + Grounded RAG assistant (`run.py`) |
+| **Database** | Local MySQL | `3306` | MySQL database `tourism_db` (`127.0.0.1:3306`) |
 
 ---
 
-## 🚀 How to Run with Docker
+## First-Time Local Setup
 
-Just clone the repository and run one single command using `tourism-docker/docker-compose.yml`:
+### 1. Database (MySQL)
+
+Ensure local MySQL is running on `127.0.0.1:3306` and database `tourism_db` exists:
 
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd tourism/tourism-docker
-
-# Start and build all services in one command:
-docker compose up -d --build
+brew services start mysql
 ```
 
-Everything (MySQL, Laravel backend migrations & seeders, Admin panel, Tourist portal, and AI chatbot microservice) will be automatically installed, built, configured, and started!
-
-*(You can also run directly from the repo root with `docker compose -f tourism-docker/docker-compose.yml up -d --build`)*
-
-### 2. Check container status & logs
+### 2. Backend API (`tourism-backend-api`)
 
 ```bash
-# Check status of all containers
-docker compose ps
-
-# View live real-time logs across all services
-docker compose logs -f
-
-# View logs for a specific service (e.g. backend)
-docker compose logs -f backend
-```
-
-### 3. Stop containers
-
-```bash
-# Stop containers (preserves database data)
-docker compose down
-
-# Stop containers and reset database volume (fresh start)
-docker compose down -v
-```
-
----
-
-## 💻 How to Run Locally (Standalone / Without Docker)
-
-If you prefer developing outside of Docker:
-
-### 1. Backend API (`tourism-backend-api`)
-```bash
-cd tourism-backend-api
+cd /Users/bunheng/Desktop/tourism/tourism-backend-api
 composer install
-cp .env.example .env
+# Ensure .env uses DB_CONNECTION=mysql, DB_HOST=127.0.0.1, DB_PORT=3306, DB_DATABASE=tourism_db
+# and AI_CHAT_API_URL=http://127.0.0.1:8001
 php artisan key:generate
-touch database/database.sqlite  # If using SQLite
+php artisan storage:link --relative
 php artisan migrate --seed
-php artisan serve --host=0.0.0.0 --port=8000
 ```
 
-### 2. Admin Portal (`tourism-admin`)
+### 3. Admin Portal (`tourism-admin`)
+
 ```bash
-cd tourism-admin
+cd /Users/bunheng/Desktop/tourism/tourism-admin
 npm install
-# Ensure .env has: VITE_API_URL=http://localhost:8000/api
-npm run dev
-# Running on http://localhost:5174
 ```
 
-### 3. Tourist Web App (`tourism-travel`)
+### 4. Tourist Web App (`tourism-travel`)
+
 ```bash
-cd tourism-travel
+cd /Users/bunheng/Desktop/tourism/tourism-travel
 npm install
-# Ensure .env has: VITE_API_URL=http://localhost:8000/api/travel and VITE_AI_CHAT_URL=http://localhost:8001
-npm run dev
-# Running on http://localhost:5175
 ```
 
-### 4. AI Chatbot Microservice (`aichatbot`)
+### 5. AI Chatbot Microservice (`aichatbot`)
+
 ```bash
-cd aichatbot
-# Activate local virtual environment:
-source venv/bin/activate
-# Start local FastAPI server:
-python run.py
-# Running on http://localhost:8001 (FastAPI + Grounded RAG)
+cd /Users/bunheng/Desktop/tourism/aichatbot
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
 ---
 
-## 🌐 Application Access URLs
+## Run All 4 Services in 4 Terminals
 
-### Localhost Access (On the Host Machine):
-- **Tourist Web Application:** [http://localhost:5175](http://localhost:5175)
-- **Business Owner Hub:** [http://localhost:5175/business/dashboard](http://localhost:5175/business/dashboard)
-- **Admin Management Panel:** [http://localhost:5174](http://localhost:5174)
-- **Backend API Root:** [http://localhost:8000/](http://localhost:8000/)
-- **Backend API Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
-- **AI Chatbot API Docs:** [http://localhost:8001/docs](http://localhost:8001/docs)
-- **AI Chatbot Health Check:** [http://localhost:8001/api/health](http://localhost:8001/api/health)
-- **Direct Database Access:** `localhost:3307` (set `MYSQL_HOST_PORT` in `tourism-docker/.env` to use another available host port)
-  - **Database:** `tourism_db`
-  - **Username:** `root`
-  - **Password:** *(empty / no password)*
+Open 4 separate terminal tabs and run one command per tab:
 
-### Local LAN Wi-Fi Access (From Other Phones / Laptops on the Same Wi-Fi):
-> Replace `10.10.4.150` with your current Mac's Wi-Fi IP address (found via `ipconfig getifaddr en0` or `ifconfig`):
+### Terminal 1 — Backend API (Port `8000`)
 
-- **Tourist Web Application:** `http://10.10.4.150:5175`
-- **Business Owner Hub:** `http://10.10.4.150:5175/business/dashboard`
-- **Admin Management Panel:** `http://10.10.4.150:5174`
-- **Backend API:** `http://10.10.4.150:8000/api`
+```bash
+cd /Users/bunheng/Desktop/tourism/tourism-backend-api && php artisan serve --host=0.0.0.0 --port=8000
+```
+
+### Terminal 2 — Admin Portal (Port `5174`)
+
+```bash
+cd /Users/bunheng/Desktop/tourism/tourism-admin && npm run dev -- --host 0.0.0.0 --port 5174
+```
+
+### Terminal 3 — Tourist Web App (Port `5175`)
+
+```bash
+cd /Users/bunheng/Desktop/tourism/tourism-travel && npm run dev -- --host 0.0.0.0 --port 5175
+```
+
+### Terminal 4 — AI Chatbot (Port `8001`)
+
+```bash
+cd /Users/bunheng/Desktop/tourism/aichatbot && DEBUG=true /Users/bunheng/Desktop/tourism/aichatbot/.venv/bin/python run.py
+```
 
 ---
 
-## 🔑 Default Seeded Accounts
+## Application Access URLs
 
-The backend automatically runs migrations and seeds default test data on first launch:
+### Localhost Access (On Host Machine)
 
-| Name | Role | Email | Password | Access Portal |
+- **Tourist Web Application:** http://localhost:5175
+- **Business Owner Hub:** http://localhost:5175/business/dashboard
+- **Admin Management Panel:** http://localhost:5174
+- **Backend API Root:** http://localhost:8000/
+- **Backend API Health Check:** http://localhost:8000/api/health
+- **AI Chatbot API Docs:** http://localhost:8001/docs
+- **AI Chatbot Health Check:** http://localhost:8001/health
+- **MySQL Database:** `127.0.0.1:3306` (`tourism_db`, username `root`, empty password)
+
+### Local LAN / Wi-Fi Access (Phones / Other Devices on Same Wi-Fi)
+
+Replace `<YOUR_MAC_IP>` with your current Wi-Fi IP (`ipconfig getifaddr en0`):
+
+- **Tourist Web Application:** `http://<YOUR_MAC_IP>:5175`
+- **Business Owner Hub:** `http://<YOUR_MAC_IP>:5175/business/dashboard`
+- **Admin Management Panel:** `http://<YOUR_MAC_IP>:5174`
+- **Backend API:** `http://<YOUR_MAC_IP>:8000/api`
+- **AI Chatbot:** `http://<YOUR_MAC_IP>:8001`
+
+Both frontend apps automatically resolve API and service URLs to match the active browser host across Wi-Fi and LAN networks.
+
+---
+
+## Default Seeded Accounts
+
+All seeded accounts share the default password `password123`:
+
+| Name | Role | Email | Password | Portal |
 |---|---|---|---|---|
-| **Ton Bunheng** | **Super Admin** (`super_admin`) | `admin@tourism.gov.kh` | `password123` | [Admin Panel (Port 5174)](http://localhost:5174) |
-| **Kosal Visal** | **Admin** (`admin`) | `staff.admin@tourism.gov.kh` | `password123` | [Admin Panel (Port 5174)](http://localhost:5174) |
-| **Sophal Sopheaktra** | **Content Editor / Guide** (`guide_editor`) | `sopheaktra@tourism.gov.kh` | `password123` | [Admin Panel (Port 5174)](http://localhost:5174) & [Tourist Guide Portal](http://localhost:5175/guide/dashboard) |
-| **Sokha Chanthou** | **Business Owner** (`business_owner`) | `owner@angkor-restaurant.com` | `password123` | [Tourist Web Business Hub (Port 5175)](http://localhost:5175/business/dashboard) |
-| **VIT Vong** | **Tourist (User)** (`user`) | `vit.vong@example.com` | `password123` | [Tourist Web App (Port 5175)](http://localhost:5175) |
-| **Ou Sreylin** | **Local Explorer** (`user`) | `ou.sreylin@example.com` | `password123` | [Tourist Web App (Port 5175)](http://localhost:5175) |
+| **Ton Bunheng** | Super Admin (`super_admin`) | `admin@tourism.gov.kh` | `password123` | Admin Panel (Port `5174`) |
+| **Kosal Visal** | Admin (`admin`) | `staff.admin@tourism.gov.kh` | `password123` | Admin Panel (Port `5174`) |
+| **Sophal Sopheaktra** | Content Editor / Guide (`guide_editor`) | `sopheaktra@tourism.gov.kh` | `password123` | Admin Panel (Port `5174`) & Guide Portal (`5175`) |
+| **Sokha Chanthou** | Business Owner (`business_owner`) | `owner@angkor-restaurant.com` | `password123` | Business Owner Hub (Port `5175/business/dashboard`) |
+| **VIT Vong** | Travel User (`user`) | `vit.vong@example.com` | `password123` | Tourist Web App (Port `5175`) |
 
 ---
 
-## 🛠️ Handy Artisan & Database Commands
+## Useful Artisan & Database Commands
 
-Run commands from the `tourism-docker` directory:
+Run commands inside `tourism-backend-api/`:
 
 ```bash
-# Check all database tables
-docker compose exec mysql mysql -u root tourism_db -e "SHOW TABLES;"
+# Show database schema and table counts
+php artisan db:show
 
-# Formatted database schema and row counts via Laravel
-docker compose exec backend php artisan db:show
-
-# Run fresh migrations and re-seed database
-docker compose exec backend php artisan migrate:fresh --seed
+# Reset database and re-seed default data
+php artisan migrate:fresh --seed
 
 # Clear Laravel caches
-docker compose exec backend php artisan optimize:clear
-
-# Interactive MySQL shell
-docker compose exec mysql mysql -u root tourism_db
+php artisan optimize:clear
 
 # Interactive PHP Tinker
-docker compose exec backend php artisan tinker
+php artisan tinker
 ```

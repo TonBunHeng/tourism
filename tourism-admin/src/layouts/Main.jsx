@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Sidebar from "../components/layout/Sidebar";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
+import ActionRequiredModal from "../components/layout/ActionRequiredModal";
 import { SIDEBAR_COMPACT_CHANGE_EVENT } from "../utils/Theme";
 import { useLanguage } from "../i18n";
 
@@ -48,6 +49,7 @@ export default function Main() {
   useEffect(() => {
     try {
       localStorage.setItem('sidebar_expanded', JSON.stringify(isExpanded));
+      localStorage.setItem('compact_sidebar', String(!isExpanded));
     } catch {
       // Sidebar state remains usable for this session if storage is unavailable.
     }
@@ -134,6 +136,8 @@ export default function Main() {
 
         <Footer />
       </div>
+
+      <ActionRequiredModal />
     </div>
   );
 }

@@ -60,7 +60,7 @@ import { setPageTitle } from '../utils/PagesTitle';
 
 export default function AppRoutes() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <AlertProvider>
           <OAuthCallbackHandler />

@@ -97,6 +97,14 @@ export const authService = {
     return res;
   },
 
+  async getSessions() {
+    return await api.get('/auth/sessions');
+  },
+
+  async revokeSession(id) {
+    return await api.delete(`/auth/sessions/${id}`);
+  },
+
   async logout() {
     try {
       await api.post('/auth/logout');

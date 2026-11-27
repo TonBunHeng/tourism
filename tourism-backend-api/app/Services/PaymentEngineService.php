@@ -258,7 +258,7 @@ class PaymentEngineService
             'transaction_id' => $payment->payment_reference,
             'amount' => $payment->amount,
             'currency' => $payment->currency,
-            'checkout_url' => "http://localhost:8000/api/travel/payments/{$payment->id}/gateway-redirect",
+            'checkout_url' => url("/api/travel/payments/{$payment->id}/gateway-redirect"),
             'instructions' => 'Proceed to secure ABA PayWay checkout to complete payment.',
         ];
     }

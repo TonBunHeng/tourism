@@ -77,13 +77,6 @@ export default function DeletionDetailsModal({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-all active:scale-90 cursor-pointer"
-            aria-label={t('deletion.btnClose', 'Close')}
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Modal Content */}

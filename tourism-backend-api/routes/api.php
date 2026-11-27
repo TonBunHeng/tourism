@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SecurityAlertController;
 use App\Http\Controllers\Api\SyncController;
+use App\Http\Controllers\Api\SystemMaintenanceController;
 use App\Http\Controllers\Api\SystemSettingController;
 use App\Http\Controllers\Api\AdminGuideController;
 use App\Http\Controllers\Api\AdminTourController;
@@ -550,6 +551,8 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
     Route::put('/auth/change-password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
     Route::put('/auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
     Route::post('/auth/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:10,1');
+    Route::get('/auth/sessions', [AuthController::class, 'sessions']);
+    Route::delete('/auth/sessions/{id}', [AuthController::class, 'revokeSession']);
 
     // Analytics & Dashboard (Accessible to Admin, Super Admin, and Content Editors)
     Route::get('/dashboard', [DashboardController::class, 'index']);
@@ -744,6 +747,16 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         // System Settings Management
         Route::get('/settings', [SystemSettingController::class, 'index']);
         Route::put('/settings', [SystemSettingController::class, 'update']);
+
+        // System Backups & Maintenance Tools
+        Route::get('/system/backups', [SystemMaintenanceController::class, 'listBackups']);
+        Route::post('/system/backups', [SystemMaintenanceController::class, 'createBackup']);
+        Route::get('/system/backups/{filename}/download', [SystemMaintenanceController::class, 'downloadBackup']);
+        Route::delete('/system/backups/{filename}', [SystemMaintenanceController::class, 'deleteBackup']);
+        Route::post('/system/backups/restore', [SystemMaintenanceController::class, 'restoreBackup']);
+        Route::post('/system/maintenance/clear-cache', [SystemMaintenanceController::class, 'clearCache']);
+        Route::post('/system/maintenance/purge-temp', [SystemMaintenanceController::class, 'purgeTemp']);
+        Route::post('/system/maintenance/optimize-db', [SystemMaintenanceController::class, 'optimizeDb']);
 
         // Security Alerts Management
         Route::get('/security-alerts', [SecurityAlertController::class, 'index']);

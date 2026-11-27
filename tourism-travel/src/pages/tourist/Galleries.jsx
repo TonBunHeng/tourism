@@ -242,13 +242,6 @@ export default function Galleries() {
         <ModalPortal onClose={() => setActivePhoto(null)}>
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-alert-backdrop">
           <div className="relative max-w-4xl w-full bg-zinc-950 border border-zinc-800 rounded-md overflow-hidden shadow-2xl flex flex-col md:flex-row">
-            <button
-              onClick={() => setActivePhoto(null)}
-              className="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/60 hover:bg-black text-white"
-            >
-              <X size={20} />
-            </button>
-
             <div className="flex-1 max-h-[70vh] md:max-h-[80vh] flex items-center justify-center bg-black">
               <img
                 src={activePhoto.media_url || activePhoto.url || activePhoto.image}

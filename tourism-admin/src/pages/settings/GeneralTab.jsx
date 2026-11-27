@@ -12,7 +12,8 @@ import {
   ShieldAlert,
   FileText,
   AlertTriangle,
-  RefreshCw
+  RefreshCw,
+  ChevronDown
 } from 'lucide-react';
 import { validateImageFile } from '../../utils/fileValidation';
 import uploadService from '../../services/uploadService';
@@ -298,42 +299,51 @@ export default function GeneralTab({ settings, setSettings }) {
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1">
               {t('settings.labelDefaultLanguage', 'Default System Language')}
             </label>
-            <select
-              value={settings.defaultLanguage || 'km'}
-              onChange={(e) => handleChange('defaultLanguage', e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all"
-            >
-              <option value="km">ខ្មែរ (Khmer)</option>
-              <option value="en">English (US)</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.defaultLanguage || 'km'}
+                onChange={(e) => handleChange('defaultLanguage', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="km">ខ្មែរ (Khmer)</option>
+                <option value="en">English (US)</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1">
               {t('settings.labelDefaultCurrency', 'Default Currency')}
             </label>
-            <select
-              value={settings.defaultCurrency || 'USD'}
-              onChange={(e) => handleChange('defaultCurrency', e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all"
-            >
-              <option value="USD">USD ($ - US Dollar)</option>
-              <option value="KHR">KHR (៛ - Cambodian Riel)</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.defaultCurrency || 'USD'}
+                onChange={(e) => handleChange('defaultCurrency', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="USD">USD ($ - US Dollar)</option>
+                <option value="KHR">KHR (៛ - Cambodian Riel)</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1">
               {t('settings.labelTimezone', 'Timezone')}
             </label>
-            <select
-              value={settings.timezone || 'Asia/Phnom_Penh'}
-              onChange={(e) => handleChange('timezone', e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all"
-            >
-              <option value="Asia/Phnom_Penh">Asia/Phnom_Penh (GMT+07:00 ICT)</option>
-              <option value="America/New_York">America/New_York (GMT-05:00)</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.timezone || 'Asia/Phnom_Penh'}
+                onChange={(e) => handleChange('timezone', e.target.value)}
+                className="appearance-none w-full h-10 pl-3.5 pr-9 py-2 text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all cursor-pointer"
+              >
+                <option value="Asia/Phnom_Penh">Asia/Phnom_Penh (GMT+07:00 ICT)</option>
+                <option value="America/New_York">America/New_York (GMT-05:00)</option>
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+            </div>
           </div>
         </div>
       </div>

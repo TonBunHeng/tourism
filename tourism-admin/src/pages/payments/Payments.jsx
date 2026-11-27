@@ -227,17 +227,6 @@ export default function Payments() {
               Real-time ledger of tourist payments, merchant commissions, and transaction gateways (KHQR, ABA, Cards).
             </p>
           </div>
-          <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => fetchPayments(true)}
-              disabled={isRefreshing}
-              className="flex items-center justify-center gap-1.5 md:gap-2 px-3.5 py-2 text-xs md:text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-[#003E83] dark:text-blue-400 transition-colors cursor-pointer w-full sm:w-auto shadow-xs"
-            >
-              <RefreshCw className={`w-4 h-4 shrink-0 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
-              <span>Refresh</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -503,30 +492,28 @@ export default function Payments() {
       {/* Details Modal */}
       {selectedPayment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] shadow-2xl p-6 space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] pb-3">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-md bg-[var(--color-info-bg)] text-[#003E83] dark:text-blue-400">
+          <div
+            className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] rounded-md max-w-lg w-full shadow-2xl border border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] overflow-hidden animate-alert-popup flex flex-col max-h-[90vh] text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-[var(--color-surface-hover-light)]/50 dark:bg-[var(--color-surface-hover-dark)]/30 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-md bg-[#003E83]/10 dark:bg-blue-500/10 flex items-center justify-center text-[#003E83] dark:text-blue-400 shrink-0">
                   <CreditCard className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
                     Transaction Details
                   </h3>
-                  <p className="text-[11px] text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)]">
+                  <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mt-0.5">
                     {selectedPayment.payment_reference}
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setSelectedPayment(null)}
-                className="p-1 rounded-md text-[var(--color-text-muted-light)] hover:text-[var(--color-text-primary-light)] dark:hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
-            <div className="p-4 bg-[var(--color-surface-hover-light)]/60 dark:bg-zinc-800/40 rounded-md space-y-2.5 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)]">
+            <div className="p-6 overflow-y-auto flex-1">
+              <div className="p-4 bg-[var(--color-surface-hover-light)]/60 dark:bg-zinc-800/40 rounded-md space-y-2.5 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)]">
               <div className="flex justify-between items-center">
                 <span className="text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">Payment Reference:</span>
                 <span className="font-mono font-bold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">{selectedPayment.payment_reference}</span>
@@ -565,13 +552,14 @@ export default function Payments() {
                   <span className="font-mono text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">{new Date(selectedPayment.paid_at).toLocaleString()}</span>
                 </div>
               )}
+              </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="flex items-center gap-2.5 px-6 py-4 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-[var(--color-surface-hover-light)]/40 dark:bg-[var(--color-surface-hover-dark)]/20 shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedPayment(null)}
-                className="px-4 py-2 text-xs md:text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-colors cursor-pointer"
+                className="flex-1 py-2.5 px-4 text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-colors text-center cursor-pointer"
               >
                 Close
               </button>

@@ -39,15 +39,6 @@ export default function ExportAlertModal({ isOpen, format, activeTab, recordCoun
         className="bg-white dark:bg-zinc-900 rounded-md shadow-2xl max-w-md w-full mx-4 p-6 sm:p-7 relative border border-gray-100 dark:border-zinc-800 animate-alert-popup overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close button */}
-        <button
-          onClick={onClose}
-          className="absolute right-3.5 top-3.5 p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-all active:scale-90 cursor-pointer"
-          aria-label={t('common.close', 'Close')}
-        >
-          <X size={18} />
-        </button>
-
         {/* Icon */}
         <div className="flex justify-center mb-4 animate-alert-icon">
           {isPDF ? (

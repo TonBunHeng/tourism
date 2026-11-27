@@ -1,26 +1,68 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Bell, Search, User, Settings, LogOut, Menu,
+  Bell, User, Settings, LogOut, Menu,
   X, Globe, Sun, Moon, Loader2
 } from "lucide-react";
-import { getInitialTheme, applyTheme, THEME_CHANGE_EVENT, isDarkTheme } from '../../utils/Theme';
+import {
+  getInitialTheme,
+  applyTheme,
+  THEME_CHANGE_EVENT,
+  isDarkTheme,
+  SIDEBAR_STYLE_CHANGE_EVENT,
+  getInitialSidebarStyle
+} from '../../utils/Theme';
 import LogoutAlert from './LogoutAlert';
 import notificationService from '../../services/notificationService';
-import { useSearch } from '../../context/SearchContext';
 import { useLanguage } from '../../i18n';
 import realtimeHub from '../../utils/realtimeHub';
 
+const HEADER_THEMES = {
+  light: {
+    header: 'bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800',
+    iconBtn: 'hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-600 dark:text-zinc-300',
+    activeBtn: 'bg-gray-100 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400',
+    btnBorder: 'border border-gray-200 dark:border-zinc-700',
+    sunIcon: 'text-amber-500',
+    moonIcon: 'text-blue-400',
+    avatarWrap: 'hover:bg-gray-100 dark:hover:bg-zinc-800',
+    avatarBox: 'bg-blue-100 dark:bg-zinc-800 text-blue-700 dark:text-blue-400',
+    avatarIdleBorder: 'border-gray-200 dark:border-zinc-700',
+    avatarActiveBorder: 'border-[#003E83] ring-2 ring-blue-200 dark:ring-blue-900/50',
+  },
+  brand: {
+    header: 'bg-[#003E83] border-b border-[#002e62]',
+    iconBtn: 'hover:bg-white/10 text-blue-100 hover:text-white',
+    activeBtn: 'bg-white/15 text-white',
+    btnBorder: 'border border-white/25',
+    sunIcon: 'text-amber-300',
+    moonIcon: 'text-blue-200',
+    avatarWrap: 'hover:bg-white/10',
+    avatarBox: 'bg-white/15 text-white',
+    avatarIdleBorder: 'border-white/25',
+    avatarActiveBorder: 'border-white ring-2 ring-white/30',
+  },
+  modern: {
+    header: 'bg-slate-900 dark:bg-zinc-950 border-b border-slate-800 dark:border-zinc-800',
+    iconBtn: 'hover:bg-zinc-800 text-zinc-300 hover:text-white',
+    activeBtn: 'bg-zinc-800 text-blue-400',
+    btnBorder: 'border border-zinc-700',
+    sunIcon: 'text-amber-400',
+    moonIcon: 'text-blue-400',
+    avatarWrap: 'hover:bg-zinc-800',
+    avatarBox: 'bg-zinc-800 text-blue-400',
+    avatarIdleBorder: 'border-zinc-700',
+    avatarActiveBorder: 'border-blue-500 ring-2 ring-blue-500/30',
+  },
+};
+
 export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggleExpand }) {
   const navigate = useNavigate();
-  const { searchTerm, setSearchTerm, placeholder } = useSearch();
   const { currentLang, setLanguage, t } = useLanguage();
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showLogoutAlert, setShowLogoutAlert] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -54,10 +96,11 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
   });
 
   const [isDarkMode, setIsDarkMode] = useState(() => isDarkTheme(getInitialTheme()));
+  const [layoutStyle, setLayoutStyle] = useState(getInitialSidebarStyle);
+  const headerTheme = HEADER_THEMES[layoutStyle] || HEADER_THEMES.light;
 
   const notificationRef = useRef(null);
   const profileRef = useRef(null);
-  const searchRef = useRef(null);
   const langRef = useRef(null);
 
   const formatTimeAgo = (dateString) => {
@@ -163,6 +206,16 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
     return () => window.removeEventListener(THEME_CHANGE_EVENT, handleThemeChange);
   }, []);
 
+  useEffect(() => {
+    const onStyleChange = (e) => {
+      if (e?.detail?.sidebarStyle) {
+        setLayoutStyle(e.detail.sidebarStyle);
+      }
+    };
+    window.addEventListener(SIDEBAR_STYLE_CHANGE_EVENT, onStyleChange);
+    return () => window.removeEventListener(SIDEBAR_STYLE_CHANGE_EVENT, onStyleChange);
+  }, []);
+
   const handleToggleTheme = () => {
     const nextMode = !isDarkMode;
     setIsDarkMode(nextMode);
@@ -176,9 +229,6 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
       }
       if (profileRef.current && !profileRef.current.contains(event.target)) {
         setShowProfileMenu(false);
-      }
-      if (searchRef.current && !searchRef.current.contains(event.target)) {
-        setIsSearchOpen(false);
       }
       if (langRef.current && !langRef.current.contains(event.target)) {
         setShowLangMenu(false);
@@ -249,15 +299,15 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
   };
 
   return (
-    <header className="h-16 bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 sticky top-0 z-30 transition-colors duration-200 w-full flex items-center shrink-0">
+    <header className={`h-16 sticky top-0 z-30 transition-colors duration-200 w-full flex items-center shrink-0 ${headerTheme.header}`}>
       <div className="px-3 sm:px-6 lg:px-8 w-full">
         <div className="flex items-center justify-between">
-          {/* Left section - Unified Sidebar Toggle Button + Page Search */}
-          <div className="flex items-center gap-2 sm:gap-4 flex-1 max-w-xl min-w-0 mr-2 sm:mr-4">
+          {/* Left section - Unified Sidebar Toggle Button */}
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <button
               type="button"
               onClick={handleSidebarToggle}
-              className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-95 text-gray-600 dark:text-zinc-300 transition-all duration-150 shrink-0 cursor-pointer flex items-center justify-center"
+              className={`h-9 w-9 rounded-md active:scale-95 transition-all duration-150 shrink-0 cursor-pointer flex items-center justify-center ${headerTheme.iconBtn} ${headerTheme.btnBorder}`}
               title={isSidebarOpen ? "Close Sidebar" : isExpanded ? "Collapse Sidebar" : "Expand Sidebar"}
               aria-label="Toggle Sidebar Navigation"
             >
@@ -271,47 +321,22 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
                 <Menu size={20} />
               </span>
             </button>
-
-            {/* Page Search Input right near Collapse Sidebar */}
-            <div className="relative flex-1 max-w-xs sm:max-w-sm md:max-w-md">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-400 pointer-events-none"
-              />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={placeholder || t('header.searchPlaceholder', 'Search across modules, places, bookings...')}
-                className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm bg-gray-100 dark:bg-zinc-800/80 hover:bg-gray-100/90 dark:hover:bg-zinc-800 text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 border border-gray-200 dark:border-zinc-700/70 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-zinc-900 focus:border-[#003E83] dark:focus:border-blue-500 transition-all duration-150 shadow-xs"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-0.5 rounded-full cursor-pointer transition-colors"
-                  title="Clear search"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
           </div>
 
           {/* Right section - Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {/* Dark / Light Mode Toggle */}
             <button
               type="button"
               onClick={handleToggleTheme}
-              className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-95 text-gray-600 dark:text-zinc-300 transition-all duration-150 cursor-pointer"
+              className={`h-9 w-9 rounded-md flex items-center justify-center active:scale-95 transition-all duration-150 cursor-pointer ${headerTheme.iconBtn} ${headerTheme.btnBorder}`}
               aria-label="Toggle dark mode"
               title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
             >
               {isDarkMode ? (
-                <Moon size={20} className="text-blue-400 transition-transform duration-200" />
+                <Moon size={18} className={`${headerTheme.moonIcon} transition-transform duration-200`} />
               ) : (
-                <Sun size={20} className="text-amber-500 transition-transform duration-200" />
+                <Sun size={18} className={`${headerTheme.sunIcon} transition-transform duration-200`} />
               )}
             </button>
 
@@ -320,13 +345,13 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
               <button
                 type="button"
                 onClick={toggleLangMenu}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md active:scale-95 text-gray-600 dark:text-zinc-300 transition-all duration-150 cursor-pointer ${
-                  showLangMenu ? 'bg-gray-100 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400' : 'hover:bg-gray-100 dark:hover:bg-zinc-800'
-                }`}
+                className={`h-9 px-3 flex items-center justify-center gap-1.5 rounded-md active:scale-95 transition-all duration-150 cursor-pointer ${
+                  showLangMenu ? headerTheme.activeBtn : headerTheme.iconBtn
+                } ${headerTheme.btnBorder}`}
                 aria-label={t('header.selectLanguage', 'Select Language')}
                 title={`${t('header.selectLanguage', 'Select Language')} (${t('header.english', 'English')} / ${t('header.khmer', 'ភាសាខ្មែរ')})`}
               >
-                <Globe size={18} className="shrink-0 transition-transform duration-200" />
+                <Globe size={17} className="shrink-0 transition-transform duration-200" />
                 <span className="text-xs font-semibold uppercase tracking-wider">{currentLang}</span>
               </button>
 
@@ -368,13 +393,13 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
               <button
                 type="button"
                 onClick={toggleNotifications}
-                className={`relative p-2 rounded-md active:scale-95 transition-all duration-150 cursor-pointer ${
-                  showNotifications ? 'bg-gray-100 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400' : 'hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-600 dark:text-zinc-300'
-                }`}
+                className={`relative h-9 w-9 rounded-md flex items-center justify-center active:scale-95 transition-all duration-150 cursor-pointer ${
+                  showNotifications ? headerTheme.activeBtn : headerTheme.iconBtn
+                } ${headerTheme.btnBorder}`}
                 aria-label="Notifications"
                 title="Notifications"
               >
-                <Bell size={20} className="transition-transform duration-200" />
+                <Bell size={18} className="transition-transform duration-200" />
                 {unreadCount > 0 && (
                   <span className="absolute top-1 right-1 flex items-center justify-center min-w-[16px] h-4 px-1 text-[10px] font-bold text-white bg-red-600 rounded-md shadow-xs">
                     {unreadCount > 9 ? '9+' : unreadCount}
@@ -452,24 +477,22 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
               <button
                 type="button"
                 onClick={toggleProfileMenu}
-                className="p-0.5 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-95 transition-all duration-150 cursor-pointer"
+                className={`h-9 w-9 rounded-md border flex items-center justify-center font-bold text-xs overflow-hidden active:scale-95 transition-all duration-150 cursor-pointer ${headerTheme.avatarBox} ${
+                  showProfileMenu ? headerTheme.avatarActiveBorder : headerTheme.avatarIdleBorder
+                }`}
                 aria-label={t('header.myProfile', 'My Profile')}
                 title={t('header.myProfile', 'My Profile')}
               >
-                <div className={`w-8 h-8 rounded-md bg-blue-100 dark:bg-zinc-800 text-blue-700 dark:text-blue-400 border flex items-center justify-center font-bold text-xs overflow-hidden transition-all duration-150 ${
-                  showProfileMenu ? 'border-[#003E83] ring-2 ring-blue-200 dark:ring-blue-900/50' : 'border-gray-200 dark:border-zinc-700'
-                }`}>
-                  {userAvatar ? (
-                    <img
-                      src={userAvatar}
-                      alt={userName}
-                      className="w-full h-full object-cover"
-                      onError={() => setUserAvatar(null)}
-                    />
-                  ) : (
-                    userName ? userName.charAt(0).toUpperCase() : <User size={16} />
-                  )}
-                </div>
+                {userAvatar ? (
+                  <img
+                    src={userAvatar}
+                    alt={userName}
+                    className="w-full h-full object-cover"
+                    onError={() => setUserAvatar(null)}
+                  />
+                ) : (
+                  userName ? userName.charAt(0).toUpperCase() : <User size={16} />
+                )}
               </button>
 
               {showProfileMenu && (
@@ -493,7 +516,7 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
                   </div>
 
                   <div className="p-1.5">
-                    <Link to="/profile" onClick={() => setShowProfileMenu(false)} className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150">
+                    <Link to="/profile" onClick={() => setShowProfileMenu(false)} className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150">
                       <User size={16} className="text-gray-400" />
                       {t('header.myProfile', 'My Profile')}
                     </Link>
@@ -501,7 +524,7 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
                       const role = JSON.parse(localStorage.getItem('user') || '{}')?.role;
                       if (['super_admin', 'admin', 'Super Admin', 'Admin', 'administrator', 'superadmin'].includes(String(role).toLowerCase().trim().replace(/ /g, '_')) || ['Super Admin', 'Admin'].includes(role)) {
                         return (
-                          <Link to="/settings" onClick={() => setShowProfileMenu(false)} className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150">
+                          <Link to="/settings" onClick={() => setShowProfileMenu(false)} className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150">
                             <Settings size={16} className="text-gray-400" />
                             {t('header.settings', 'Settings')}
                           </Link>
@@ -516,7 +539,7 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
                         setShowProfileMenu(false);
                         setShowLogoutAlert(true);
                       }}
-                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors duration-150 w-full text-left cursor-pointer"
+                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors duration-150 w-full text-left cursor-pointer"
                     >
                       <LogOut size={16} className="text-red-500 dark:text-red-400" />
                       {t('header.logout', 'Log Out')}
@@ -527,23 +550,6 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
             </div>
           </div>
         </div>
-
-        {/* Mobile Search - Expanded */}
-        {isSearchOpen && (
-          <div ref={searchRef} className="md:hidden py-2.5 border-t border-gray-100 dark:border-zinc-800 animate-fadeIn">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder={placeholder || t('header.searchPlaceholder', 'Search across modules, places, bookings...')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm bg-white dark:bg-zinc-800 text-gray-900 dark:text-zinc-100 border border-gray-300 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] focus:border-[#003E83] transition-colors"
-                autoFocus
-              />
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Logout Confirmation Modal */}

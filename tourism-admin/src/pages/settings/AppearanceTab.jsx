@@ -15,6 +15,7 @@ import {
   applyFontSize,
   applyFontFamily,
   getInitialCompactSidebar,
+  getInitialSidebarStyle,
   getInitialFontSize,
   getInitialFontFamily
 } from '../../utils/Theme';
@@ -121,7 +122,7 @@ export default function AppearanceTab({ settings, setSettings }) {
   ], [t]);
 
   const activeTheme = settings.theme || 'system';
-  const activeSidebarStyle = settings.sidebarStyle || 'brand';
+  const activeSidebarStyle = settings.sidebarStyle || getInitialSidebarStyle();
   const activeCompact = settings.compactSidebar !== undefined ? Boolean(settings.compactSidebar) : getInitialCompactSidebar();
   const activeFontSize = settings.fontSize || getInitialFontSize();
   const activeFontFamily = settings.fontFamily || getInitialFontFamily();
@@ -183,7 +184,7 @@ export default function AppearanceTab({ settings, setSettings }) {
         <div className="flex items-center justify-between border-b border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] pb-3">
           <h3 className="text-sm font-semibold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] flex items-center gap-2">
             <LayoutDashboard className="w-4 h-4 text-[var(--color-primary)]" />
-            {t('settings.cardSidebarStyle', 'Navigation Sidebar Style')}
+            {t('settings.cardSidebarStyle', 'Sidebar, Header & Footer Style')}
           </h3>
 
           <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">

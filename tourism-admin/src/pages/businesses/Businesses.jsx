@@ -8,6 +8,7 @@ import businessService from '../../services/businessService';
 import deletionRequestService from '../../services/deletionRequestService';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import BusinessDetailsModal from './BusinessDetailsModal';
 import BusinessModal from './BusinessModal';
 import BusinessReasonModal from './BusinessReasonModal';
@@ -399,7 +400,7 @@ export default function Businesses() {
               href={`${getTravelPortalBaseUrl()}/businesses`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 md:gap-2 px-3.5 py-2 text-xs md:text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-[#003E83] dark:text-blue-400 transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-1.5 md:gap-2 px-3.5 py-2 text-xs md:text-sm font-medium rounded-md border border-[#003E83]/25 dark:border-blue-400/30 bg-white dark:bg-zinc-900 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 text-[#003E83] dark:text-blue-400 transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
             >
               <ExternalLink className="w-4 h-4 shrink-0" />
               <span>{t('businesses.visitPage', 'Visit Page')}</span>
@@ -591,80 +592,71 @@ export default function Businesses() {
                       </td>
 
                       <td className="px-4 py-3.5 text-right whitespace-nowrap text-xs">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => setViewingBusiness(b)}
-                            className="p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('businesses.viewDetails', 'View Details')}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-
-                          <a
-                            href={`${getTravelPortalBaseUrl()}/businesses/${b.id || ''}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center"
-                            title={t('businesses.visitPublicPage', 'Visit Public Page')}
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
-
-                          <button
-                            onClick={() => { setEditingBusiness(b); setIsAddModalOpen(true); }}
-                            className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('businesses.editProfile', 'Edit Profile')}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-
-                          {status === 'pending' && (
-                            <>
-                              <button
-                                onClick={() => handleApprove(b)}
-                                disabled={actionLoading === b.id}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-md text-xs font-medium transition-all active:scale-95 hover:scale-105 disabled:opacity-50 cursor-pointer"
-                              >
-                                {t('businesses.approve', 'Approve')}
-                              </button>
-                              <button
-                                onClick={() => openRejectModal(b)}
-                                disabled={actionLoading === b.id}
-                                className="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded-md text-xs font-medium transition-all active:scale-95 hover:scale-105 disabled:opacity-50 cursor-pointer"
-                              >
-                                {t('businesses.reject', 'Reject')}
-                              </button>
-                            </>
-                          )}
-
-                          {status === 'approved' && (
-                            <button
-                              onClick={() => openSuspendModal(b)}
-                              disabled={actionLoading === b.id}
-                              className="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-md text-xs font-medium transition-all active:scale-95 hover:scale-105 disabled:opacity-50 cursor-pointer"
-                            >
-                              {t('businesses.suspend', 'Suspend')}
-                            </button>
-                          )}
-
-                          {status === 'suspended' && (
-                            <button
-                              onClick={() => handleActivate(b)}
-                              disabled={actionLoading === b.id}
-                              className="bg-[#003E83] hover:bg-[#002e62] text-white px-2.5 py-1 rounded-md text-xs font-medium transition-all active:scale-95 hover:scale-105 disabled:opacity-50 cursor-pointer"
-                            >
-                              {t('businesses.reactivate', 'Reactivate')}
-                            </button>
-                          )}
-
-                          <button
-                            onClick={() => handleDelete(b)}
-                            className="p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
-                            title={t('businesses.deleteProfile', 'Delete Profile')}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <TableActionGroup
+                          actions={[
+                            {
+                              key: 'view',
+                              label: t('businesses.viewDetails', 'View Details'),
+                              icon: Eye,
+                              onClick: () => setViewingBusiness(b),
+                              className: 'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'edit',
+                              label: t('businesses.editProfile', 'Edit Profile'),
+                              icon: Edit,
+                              onClick: () => { setEditingBusiness(b); setIsAddModalOpen(true); },
+                              className: 'p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            {
+                              key: 'visit',
+                              label: t('businesses.visitPublicPage', 'Visit Public Page'),
+                              icon: ExternalLink,
+                              href: `${getTravelPortalBaseUrl()}/businesses/${b.id || ''}`,
+                              className: 'p-1.5 border border-[#003E83]/25 dark:border-blue-400/30 text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                            status === 'pending' && {
+                              key: 'approve',
+                              label: t('businesses.approve', 'Approve'),
+                              icon: CheckCircle,
+                              menuTone: 'success',
+                              disabled: actionLoading === b.id,
+                              onClick: () => handleApprove(b),
+                            },
+                            status === 'pending' && {
+                              key: 'reject',
+                              label: t('businesses.reject', 'Reject'),
+                              icon: XCircle,
+                              menuTone: 'danger',
+                              disabled: actionLoading === b.id,
+                              onClick: () => openRejectModal(b),
+                            },
+                            status === 'approved' && {
+                              key: 'suspend',
+                              label: t('businesses.suspend', 'Suspend'),
+                              icon: ShieldAlert,
+                              menuTone: 'warning',
+                              disabled: actionLoading === b.id,
+                              onClick: () => openSuspendModal(b),
+                            },
+                            status === 'suspended' && {
+                              key: 'reactivate',
+                              label: t('businesses.reactivate', 'Reactivate'),
+                              icon: ShieldCheck,
+                              menuTone: 'success',
+                              disabled: actionLoading === b.id,
+                              onClick: () => handleActivate(b),
+                            },
+                            {
+                              key: 'delete',
+                              label: t('businesses.deleteProfile', 'Delete Profile'),
+                              icon: Trash2,
+                              menuTone: 'danger',
+                              onClick: () => handleDelete(b),
+                              className: 'p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

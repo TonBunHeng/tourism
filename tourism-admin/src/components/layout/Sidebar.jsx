@@ -12,6 +12,12 @@ import {
 import LogoutAlert from './LogoutAlert';
 import { isFullAdminRole, normalizeRole } from '../../services/authService';
 import { useLanguage } from '../../i18n';
+import {
+  SIDEBAR_STYLE_CHANGE_EVENT,
+  getInitialSidebarStyle,
+  BRANDING_CHANGE_EVENT,
+  getInitialBranding
+} from '../../utils/Theme';
 
 /* -------------------------------------------------------------------------- */
 /*  Navigation config                                                         */
@@ -283,13 +289,94 @@ const TooltipBubble = ({ children }) => (
 /*  Small presentational pieces                                               */
 /* -------------------------------------------------------------------------- */
 
+const SIDEBAR_THEMES = {
+  light: {
+    aside: 'bg-white dark:bg-zinc-900 border-r border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300',
+    header: 'border-b border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900',
+    logoBox: 'bg-blue-50 dark:bg-zinc-800 border border-blue-100 dark:border-zinc-700',
+    brandTitle: 'text-gray-900 dark:text-white',
+    brandSubtitle: 'text-gray-500 dark:text-zinc-400',
+    closeBtn: 'text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white',
+    sectionTitle: 'text-gray-400 dark:text-zinc-500',
+    leafActive: 'bg-blue-50 dark:bg-blue-600/15 text-[#003E83] dark:text-blue-400 font-semibold shadow-xs',
+    leafIdle: 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800/70',
+    groupActive: 'bg-blue-50/70 dark:bg-blue-600/15 text-[#003E83] dark:text-blue-400 font-semibold',
+    groupIdle: 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800/70',
+    chevronActive: 'text-blue-600 dark:text-blue-400',
+    chevronIdle: 'text-gray-400 dark:text-zinc-500',
+    subBorder: 'border-gray-200 dark:border-zinc-800',
+    subActive: 'bg-blue-50 dark:bg-blue-600/15 text-[#003E83] dark:text-blue-400 font-semibold',
+    subIdle: 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/70 dark:hover:bg-zinc-800/60',
+    subIconActive: 'text-[#003E83] dark:text-blue-400',
+    subIconIdle: 'text-gray-400 dark:text-zinc-500',
+    logout: 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-300',
+    footer: 'border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900',
+    profileHover: 'hover:bg-gray-100 dark:hover:bg-zinc-800/60',
+    avatarBox: 'bg-blue-50 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400 border border-blue-100 dark:border-zinc-700',
+    profileName: 'text-gray-900 dark:text-zinc-100',
+    profileRole: 'text-gray-500 dark:text-zinc-400',
+  },
+  brand: {
+    aside: 'bg-[#003E83] border-r border-[#002e62] text-blue-100',
+    header: 'border-b border-white/10 bg-[#003570]',
+    logoBox: 'bg-white/10 border border-white/20',
+    brandTitle: 'text-white',
+    brandSubtitle: 'text-blue-200',
+    closeBtn: 'text-blue-200 hover:bg-white/10 hover:text-white',
+    sectionTitle: 'text-blue-200/70',
+    leafActive: 'bg-white text-[#003E83] font-semibold shadow-xs',
+    leafIdle: 'text-blue-100/90 hover:text-white hover:bg-white/10',
+    groupActive: 'bg-white/15 text-white font-semibold',
+    groupIdle: 'text-blue-100/90 hover:text-white hover:bg-white/10',
+    chevronActive: 'text-white',
+    chevronIdle: 'text-blue-200/70',
+    subBorder: 'border-white/15',
+    subActive: 'bg-white text-[#003E83] font-semibold',
+    subIdle: 'text-blue-100/85 hover:text-white hover:bg-white/10',
+    subIconActive: 'text-[#003E83]',
+    subIconIdle: 'text-blue-200/80',
+    logout: 'text-rose-200 hover:bg-red-500/20 hover:text-white',
+    footer: 'border-t border-white/10 bg-[#003570]',
+    profileHover: 'hover:bg-white/10',
+    avatarBox: 'bg-white/15 text-white border border-white/20',
+    profileName: 'text-white',
+    profileRole: 'text-blue-200',
+  },
+  modern: {
+    aside: 'bg-slate-900 dark:bg-zinc-950 border-r border-slate-800 dark:border-zinc-800 text-zinc-300',
+    header: 'border-b border-slate-800 dark:border-zinc-800 bg-slate-900 dark:bg-zinc-950',
+    logoBox: 'bg-zinc-800 border border-zinc-700',
+    brandTitle: 'text-white',
+    brandSubtitle: 'text-zinc-400',
+    closeBtn: 'text-zinc-400 hover:bg-zinc-800 hover:text-white',
+    sectionTitle: 'text-zinc-500',
+    leafActive: 'bg-blue-600/20 text-blue-400 font-semibold shadow-xs',
+    leafIdle: 'text-zinc-300 hover:text-white hover:bg-zinc-800/70',
+    groupActive: 'bg-blue-600/15 text-blue-400 font-semibold',
+    groupIdle: 'text-zinc-300 hover:text-white hover:bg-zinc-800/70',
+    chevronActive: 'text-blue-400',
+    chevronIdle: 'text-zinc-500',
+    subBorder: 'border-zinc-800',
+    subActive: 'bg-blue-600/20 text-blue-400 font-semibold',
+    subIdle: 'text-zinc-400 hover:text-white hover:bg-zinc-800/60',
+    subIconActive: 'text-blue-400',
+    subIconIdle: 'text-zinc-500',
+    logout: 'text-red-400 hover:bg-red-950/50 hover:text-red-300',
+    footer: 'border-t border-slate-800 dark:border-zinc-800 bg-slate-900 dark:bg-zinc-950',
+    profileHover: 'hover:bg-zinc-800/70',
+    avatarBox: 'bg-zinc-800 text-blue-400 border border-zinc-700',
+    profileName: 'text-zinc-100',
+    profileRole: 'text-zinc-400',
+  },
+};
+
 const labelClass = (isExpanded, maxW = 'max-w-[160px]') =>
   `text-sm whitespace-nowrap transition-all duration-200 ${isExpanded
     ? `ml-3 opacity-100 ${maxW}`
     : 'opacity-100 md:opacity-0 md:max-w-0 md:overflow-hidden md:ml-0'
   }`;
 
-function SubLink({ child, active }) {
+function SubLink({ child, active, theme = SIDEBAR_THEMES.light }) {
   const { t } = useLanguage();
   const ChildIcon = child.icon;
   const label = child.key ? t(child.key, child.name) : child.name;
@@ -299,20 +386,20 @@ function SubLink({ child, active }) {
       to={child.path}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 ${active
-        ? 'bg-blue-50 dark:bg-blue-600/15 text-[#003E83] dark:text-blue-400 font-semibold'
-        : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/70 dark:hover:bg-zinc-800/60'
+        ? theme.subActive
+        : theme.subIdle
         }`}
     >
       {ChildIcon ? (
         <ChildIcon
           size={14}
           aria-hidden="true"
-          className={`shrink-0 ${active ? 'text-[#003E83] dark:text-blue-400' : 'text-gray-400 dark:text-zinc-500'}`}
+          className={`shrink-0 ${active ? theme.subIconActive : theme.subIconIdle}`}
         />
       ) : (
         <span
           aria-hidden="true"
-          className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${active ? 'bg-[#003E83] dark:bg-blue-400' : 'bg-gray-300 dark:bg-zinc-600'
+          className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${active ? 'bg-current' : 'bg-current opacity-40'
             }`}
         />
       )}
@@ -321,7 +408,7 @@ function SubLink({ child, active }) {
   );
 }
 
-function NavLeaf({ item, active, isExpanded }) {
+function NavLeaf({ item, active, isExpanded, theme }) {
   const { t } = useLanguage();
   const Icon = item.icon;
   const label = item.key ? t(item.key, item.name) : item.name;
@@ -332,8 +419,8 @@ function NavLeaf({ item, active, isExpanded }) {
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center px-3 py-1.5 rounded-md cursor-pointer transition-colors duration-150 ${active
-        ? 'bg-blue-50 dark:bg-blue-600/15 text-[#003E83] dark:text-blue-400 font-semibold shadow-xs'
-        : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800/70'
+        ? theme.leafActive
+        : theme.leafIdle
         }`}
     >
       <div className="flex items-center w-full min-w-0">
@@ -360,7 +447,7 @@ function NavLeaf({ item, active, isExpanded }) {
   );
 }
 
-function LogoutButton({ item, isExpanded, onClick }) {
+function LogoutButton({ item, isExpanded, onClick, theme }) {
   const { t } = useLanguage();
   const Icon = item.icon;
   const label = item.key ? t(item.key, item.name) : item.name;
@@ -370,7 +457,7 @@ function LogoutButton({ item, isExpanded, onClick }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex items-center w-full px-3 py-1.5 rounded-md cursor-pointer transition-colors duration-150 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-300"
+      className={`flex items-center w-full px-3 py-1.5 rounded-md cursor-pointer transition-colors duration-150 ${theme.logout}`}
     >
       <div className="flex items-center w-full min-w-0">
         <div className="flex items-center justify-center w-5 h-5 shrink-0">
@@ -396,7 +483,7 @@ function LogoutButton({ item, isExpanded, onClick }) {
   );
 }
 
-function NavGroup({ item, pathname, isExpanded, isMenuOpen, onToggle, onExpandAndOpen }) {
+function NavGroup({ item, pathname, isExpanded, isMenuOpen, onToggle, onExpandAndOpen, theme }) {
   const { t } = useLanguage();
   const Icon = item.icon;
   const label = item.key ? t(item.key, item.name) : item.name;
@@ -411,8 +498,8 @@ function NavGroup({ item, pathname, isExpanded, isMenuOpen, onToggle, onExpandAn
         aria-expanded={isExpanded ? isMenuOpen : undefined}
         aria-haspopup={isExpanded ? undefined : 'menu'}
         className={`flex items-center justify-between w-full px-3 py-1.5 rounded-md cursor-pointer transition-colors duration-150 ${isChildActive
-          ? 'bg-blue-50/70 dark:bg-blue-600/15 text-[#003E83] dark:text-blue-400 font-semibold'
-          : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800/70'
+          ? theme.groupActive
+          : theme.groupIdle
           }`}
       >
         <div className="flex items-center min-w-0">
@@ -431,7 +518,7 @@ function NavGroup({ item, pathname, isExpanded, isMenuOpen, onToggle, onExpandAn
           <ChevronDown
             size={14}
             aria-hidden="true"
-            className={`transition-transform duration-200 shrink-0 ${isMenuOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-zinc-500'
+            className={`transition-transform duration-200 shrink-0 ${isMenuOpen ? `rotate-180 ${theme.chevronActive}` : theme.chevronIdle
               }`}
           />
         </div>
@@ -445,9 +532,9 @@ function NavGroup({ item, pathname, isExpanded, isMenuOpen, onToggle, onExpandAn
             : 'grid-rows-[0fr] opacity-0 pointer-events-none invisible'
             }`}
         >
-          <div className="overflow-hidden pl-3 ml-4.5 border-l border-gray-200 dark:border-zinc-800 flex flex-col space-y-0.5">
+          <div className={`overflow-hidden pl-3 ml-4.5 border-l flex flex-col space-y-0.5 ${theme.subBorder}`}>
             {item.children.map((child) => (
-              <SubLink key={child.name} child={child} active={isItemActive(child, pathname)} />
+              <SubLink key={child.name} child={child} active={isItemActive(child, pathname)} theme={theme} />
             ))}
           </div>
         </div>
@@ -471,7 +558,7 @@ function NavGroup({ item, pathname, isExpanded, isMenuOpen, onToggle, onExpandAn
           </div>
           <div className="flex flex-col space-y-0.5">
             {item.children.map((child) => (
-              <SubLink key={child.name} child={child} active={isItemActive(child, pathname)} />
+              <SubLink key={child.name} child={child} active={isItemActive(child, pathname)} theme={SIDEBAR_THEMES.light} />
             ))}
           </div>
         </div>
@@ -490,9 +577,35 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
   const { t } = useLanguage();
   const [showLogoutAlert, setShowLogoutAlert] = useState(false);
   const [openMenus, setOpenMenus] = useState({});
+  const [sidebarStyle, setSidebarStyle] = useState(getInitialSidebarStyle);
+  const [branding, setBranding] = useState(getInitialBranding);
   const sidebarRef = useRef(null);
   const { pathname } = useLocation();
   const user = useStoredUser();
+  const theme = SIDEBAR_THEMES[sidebarStyle] || SIDEBAR_THEMES.light;
+
+  useEffect(() => {
+    const onStyleChange = (e) => {
+      if (e?.detail?.sidebarStyle) {
+        setSidebarStyle(e.detail.sidebarStyle);
+      }
+    };
+    const onBrandingChange = (e) => {
+      if (e?.detail) {
+        setBranding({
+          appName: e.detail.appName || '',
+          logoUrl: e.detail.logoUrl || '',
+          faviconUrl: e.detail.faviconUrl || '',
+        });
+      }
+    };
+    window.addEventListener(SIDEBAR_STYLE_CHANGE_EVENT, onStyleChange);
+    window.addEventListener(BRANDING_CHANGE_EVENT, onBrandingChange);
+    return () => {
+      window.removeEventListener(SIDEBAR_STYLE_CHANGE_EVENT, onStyleChange);
+      window.removeEventListener(BRANDING_CHANGE_EVENT, onBrandingChange);
+    };
+  }, []);
 
   // Least-privilege default: a missing role never shows admin-only items.
   const rawRole = user?.role || 'guest';
@@ -560,6 +673,7 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
           item={item}
           isExpanded={isExpanded}
           onClick={() => setShowLogoutAlert(true)}
+          theme={theme}
         />
       );
     }
@@ -573,6 +687,7 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
           isMenuOpen={!!openMenus[item.name]}
           onToggle={toggleMenu}
           onExpandAndOpen={expandAndOpen}
+          theme={theme}
         />
       );
     }
@@ -582,6 +697,7 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
         item={item}
         active={isItemActive(item, pathname)}
         isExpanded={isExpanded}
+        theme={theme}
       />
     );
   };
@@ -597,28 +713,36 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
 
       <aside
         ref={sidebarRef}
-        className={`fixed md:static inset-y-0 left-0 z-40 transition-all duration-200 flex flex-col bg-white dark:bg-zinc-900 border-r border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        className={`fixed md:static inset-y-0 left-0 z-40 transition-all duration-200 flex flex-col ${theme.aside} ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
           } ${isExpanded ? 'w-56' : 'w-56 md:w-18'}`}
       >
         {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-3.5 overflow-hidden shrink-0 border-b border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 transition-colors">
+        <div className={`h-16 flex items-center justify-between px-3.5 overflow-hidden shrink-0 transition-colors ${theme.header}`}>
           <div className="flex items-center gap-2.5 w-full min-w-0">
-            <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 bg-blue-50 dark:bg-zinc-800 border border-blue-100 dark:border-zinc-700 transition-colors">
-              <img src={tourism_app_icon} alt="AngkorVerses" className="w-7 h-7 object-contain" />
+            <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 overflow-hidden transition-colors ${theme.logoBox}`}>
+              <img
+                src={branding.logoUrl || tourism_app_icon}
+                alt={branding.appName || 'AngkorVerses'}
+                onError={(e) => {
+                  e.target.onerror = null;
+                  e.target.src = tourism_app_icon;
+                }}
+                className="w-7 h-7 object-contain"
+              />
             </div>
             <div
               className={`flex flex-col whitespace-nowrap transition-all duration-200 ${isExpanded ? 'opacity-100 max-w-[160px]' : 'opacity-100 md:opacity-0 md:max-w-0 md:overflow-hidden'
                 }`}
             >
-              <span className="font-bold text-sm leading-tight text-gray-900 dark:text-white">{t('common.appName', 'AngkorVerses')}</span>
-              <span className="text-[10px] font-normal text-gray-500 dark:text-zinc-400">{t('common.adminPortal', 'Admin Portal')}</span>
+              <span className={`font-bold text-sm leading-tight truncate ${theme.brandTitle}`}>{branding.appName || t('common.appName', 'AngkorVerses')}</span>
+              <span className={`text-[10px] font-normal ${theme.brandSubtitle}`}>{t('common.adminPortal', 'Admin Portal')}</span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="md:hidden p-1 rounded-md transition-colors shrink-0 text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white"
+            className={`md:hidden p-1 rounded-md transition-colors shrink-0 ${theme.closeBtn}`}
             aria-label="Close navigation"
           >
             <X size={18} aria-hidden="true" />
@@ -633,7 +757,7 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
           {sections.map((section) => (
             <div key={section.title}>
               <h3
-                className={`px-3 text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500 transition-colors ${isExpanded ? 'opacity-100 mb-1' : 'opacity-100 md:opacity-0 md:h-0 md:overflow-hidden'
+                className={`px-3 text-[10px] font-semibold uppercase tracking-wider transition-colors ${theme.sectionTitle} ${isExpanded ? 'opacity-100 mb-1' : 'opacity-100 md:opacity-0 md:h-0 md:overflow-hidden'
                   }`}
               >
                 {section.titleKey ? t(section.titleKey, section.title) : section.title}
@@ -644,14 +768,14 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
         </nav>
 
         {/* Profile Card */}
-        <div className="h-14 px-2.5 shrink-0 flex items-center border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 transition-colors">
+        <div className={`h-14 px-2.5 shrink-0 flex items-center transition-colors ${theme.footer}`}>
           {isExpanded ? (
             <Link
               to="/profile"
               aria-label="User Profile"
-              className="w-full flex items-center gap-2 p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800/60 transition-colors overflow-hidden"
+              className={`w-full flex items-center gap-2 p-1.5 rounded-md transition-colors overflow-hidden ${theme.profileHover}`}
             >
-              <div className="w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden bg-blue-50 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400 border border-blue-100 dark:border-zinc-700">
+              <div className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${theme.avatarBox}`}>
                 {userAvatar ? (
                   <img src={userAvatar} alt="" className="w-full h-full object-cover" />
                 ) : (
@@ -659,8 +783,8 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
                 )}
               </div>
               <div className="flex flex-col min-w-0 transition-all duration-200 opacity-100 max-w-[140px]">
-                <span className="text-xs font-medium truncate text-gray-900 dark:text-zinc-100">{userName}</span>
-                <span className="text-[10px] truncate text-gray-500 dark:text-zinc-400">{displayRole}</span>
+                <span className={`text-xs font-medium truncate ${theme.profileName}`}>{userName}</span>
+                <span className={`text-[10px] truncate ${theme.profileRole}`}>{displayRole}</span>
               </div>
             </Link>
           ) : (
@@ -676,9 +800,9 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
               <Link
                 to="/profile"
                 aria-label="User Profile"
-                className="w-full flex items-center gap-2 p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800/60 transition-colors overflow-hidden"
+                className={`w-full flex items-center gap-2 p-1.5 rounded-md transition-colors overflow-hidden ${theme.profileHover}`}
               >
-                <div className="w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden bg-blue-50 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400 border border-blue-100 dark:border-zinc-700">
+                <div className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${theme.avatarBox}`}>
                   {userAvatar ? (
                     <img src={userAvatar} alt="" className="w-full h-full object-cover" />
                   ) : (

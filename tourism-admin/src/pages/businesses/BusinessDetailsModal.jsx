@@ -338,7 +338,7 @@ export default function BusinessDetailsModal({
               href={`${getTravelPortalBaseUrl()}/businesses/${business.id || ''}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-[#003E83] dark:text-blue-400 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium border border-[#003E83]/25 dark:border-blue-400/30 bg-white dark:bg-zinc-900 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 text-[#003E83] dark:text-blue-400 transition-colors cursor-pointer shadow-2xs"
             >
               <ExternalLink size={14} />
               <span>{t('businesses.visitPage', 'Visit Page')}</span>

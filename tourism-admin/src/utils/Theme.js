@@ -6,6 +6,7 @@ export const SIDEBAR_COMPACT_CHANGE_EVENT = 'sidebar-compact-changed';
 export const FONT_SIZE_CHANGE_EVENT = 'font-size-changed';
 export const FONT_FAMILY_CHANGE_EVENT = 'font-family-changed';
 export const APPEARANCE_CHANGE_EVENT = 'appearance-changed';
+export const BRANDING_CHANGE_EVENT = 'system-branding-changed';
 
 /**
  * ========================================================
@@ -97,7 +98,7 @@ export const toggleTheme = (currentTheme) => {
 
 /**
  * Get initial sidebar style ('modern' | 'light' | 'brand').
- * Defaults to 'modern'.
+ * Defaults to 'light'.
  * @returns {'modern' | 'light' | 'brand'}
  */
 export const getInitialSidebarStyle = () => {
@@ -107,7 +108,7 @@ export const getInitialSidebarStyle = () => {
       return saved;
     }
   }
-  return 'modern';
+  return 'light';
 };
 
 /**
@@ -117,7 +118,7 @@ export const getInitialSidebarStyle = () => {
 export const applySidebarStyle = (style) => {
   if (typeof window === 'undefined') return;
 
-  const validStyle = ['modern', 'light', 'brand'].includes(style) ? style : 'modern';
+  const validStyle = ['modern', 'light', 'brand'].includes(style) ? style : 'light';
   document.documentElement.setAttribute('data-sidebar-style', validStyle);
 
   try {
@@ -325,6 +326,9 @@ export const initAppearance = () => {
   const fontFamily = getInitialFontFamily();
   applyFontFamily(fontFamily);
 
+  // 6. Branding (App Name, Logo, Favicon)
+  applyBranding(getInitialBranding());
+
   // System theme OS change listener
   if (systemThemeCleanup) {
     systemThemeCleanup();
@@ -357,4 +361,48 @@ export const initAppearance = () => {
  */
 export const initTheme = () => {
   return initAppearance();
+};
+
+export const getInitialBranding = () => {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { appName: '', logoUrl: '', faviconUrl: '' };
+  }
+  return {
+    appName: localStorage.getItem('system_brand_name') || '',
+    logoUrl: localStorage.getItem('system_logo_url') || '',
+    faviconUrl: localStorage.getItem('system_favicon_url') || '',
+  };
+};
+
+export const applyBranding = ({ appName = '', logoUrl = '', faviconUrl = '' } = {}) => {
+  if (typeof window === 'undefined') return;
+
+  try {
+    if (appName) localStorage.setItem('system_brand_name', appName);
+    else localStorage.removeItem('system_brand_name');
+
+    if (logoUrl) localStorage.setItem('system_logo_url', logoUrl);
+    else localStorage.removeItem('system_logo_url');
+
+    if (faviconUrl) localStorage.setItem('system_favicon_url', faviconUrl);
+    else localStorage.removeItem('system_favicon_url');
+  } catch {
+    // Ignore storage errors
+  }
+
+  if (faviconUrl) {
+    let link = document.querySelector("link[rel~='icon']");
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = faviconUrl;
+  }
+
+  window.dispatchEvent(
+    new CustomEvent(BRANDING_CHANGE_EVENT, {
+      detail: { appName, logoUrl, faviconUrl }
+    })
+  );
 };

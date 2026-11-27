@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShieldAlert, Home, Briefcase, ExternalLink } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { setPageTitle } from '../../utils/PagesTitle';
+import { resolveBackendHost } from '../../services/api';
 
 export default function Forbidden() {
   const { user, isBusinessOwner, isAdmin } = useAuth();
@@ -18,7 +19,10 @@ export default function Forbidden() {
   const defaultAdminUrl = isLocalOrLan
     ? `${window.location.protocol}//${window.location.hostname}:5174`
     : `${window.location.origin}/admin`;
-  const adminPortalUrl = import.meta.env.VITE_ADMIN_URL || defaultAdminUrl;
+  const adminPortalUrl = resolveBackendHost(
+    import.meta.env.VITE_ADMIN_URL || defaultAdminUrl,
+    '5174'
+  );
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-100">
