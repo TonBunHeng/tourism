@@ -19,6 +19,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -47,9 +48,8 @@ export default function TourPackages() {
   // Tour Details Modal
   const [activeTourDetails, setActiveTourDetails] = useState(null);
 
-  const loadTours = useCallback(() => {
-    let isMounted = true;
-    setIsLoading(true);
+  const loadTours = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     travelService.getTours({
       page: currentPage,
       per_page: ITEMS_PER_PAGE,
@@ -58,7 +58,6 @@ export default function TourPackages() {
       duration: selectedDuration !== 'All' ? selectedDuration : undefined,
     })
       .then((res) => {
-        if (!isMounted) return;
         if (res?.success) {
           const list = res.data?.tours || res.data?.data || res.data || [];
           setTours(Array.isArray(list) ? list : []);
@@ -66,24 +65,28 @@ export default function TourPackages() {
           if (Array.isArray(res.data?.destinations)) {
             setDestinations(res.data.destinations);
           }
-        } else {
+        } else if (!isSilent) {
           setTours([]);
         }
       })
       .catch((err) => {
-        if (!isMounted) return;
         console.error('Failed to load tours from API:', err);
-        setTours([]);
+        if (!isSilent) setTours([]);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-    return () => { isMounted = false; };
   }, [currentPage, search, selectedDestination, selectedDuration]);
 
   useEffect(() => {
-    return loadTours();
+    loadTours(false);
   }, [loadTours]);
+
+  useRealtimeSync(
+    () => loadTours(true),
+    15000,
+    ['tour_updated', 'review_updated']
+  );
 
   const handleFilterChange = (key, value) => {
     const next = new URLSearchParams(searchParams);

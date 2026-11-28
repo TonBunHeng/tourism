@@ -25,6 +25,7 @@ import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
 import { setPageTitle } from '../../utils/PagesTitle';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ROLE_OPTIONS = [
   { value: 'manager', label: 'Business Manager', icon: ShieldCheck, color: 'text-indigo-600 dark:text-indigo-400' },
@@ -67,9 +68,9 @@ export default function Staff() {
     setPageTitle('Staff & Team Management');
   }, []);
 
-  const fetchStaff = useCallback(async (isManual = false) => {
+  const fetchStaff = useCallback(async (isManual = false, isSilent = false) => {
     if (isManual) setIsRefreshing(true);
-    else setIsLoading(true);
+    else if (!isSilent) setIsLoading(true);
     try {
       const res = await businessOwnerService.getStaff();
       if (res?.success) {
@@ -90,6 +91,12 @@ export default function Staff() {
   useEffect(() => {
     fetchStaff();
   }, [fetchStaff]);
+
+  useRealtimeSync(
+    () => fetchStaff(false, true),
+    15000,
+    ['business_updated', 'user_updated']
+  );
 
   const handleOpenAdd = () => {
     setEditingStaff(null);

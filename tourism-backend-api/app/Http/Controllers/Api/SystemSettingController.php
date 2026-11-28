@@ -32,6 +32,36 @@ class SystemSettingController extends Controller
         return $this->successResponse(SystemSettingResource::collection($settings), 'System settings retrieved.');
     }
 
+    /**
+     * Return non-sensitive UI appearance and branding settings for all authenticated admin staff.
+     */
+    public function appearance(Request $request): JsonResponse
+    {
+        $appearanceKeys = [
+            'theme',
+            'sidebarStyle',
+            'sidebar_style',
+            'compactSidebar',
+            'compact_sidebar',
+            'fontSize',
+            'font_size',
+            'fontFamily',
+            'font_family',
+            'appName',
+            'app_name',
+            'siteName',
+            'site_name',
+            'logoUrl',
+            'logo_url',
+            'faviconUrl',
+            'favicon_url',
+        ];
+
+        $settings = SystemSetting::whereIn('setting_key', $appearanceKeys)->get();
+
+        return $this->successResponse(SystemSettingResource::collection($settings), 'Appearance settings retrieved.');
+    }
+
     public function update(Request $request): JsonResponse
     {
         $user = $request->user();

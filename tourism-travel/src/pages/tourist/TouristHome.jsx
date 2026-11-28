@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { 
   Search, 
@@ -25,6 +25,7 @@ import travelService from '../../services/travelService';
 import Badge from '../../components/common/Badge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function TouristHome() {
   const { user, isAuthenticated } = useAuth();
@@ -46,96 +47,108 @@ export default function TouristHome() {
   const [userFavorites, setUserFavorites] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadHomeData = useCallback(async (isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
+    try {
+      const [
+        catRes,
+        provRes,
+        featRes,
+        popRes,
+        bizRes,
+        evRes,
+        tourRes,
+        setRes
+      ] = await Promise.allSettled([
+        travelService.getCategories(),
+        travelService.getProvinces(),
+        travelService.getPlaces({ featured: true, per_page: 6 }),
+        travelService.getPlaces({ sort_by: 'popular', per_page: 8 }),
+        travelService.getBusinesses({ per_page: 4 }),
+        travelService.getEvents({ per_page: 3 }),
+        travelService.getTours({ per_page: 3 }),
+        travelService.getSettings(),
+      ]);
 
-    async function loadData() {
-      setIsLoading(true);
-      try {
-        const [
-          catRes, 
-          provRes, 
-          featRes, 
-          popRes,
-          bizRes,
-          evRes,
-          tourRes,
-          setRes
-        ] = await Promise.allSettled([
-          travelService.getCategories(),
-          travelService.getProvinces(),
-          travelService.getPlaces({ featured: true, per_page: 6 }),
-          travelService.getPlaces({ sort_by: 'popular', per_page: 8 }),
-          travelService.getBusinesses({ per_page: 4 }),
-          travelService.getEvents({ per_page: 3 }),
-          travelService.getTours({ per_page: 3 }),
-          travelService.getSettings(),
-        ]);
-
-        if (isMounted) {
-          if (catRes.status === 'fulfilled' && catRes.value?.success) {
-            setCategories(catRes.value.data?.categories || catRes.value.data || []);
-          }
-          if (provRes.status === 'fulfilled' && provRes.value?.success) {
-            setProvinces(provRes.value.data?.provinces || provRes.value.data || []);
-          }
-          if (featRes.status === 'fulfilled' && featRes.value?.success) {
-            const fList = featRes.value.data?.places || featRes.value.data?.data || featRes.value.data || [];
-            setFeaturedPlaces(Array.isArray(fList) ? fList : []);
-          }
-          if (popRes.status === 'fulfilled' && popRes.value?.success) {
-            const pList = popRes.value.data?.places || popRes.value.data?.data || popRes.value.data || [];
-            setPopularPlaces(Array.isArray(pList) ? pList : []);
-          }
-          if (bizRes.status === 'fulfilled' && bizRes.value?.success) {
-            const bList = bizRes.value.data?.businesses || bizRes.value.data?.data || (Array.isArray(bizRes.value.data) ? bizRes.value.data : []);
-            setBusinesses(Array.isArray(bList) ? bList : []);
-          }
-          if (evRes.status === 'fulfilled' && evRes.value?.success) {
-            const eList = evRes.value.data?.events || evRes.value.data?.data || (Array.isArray(evRes.value.data) ? evRes.value.data : []);
-            const list = Array.isArray(eList) ? eList : [];
-            const sortedEvents = [...list].sort((a, b) => {
-              const aMatch = (a.title || '').toLowerCase().includes('phare circus');
-              const bMatch = (b.title || '').toLowerCase().includes('phare circus');
-              if (aMatch && !bMatch) return -1;
-              if (!aMatch && bMatch) return 1;
-              return 0;
-            });
-            setEvents(sortedEvents);
-          }
-          if (tourRes.status === 'fulfilled' && tourRes.value?.success) {
-            const tList = tourRes.value.data?.tours || tourRes.value.data?.data || (Array.isArray(tourRes.value.data) ? tourRes.value.data : []);
-            setTours(Array.isArray(tList) ? tList : []);
-          }
-          if (setRes.status === 'fulfilled' && setRes.value?.success) {
-            setSettings(setRes.value.data?.data || setRes.value.data || null);
-          }
-        }
-
-        if (isAuthenticated && isMounted) {
-          const [bookRes, favRes] = await Promise.allSettled([
-            travelService.getBookings(),
-            travelService.getFavorites(),
-          ]);
-          if (bookRes.status === 'fulfilled' && bookRes.value?.success) {
-            const list = bookRes.value.data?.bookings || bookRes.value.data || [];
-            setUserBookings(Array.isArray(list) ? list.slice(0, 3) : []);
-          }
-          if (favRes.status === 'fulfilled' && favRes.value?.success) {
-            const favs = favRes.value.data?.favorites || favRes.value.data || [];
-            setUserFavorites(Array.isArray(favs) ? favs.slice(0, 4) : []);
-          }
-        }
-      } catch (err) {
-        console.warn('Error loading tourist home data:', err);
-      } finally {
-        if (isMounted) setIsLoading(false);
+      if (catRes.status === 'fulfilled' && catRes.value?.success) {
+        setCategories(catRes.value.data?.categories || catRes.value.data || []);
       }
-    }
+      if (provRes.status === 'fulfilled' && provRes.value?.success) {
+        setProvinces(provRes.value.data?.provinces || provRes.value.data || []);
+      }
+      if (featRes.status === 'fulfilled' && featRes.value?.success) {
+        const fList = featRes.value.data?.places || featRes.value.data?.data || featRes.value.data || [];
+        setFeaturedPlaces(Array.isArray(fList) ? fList : []);
+      }
+      if (popRes.status === 'fulfilled' && popRes.value?.success) {
+        const pList = popRes.value.data?.places || popRes.value.data?.data || popRes.value.data || [];
+        setPopularPlaces(Array.isArray(pList) ? pList : []);
+      }
+      if (bizRes.status === 'fulfilled' && bizRes.value?.success) {
+        const bList = bizRes.value.data?.businesses || bizRes.value.data?.data || (Array.isArray(bizRes.value.data) ? bizRes.value.data : []);
+        setBusinesses(Array.isArray(bList) ? bList : []);
+      }
+      if (evRes.status === 'fulfilled' && evRes.value?.success) {
+        const eList = evRes.value.data?.events || evRes.value.data?.data || (Array.isArray(evRes.value.data) ? evRes.value.data : []);
+        const list = Array.isArray(eList) ? eList : [];
+        const sortedEvents = [...list].sort((a, b) => {
+          const aMatch = (a.title || '').toLowerCase().includes('phare circus');
+          const bMatch = (b.title || '').toLowerCase().includes('phare circus');
+          if (aMatch && !bMatch) return -1;
+          if (!aMatch && bMatch) return 1;
+          return 0;
+        });
+        setEvents(sortedEvents);
+      }
+      if (tourRes.status === 'fulfilled' && tourRes.value?.success) {
+        const tList = tourRes.value.data?.tours || tourRes.value.data?.data || (Array.isArray(tourRes.value.data) ? tourRes.value.data : []);
+        setTours(Array.isArray(tList) ? tList : []);
+      }
+      if (setRes.status === 'fulfilled' && setRes.value?.success) {
+        setSettings(setRes.value.data?.data || setRes.value.data || null);
+      }
 
-    loadData();
-    return () => { isMounted = false; };
+      if (isAuthenticated) {
+        const [bookRes, favRes] = await Promise.allSettled([
+          travelService.getBookings(),
+          travelService.getFavorites(),
+        ]);
+        if (bookRes.status === 'fulfilled' && bookRes.value?.success) {
+          const list = bookRes.value.data?.bookings || bookRes.value.data || [];
+          setUserBookings(Array.isArray(list) ? list.slice(0, 3) : []);
+        }
+        if (favRes.status === 'fulfilled' && favRes.value?.success) {
+          const favs = favRes.value.data?.favorites || favRes.value.data || [];
+          setUserFavorites(Array.isArray(favs) ? favs.slice(0, 4) : []);
+        }
+      }
+    } catch (err) {
+      console.warn('Error loading tourist home data:', err);
+    } finally {
+      if (!isSilent) setIsLoading(false);
+    }
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    loadHomeData(false);
+  }, [loadHomeData]);
+
+  useRealtimeSync(
+    () => loadHomeData(true),
+    20000,
+    [
+      'place_updated',
+      'category_updated',
+      'province_updated',
+      'business_updated',
+      'event_updated',
+      'tour_updated',
+      'booking_updated',
+      'favorite_updated',
+      'review_updated',
+      'settings_updated',
+    ]
+  );
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

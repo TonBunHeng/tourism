@@ -16,6 +16,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useSearch } from "../../context/SearchContext";
 import { useLanguage } from "../../i18n";
 import { getPageCache, setPageCache } from "../../utils/pageCache";
+import useRealtimeSync from "../../hooks/useRealtimeSync";
 
 export default function Ratings() {
   const { t } = useLanguage();
@@ -133,6 +134,22 @@ export default function Ratings() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadReviews();
   }, [loadReviews]);
+
+  useRealtimeSync(
+    () => {
+      loadReviews();
+      reviewService.getAnalytics()
+        .then((res) => {
+          if (res && (res.success || res.data)) {
+            const data = res.data || res;
+            setAnalyticsData(data);
+          }
+        })
+        .catch(() => {});
+    },
+    15000,
+    ['review_updated', 'place_updated', 'business_updated']
+  );
 
   // Client side filtering for places & sorting
   const filteredReviews = reviews

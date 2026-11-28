@@ -1,4 +1,5 @@
-import { Download } from 'lucide-react';
+import { Download, BarChart3 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../../i18n';
 
 export default function SecurityHeader({
@@ -19,6 +20,15 @@ export default function SecurityHeader({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <Link
+            to="/security/analytics"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 text-xs md:text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-zinc-900 text-[var(--color-text-primary-light)] dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors shrink-0 cursor-pointer"
+            title={t('security.titleAnalysis', 'View Security Traffic & Threat Analysis')}
+          >
+            <BarChart3 className="w-4 h-4 text-[#003E83] dark:text-blue-400 shrink-0" />
+            <span>{t('security.btnAnalysis', 'Analysis')}</span>
+          </Link>
+
           <button
             type="button"
             onClick={onOpenExport}

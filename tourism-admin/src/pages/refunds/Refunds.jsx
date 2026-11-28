@@ -20,6 +20,7 @@ import {
 import refundService from '../../services/refundService';
 import SimplePagination from '../../components/common/SimplePagination';
 import { useAlert } from '../../context/AlertContext';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Refunds() {
   const { showSuccess, showError, showConfirm } = useAlert();
@@ -40,9 +41,9 @@ export default function Refunds() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [isSubmittingReject, setIsSubmittingReject] = useState(false);
 
-  const fetchRefunds = useCallback(async (isManual = false) => {
+  const fetchRefunds = useCallback(async (isManual = false, isSilent = false) => {
     if (isManual) setIsRefreshing(true);
-    else setLoading(true);
+    else if (!isSilent) setLoading(true);
 
     try {
       const res = await refundService.getRefunds();
@@ -60,6 +61,12 @@ export default function Refunds() {
   useEffect(() => {
     fetchRefunds();
   }, [fetchRefunds]);
+
+  useRealtimeSync(
+    () => fetchRefunds(false, true),
+    15000,
+    ['refund_updated', 'booking_updated', 'payment_updated']
+  );
 
   const handleCopyCode = (code) => {
     if (!code) return;

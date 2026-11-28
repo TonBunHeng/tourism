@@ -30,6 +30,7 @@ import Reports from '../pages/reports/Reports';
 import ReportsAnalytics from '../pages/reports/ReportsAnalytics';
 import Notifications from '../pages/notifications/Notifications';
 import Security from '../pages/security/Security';
+import SecurityAnalytics from '../pages/security/SecurityAnalytics';
 import Businesses from '../pages/businesses/Businesses';
 import Bookings from '../pages/bookings/Bookings';
 import Tours from '../pages/tours/Tours';
@@ -93,6 +94,7 @@ const AppRoutes = () => {
               <Route path="/reports/analytics" element={<ReportsAnalytics />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/security" element={<Security />} />
+              <Route path="/security/analytics" element={<SecurityAnalytics />} />
               <Route path="/tracking-users" element={<UsersTracking />} />
               <Route path="/payments" element={<Payments />} />
               <Route path="/payouts" element={<Payouts />} />

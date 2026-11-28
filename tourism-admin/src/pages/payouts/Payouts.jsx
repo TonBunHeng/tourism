@@ -20,6 +20,7 @@ import {
 import payoutService from '../../services/payoutService';
 import SimplePagination from '../../components/common/SimplePagination';
 import { useAlert } from '../../context/AlertContext';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Payouts() {
   const { showSuccess, showError } = useAlert();
@@ -45,9 +46,9 @@ export default function Payouts() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [isSubmittingReject, setIsSubmittingReject] = useState(false);
 
-  const fetchPayouts = useCallback(async (isManual = false) => {
+  const fetchPayouts = useCallback(async (isManual = false, isSilent = false) => {
     if (isManual) setIsRefreshing(true);
-    else setLoading(true);
+    else if (!isSilent) setLoading(true);
 
     try {
       const res = await payoutService.getPayouts();
@@ -65,6 +66,12 @@ export default function Payouts() {
   useEffect(() => {
     fetchPayouts();
   }, [fetchPayouts]);
+
+  useRealtimeSync(
+    () => fetchPayouts(false, true),
+    15000,
+    ['payout_updated', 'booking_updated', 'payment_updated']
+  );
 
   const handleCopyCode = (code) => {
     if (!code) return;

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { 
   Building2, 
@@ -17,6 +17,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Businesses() {
   const { showSuccess, showError } = useAlert();
@@ -44,8 +45,8 @@ export default function Businesses() {
 
   const [activeBusinessDetails, setActiveBusinessDetails] = useState(null);
 
-  const loadData = () => {
-    setIsLoading(true);
+  const loadData = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
 
     Promise.allSettled([
       travelService.getBusinesses({ per_page: 50 }),
@@ -56,7 +57,7 @@ export default function Businesses() {
         if (bRes.status === 'fulfilled' && bRes.value?.success) {
           const raw = bRes.value.data?.businesses || bRes.value.data?.data || bRes.value.data || [];
           setBusinesses(Array.isArray(raw) ? raw : []);
-        } else {
+        } else if (!isSilent) {
           setBusinesses([]);
         }
 
@@ -72,16 +73,22 @@ export default function Businesses() {
       })
       .catch((err) => {
         console.error('Failed to load businesses from API:', err);
-        setBusinesses([]);
+        if (!isSilent) setBusinesses([]);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(false);
+  }, [loadData]);
+
+  useRealtimeSync(
+    () => loadData(true),
+    15000,
+    ['business_updated', 'review_updated', 'category_updated', 'province_updated']
+  );
 
   const handleFilterChange = (key, value) => {
     const next = new URLSearchParams(searchParams);

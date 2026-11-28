@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 import { useOutletContext } from 'react-router-dom';
 import {
   DollarSign,
@@ -220,8 +221,8 @@ export default function BusinessReports() {
   const [isLoading, setIsLoading] = useState(true);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
 
-  const fetchReports = useCallback(() => {
-    setIsLoading(true);
+  const fetchReports = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     const params = { timeframe };
     if (selectedBusiness?.id) params.business_id = selectedBusiness.id;
 
@@ -236,13 +237,19 @@ export default function BusinessReports() {
         console.warn('Failed to load business reports:', err);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
   }, [timeframe, selectedBusiness?.id]);
 
   useEffect(() => {
     fetchReports();
   }, [fetchReports]);
+
+  useRealtimeSync(
+    () => fetchReports(true),
+    15000,
+    ['booking_updated', 'payment_updated', 'payout_updated', 'refund_updated', 'review_updated']
+  );
 
   // Handle Excel (.xlsx) Export
   const handleExportExcel = async () => {

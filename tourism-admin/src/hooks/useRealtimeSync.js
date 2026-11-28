@@ -1,20 +1,29 @@
 import { useEffect, useRef } from 'react';
 import realtimeHub from '../utils/realtimeHub';
+import { clearApiGetCache } from '../services/api';
 
-export function useRealtimeSync(refreshFn, intervalMs = 6000, eventNames = [], enabled = true) {
+export function useRealtimeSync(refreshFn, intervalMs = 15000, eventNames = [], enabled = true) {
   const refreshRef = useRef(refreshFn);
   refreshRef.current = refreshFn;
+  const lastRunAtRef = useRef(0);
 
   useEffect(() => {
     if (!enabled) return;
 
     let timer = null;
 
-    const executeRefresh = () => {
+    const executeRefresh = (force = false) => {
       if (typeof document !== 'undefined' && document.hidden) {
         return;
       }
+      const now = Date.now();
+      if (!force && now - lastRunAtRef.current < 350) {
+        return;
+      }
+      lastRunAtRef.current = now;
+
       try {
+        clearApiGetCache();
         refreshRef.current?.();
       } catch (err) {
         console.warn('Realtime refresh error:', err);
@@ -22,18 +31,19 @@ export function useRealtimeSync(refreshFn, intervalMs = 6000, eventNames = [], e
     };
 
     if (intervalMs > 0) {
-      timer = setInterval(executeRefresh, intervalMs);
+      timer = setInterval(() => executeRefresh(false), intervalMs);
     }
 
-    const unsubscribes = (eventNames || []).map((name) => {
+    const eventsToWatch = eventNames && eventNames.length > 0 ? eventNames : ['data_updated'];
+    const unsubscribes = eventsToWatch.map((name) => {
       return realtimeHub.subscribe(name, () => {
-        executeRefresh();
+        executeRefresh(false);
       });
     });
 
     const handleVisibilityOrFocus = () => {
       if (typeof document !== 'undefined' && !document.hidden) {
-        executeRefresh();
+        executeRefresh(false);
       }
     };
 

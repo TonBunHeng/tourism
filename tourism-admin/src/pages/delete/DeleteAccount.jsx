@@ -12,6 +12,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useSearch } from "../../context/SearchContext";
 import { getPageCache, setPageCache } from "../../utils/pageCache";
 import { useLanguage } from "../../i18n";
+import useRealtimeSync from "../../hooks/useRealtimeSync";
 
 export default function DeleteAccount() {
   const { t } = useLanguage();
@@ -114,6 +115,12 @@ export default function DeleteAccount() {
   useEffect(() => {
     loadRequests();
   }, [currentPage, searchTerm, selectedStatus, selectedType, selectedUrgency, sortBy]);
+
+  useRealtimeSync(
+    loadRequests,
+    15000,
+    ['deletion_request_updated']
+  );
 
   const filteredRequests = requests.filter(req => {
     const matchesSearch = req.user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||

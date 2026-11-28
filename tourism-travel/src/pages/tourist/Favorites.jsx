@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Heart, 
@@ -12,6 +12,7 @@ import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Favorites() {
   const { showSuccess, showError, showConfirm } = useAlert();
@@ -23,8 +24,8 @@ export default function Favorites() {
 
   const ITEMS_PER_PAGE = 9;
 
-  const fetchFavorites = () => {
-    setIsLoading(true);
+  const fetchFavorites = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     travelService.getFavorites()
       .then((res) => {
         if (res?.success) {
@@ -36,13 +37,19 @@ export default function Favorites() {
         console.warn('Failed to load favorites:', err);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-  };
+  }, []);
 
   useEffect(() => {
-    fetchFavorites();
-  }, []);
+    fetchFavorites(false);
+  }, [fetchFavorites]);
+
+  useRealtimeSync(
+    () => fetchFavorites(true),
+    15000,
+    ['favorite_updated', 'place_updated']
+  );
 
   const handleRemove = async (e, placeId) => {
     e.preventDefault();

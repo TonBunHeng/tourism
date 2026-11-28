@@ -192,8 +192,8 @@ export default function BusinessDetails() {
   // Real-Time Background Synchronization
   useRealtimeSync(
     () => loadData(true),
-    6000,
-    ['review_updated', 'business_updated']
+    15000,
+    ['review_updated', 'business_updated', 'booking_updated', 'event_updated']
   );
 
   const getCategoryType = () => {

@@ -14,6 +14,7 @@ import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const PROVINCE_TYPES = ['All', 'Capital City', 'Province', 'Municipality'];
 
@@ -97,6 +98,12 @@ export default function Provinces() {
   useEffect(() => {
     loadProvinces();
   }, [loadProvinces]);
+
+  useRealtimeSync(
+    loadProvinces,
+    15000,
+    ['province_updated', 'place_updated']
+  );
 
   const handleSearchChange = (val) => { setSearchTerm(val); setCurrentPage(1); };
   const handleTypeChange = (val) => { setSelectedType(val); setCurrentPage(1); };

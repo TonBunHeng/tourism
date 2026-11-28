@@ -127,8 +127,8 @@ export default function BusinessBookings() {
   // Real-Time Background Synchronization
   useRealtimeSync(
     () => fetchBookings(page, false, true),
-    5000,
-    ['booking_updated', 'notification_received']
+    15000,
+    ['booking_updated', 'payment_updated', 'refund_updated', 'notification_received']
   );
 
   const handleConfirm = async (id) => {

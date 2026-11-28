@@ -17,6 +17,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -45,9 +46,8 @@ export default function TourGuides() {
   // Guide Details Modal
   const [activeGuideDetails, setActiveGuideDetails] = useState(null);
 
-  const loadGuides = useCallback(() => {
-    let isMounted = true;
-    setIsLoading(true);
+  const loadGuides = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     travelService.getGuides({
       page: currentPage,
       per_page: ITEMS_PER_PAGE,
@@ -56,7 +56,6 @@ export default function TourGuides() {
       language: selectedLanguage !== 'All' ? selectedLanguage : undefined,
     })
       .then((res) => {
-        if (!isMounted) return;
         if (res?.success) {
           const raw = res.data?.guides || res.data?.data || res.data || [];
           setGuides(Array.isArray(raw) ? raw : []);
@@ -64,24 +63,28 @@ export default function TourGuides() {
           if (Array.isArray(res.data?.available_languages)) {
             setAvailableLanguages(['All', ...res.data.available_languages]);
           }
-        } else {
+        } else if (!isSilent) {
           setGuides([]);
         }
       })
       .catch((err) => {
-        if (!isMounted) return;
         console.error('Failed to load guides from API:', err);
-        setGuides([]);
+        if (!isSilent) setGuides([]);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-    return () => { isMounted = false; };
   }, [currentPage, search, selectedProvince, selectedLanguage]);
 
   useEffect(() => {
-    return loadGuides();
+    loadGuides(false);
   }, [loadGuides]);
+
+  useRealtimeSync(
+    () => loadGuides(true),
+    15000,
+    ['guide_updated', 'user_updated']
+  );
 
   const handleFilterChange = (key, value) => {
     const next = new URLSearchParams(searchParams);

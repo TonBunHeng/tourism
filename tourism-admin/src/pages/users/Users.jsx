@@ -13,6 +13,7 @@ import { useSearch } from '../../context/SearchContext';
 import SimplePagination from '../../components/common/SimplePagination';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Users() {
   const { t } = useLanguage();
@@ -124,13 +125,13 @@ export default function Users() {
 
   useEffect(() => {
     loadUsers(true);
-
-    const interval = setInterval(() => {
-      loadUsers(false);
-    }, 30000);
-
-    return () => clearInterval(interval);
   }, [currentPage, searchTerm, selectedRole, selectedStatus, quickFilter]);
+
+  useRealtimeSync(
+    () => loadUsers(false),
+    15000,
+    ['user_updated']
+  );
 
   useEffect(() => {
     setCurrentPage(1);

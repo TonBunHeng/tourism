@@ -1,11 +1,13 @@
 import { Outlet, useLocation } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Sidebar from "../components/layout/Sidebar";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
 import ActionRequiredModal from "../components/layout/ActionRequiredModal";
 import { SIDEBAR_COMPACT_CHANGE_EVENT } from "../utils/Theme";
 import { useLanguage } from "../i18n";
+import settingService from "../services/settingService";
+import useRealtimeSync from "../hooks/useRealtimeSync";
 
 export default function Main() {
   const { currentLang, t } = useLanguage();
@@ -46,14 +48,32 @@ export default function Main() {
     return () => window.removeEventListener(SIDEBAR_COMPACT_CHANGE_EVENT, handleCompactChange);
   }, []);
 
+  const updateExpanded = useCallback((nextOrUpdater) => {
+    setIsExpanded((prev) => {
+      const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : Boolean(nextOrUpdater);
+      try {
+        localStorage.setItem('sidebar_expanded', JSON.stringify(next));
+        localStorage.setItem('compact_sidebar', String(!next));
+      } catch {
+        // Sidebar state remains usable for this session if storage is unavailable.
+      }
+      return next;
+    });
+  }, []);
+
+  // Sync saved portal appearance (sidebar color, font, branding, etc.) on layout mount
+  // and keep it live when settings change elsewhere without refreshing the page.
   useEffect(() => {
-    try {
-      localStorage.setItem('sidebar_expanded', JSON.stringify(isExpanded));
-      localStorage.setItem('compact_sidebar', String(!isExpanded));
-    } catch {
-      // Sidebar state remains usable for this session if storage is unavailable.
-    }
-  }, [isExpanded]);
+    settingService.syncAppearanceSettings().catch(() => {});
+  }, []);
+
+  useRealtimeSync(
+    () => {
+      settingService.syncAppearanceSettings().catch(() => {});
+    },
+    30000,
+    ['settings_updated']
+  );
 
   // Dynamic Page Title
   useEffect(() => {
@@ -80,6 +100,7 @@ export default function Main() {
       "/favorites/analytics": t("favorites.analyticsTitle", "Favorites Analytics"),
       "/deletion-requests": t("deletion.title", "Deletion Requests"),
       "/security": t("security.title", "Security Alerts"),
+      "/security/analytics": t("security.analyticsTitle", "Security Threat Analysis"),
       "/tracking-users": t("sidebar.userTracking", "Users Tracking"),
       "/payments": "Payments & Transactions",
       "/payouts": "Business Payouts",
@@ -117,7 +138,7 @@ export default function Main() {
         isOpen={isMobileSidebarOpen}
         setIsOpen={setIsMobileSidebarOpen}
         isExpanded={isExpanded}
-        setIsExpanded={setIsExpanded}
+        setIsExpanded={updateExpanded}
       />
 
       <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
@@ -125,7 +146,7 @@ export default function Main() {
           toggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           isSidebarOpen={isMobileSidebarOpen}
           isExpanded={isExpanded}
-          toggleExpand={() => setIsExpanded(prev => !prev)}
+          toggleExpand={() => updateExpanded(prev => !prev)}
         />
 
         <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">

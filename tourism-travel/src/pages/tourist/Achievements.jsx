@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   Award, 
   Sparkles, 
@@ -12,6 +12,7 @@ import {
 import travelService from '../../services/travelService';
 import { useAuth } from '../../context/AuthContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ICON_MAP = {
   Landmark: Landmark,
@@ -27,10 +28,10 @@ export default function Achievements() {
   const [badges, setBadges] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    setIsLoading(true);
-    const fetchCall = isAuthenticated 
-      ? travelService.getMyAchievements() 
+  const loadAchievements = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
+    const fetchCall = isAuthenticated
+      ? travelService.getMyAchievements()
       : travelService.getAchievements();
 
     fetchCall
@@ -44,9 +45,19 @@ export default function Achievements() {
         console.warn('Failed to load achievements:', err);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    loadAchievements(false);
+  }, [loadAchievements]);
+
+  useRealtimeSync(
+    () => loadAchievements(true),
+    15000,
+    ['achievement_updated', 'review_updated', 'favorite_updated', 'booking_updated']
+  );
 
   const unlockedCount = badges.filter((b) => b.unlocked || b.is_unlocked).length;
   const totalPoints = badges

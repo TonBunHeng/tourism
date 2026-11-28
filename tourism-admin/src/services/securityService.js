@@ -39,6 +39,10 @@ export const securityService = {
 
   async getExportData() {
     return await api.get('/security-alerts/export');
+  },
+
+  async getAnalytics(params = {}) {
+    return await api.get('/security-alerts/analytics', { params });
   }
 };
 

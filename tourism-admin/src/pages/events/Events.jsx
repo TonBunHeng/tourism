@@ -15,6 +15,7 @@ import { useSearch } from '../../context/SearchContext';
 import { getPageCache, setPageCache, clearPageCache } from '../../utils/pageCache';
 import { calculateAutoStatus } from '../../utils/StatusUtils';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Events() {
   const { t } = useLanguage();
@@ -128,6 +129,12 @@ export default function Events() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadEvents();
   }, [loadEvents]);
+
+  useRealtimeSync(
+    loadEvents,
+    15000,
+    ['event_updated']
+  );
 
   const handleCategoryChange = (val) => {
     setSelectedCategory(val);

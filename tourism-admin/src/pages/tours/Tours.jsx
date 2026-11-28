@@ -15,6 +15,7 @@ import { useSearch } from '../../context/SearchContext';
 import { useLanguage } from '../../i18n';
 import { getStatusColor } from '../../utils/StatusUtils';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Tours() {
   const { t } = useLanguage();
@@ -73,6 +74,12 @@ export default function Tours() {
   useEffect(() => {
     fetchTours();
   }, [fetchTours]);
+
+  useRealtimeSync(
+    fetchTours,
+    15000,
+    ['tour_updated', 'review_updated']
+  );
 
   const destinationsList = useMemo(() => {
     const set = new Set(tours.map(item => item.destination).filter(Boolean));

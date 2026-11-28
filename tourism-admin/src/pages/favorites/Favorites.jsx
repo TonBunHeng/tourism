@@ -24,6 +24,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useSearch } from "../../context/SearchContext";
 import { useLanguage } from "../../i18n";
 import { getPageCache, setPageCache } from "../../utils/pageCache";
+import useRealtimeSync from "../../hooks/useRealtimeSync";
 
 export default function Favorites() {
   const { t } = useLanguage();
@@ -184,6 +185,15 @@ export default function Favorites() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadFavorites();
   }, [loadFavorites]);
+
+  useRealtimeSync(
+    () => {
+      loadFavorites();
+      loadAvailablePlaces();
+    },
+    15000,
+    ['favorite_updated', 'place_updated']
+  );
 
   // Handlers
   const handleCategoryChange = (val) => {

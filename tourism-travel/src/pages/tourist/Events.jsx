@@ -9,6 +9,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -19,8 +20,8 @@ export default function Events() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeEventDetails, setActiveEventDetails] = useState(null);
 
-  const loadEvents = useCallback(() => {
-    setIsLoading(true);
+  const loadEvents = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     travelService.getEvents({ page: currentPage, per_page: ITEMS_PER_PAGE })
       .then((res) => {
         if (res?.success) {
@@ -32,22 +33,28 @@ export default function Events() {
             total: res.meta?.total || 0,
             per_page: res.meta?.per_page || ITEMS_PER_PAGE,
           });
-        } else {
+        } else if (!isSilent) {
           setEvents([]);
         }
       })
       .catch((err) => {
         console.error('Failed to load events from API:', err);
-        setEvents([]);
+        if (!isSilent) setEvents([]);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
   }, [currentPage]);
 
   useEffect(() => {
-    loadEvents();
+    loadEvents(false);
   }, [loadEvents]);
+
+  useRealtimeSync(
+    () => loadEvents(true),
+    15000,
+    ['event_updated']
+  );
 
   const totalPages = pagination.last_page;
   const paginatedEvents = events;

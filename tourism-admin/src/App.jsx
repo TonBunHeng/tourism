@@ -7,6 +7,8 @@ import { AlertProvider } from './context/AlertContext';
 import { LanguageProvider } from './i18n';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import api from './services/api';
+import authService from './services/authService';
+import settingService from './services/settingService';
 
 function BlockedIpScreen({ info }) {
   return (
@@ -44,6 +46,9 @@ function App() {
     initAppearance();
 
     let cancelled = false;
+    if (authService.getToken()) {
+      settingService.syncAppearanceSettings().catch(() => {});
+    }
     const handleIpBlocked = (event) => {
       if (!cancelled) {
         setBlockedIpInfo(event?.detail || { message: 'Your IP address has been blocked by system administrators.' });

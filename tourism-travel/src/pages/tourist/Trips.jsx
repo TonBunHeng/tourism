@@ -15,6 +15,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Trips() {
   const { showSuccess, showError, showConfirm } = useAlert();
@@ -50,8 +51,8 @@ export default function Trips() {
   const [activityPlaceId, setActivityPlaceId] = useState('');
   const [isSubmittingActivity, setIsSubmittingActivity] = useState(false);
 
-  const fetchTrips = useCallback(() => {
-    setIsLoading(true);
+  const fetchTrips = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     const params = selectedFilter !== 'all' ? { status: selectedFilter } : {};
 
     travelService.getTrips(params)
@@ -59,21 +60,21 @@ export default function Trips() {
         if (res?.success) {
           const list = res.data?.trips || res.data?.data || res.data || [];
           setTrips(Array.isArray(list) ? list : []);
-        } else {
+        } else if (!isSilent) {
           setTrips([]);
         }
       })
       .catch((err) => {
         console.warn('Failed to load trips:', err);
-        setTrips([]);
+        if (!isSilent) setTrips([]);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
   }, [selectedFilter]);
 
   useEffect(() => {
-    fetchTrips();
+    fetchTrips(false);
 
     // Fetch places for linking to trip itineraries
     travelService.getPlaces({ per_page: 50 }).then((res) => {
@@ -83,6 +84,21 @@ export default function Trips() {
       }
     }).catch(() => {});
   }, [fetchTrips]);
+
+  useRealtimeSync(
+    () => {
+      fetchTrips(true);
+      if (activeTrip?.id) {
+        travelService.getTrip(activeTrip.id).then((res) => {
+          if (res?.success) {
+            setActiveTrip(res.data?.trip || res.data);
+          }
+        }).catch(() => {});
+      }
+    },
+    15000,
+    ['trip_updated', 'place_updated']
+  );
 
   const loadTripDetails = async (tripId) => {
     try {

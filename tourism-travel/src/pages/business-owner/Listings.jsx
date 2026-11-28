@@ -22,6 +22,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Listings() {
   const { selectedBusiness } = useOutletContext();
@@ -67,9 +68,9 @@ export default function Listings() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchCatalogData = useCallback(() => {
+  const fetchCatalogData = useCallback((isSilent = false) => {
     if (!selectedBusiness?.id) return;
-    setIsLoading(true);
+    if (!isSilent) setIsLoading(true);
 
     Promise.allSettled([
       businessOwnerService.getServices(selectedBusiness.id),
@@ -94,13 +95,19 @@ export default function Listings() {
         console.warn('Failed to load business catalog data:', err);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
   }, [selectedBusiness]);
 
   useEffect(() => {
     fetchCatalogData();
   }, [fetchCatalogData]);
+
+  useRealtimeSync(
+    () => fetchCatalogData(true),
+    15000,
+    ['business_updated', 'event_updated']
+  );
 
   // SERVICE HANDLERS
   const handleOpenCreateService = () => {

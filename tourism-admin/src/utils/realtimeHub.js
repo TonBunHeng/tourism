@@ -1,4 +1,74 @@
-import { resolveBackendHost } from '../services/api';
+import { API_BASE_URL, clearApiGetCache } from '../services/api';
+
+const STAMP_TO_EVENTS = {
+  bookings: ['booking_updated'],
+  owner_bookings: ['booking_updated'],
+  user_bookings: ['booking_updated'],
+  reviews: ['review_updated'],
+  businesses: ['business_updated'],
+  places: ['place_updated'],
+  tours: ['tour_updated'],
+  guides: ['guide_updated'],
+  events: ['event_updated'],
+  categories: ['category_updated'],
+  provinces: ['province_updated'],
+  galleries: ['gallery_updated'],
+  favorites: ['favorite_updated'],
+  trips: ['trip_updated'],
+  users: ['user_updated', 'guide_updated'],
+  user_self: ['user_updated'],
+  payments: ['payment_updated'],
+  payouts: ['payout_updated'],
+  refunds: ['refund_updated'],
+  commissions: ['commission_updated'],
+  deletion_requests: ['deletion_request_updated'],
+  security_alerts: ['security_updated'],
+  audit_logs: ['tracking_updated'],
+  settings: ['settings_updated'],
+  notifications: ['notification_received'],
+  achievements: ['achievement_updated'],
+};
+
+function inferEventsFromUrl(url = '') {
+  const path = String(url).toLowerCase();
+  const events = new Set(['data_updated']);
+
+  if (path.includes('booking')) events.add('booking_updated');
+  if (path.includes('review') || path.includes('rating')) events.add('review_updated');
+  if (path.includes('business') || path.includes('service') || path.includes('promotion') || path.includes('hours') || path.includes('staff')) {
+    events.add('business_updated');
+  }
+  if (path.includes('place')) events.add('place_updated');
+  if (path.includes('tour')) events.add('tour_updated');
+  if (path.includes('guide')) events.add('guide_updated');
+  if (path.includes('event')) events.add('event_updated');
+  if (path.includes('categor')) events.add('category_updated');
+  if (path.includes('province')) events.add('province_updated');
+  if (path.includes('galler')) events.add('gallery_updated');
+  if (path.includes('favorite')) events.add('favorite_updated');
+  if (path.includes('trip')) events.add('trip_updated');
+  if (path.includes('user') || path.includes('profile')) {
+    events.add('user_updated');
+    events.add('guide_updated');
+  }
+  if (path.includes('payment')) {
+    events.add('payment_updated');
+    events.add('booking_updated');
+  }
+  if (path.includes('payout')) events.add('payout_updated');
+  if (path.includes('refund')) {
+    events.add('refund_updated');
+    events.add('booking_updated');
+  }
+  if (path.includes('commission')) events.add('commission_updated');
+  if (path.includes('deletion')) events.add('deletion_request_updated');
+  if (path.includes('security') || path.includes('block')) events.add('security_updated');
+  if (path.includes('tracking') || path.includes('audit')) events.add('tracking_updated');
+  if (path.includes('setting')) events.add('settings_updated');
+  if (path.includes('notification')) events.add('notification_received');
+
+  return Array.from(events);
+}
 
 /**
  * High-performance, multi-device Real-Time Sync Hub for AngkorVerses Admin.
@@ -9,6 +79,9 @@ class RealtimeHub {
     this.channel = null;
     this.pulseTimer = null;
     this.isPolling = false;
+    this.hasInitialized = false;
+    this.lastToken = null;
+    this.lastStamps = {};
     this.lastState = {
       unread: null,
       bookingTime: null,
@@ -23,6 +96,7 @@ class RealtimeHub {
           this.channel.onmessage = (event) => {
             const { type, data } = event.data || {};
             if (type) {
+              clearApiGetCache();
               this._dispatchLocal(type, data);
             }
           };
@@ -36,6 +110,7 @@ class RealtimeHub {
           try {
             const { type, data } = JSON.parse(e.newValue);
             if (type) {
+              clearApiGetCache();
               this._dispatchLocal(type, data);
             }
           } catch {
@@ -44,19 +119,29 @@ class RealtimeHub {
         }
       });
 
+      window.addEventListener('angkorverses:api-mutated', (e) => {
+        const url = e?.detail?.url || '';
+        const events = inferEventsFromUrl(url);
+        events.forEach((evt) => {
+          this.emit(evt, { source: 'mutation', url });
+        });
+        setTimeout(() => this.checkPulse(), 300);
+      });
+
       const handleActive = () => {
         if (!document.hidden) {
+          clearApiGetCache();
           this.checkPulse();
         }
       };
       window.addEventListener('focus', handleActive);
       document.addEventListener('visibilitychange', handleActive);
 
-      this.startPulse(4500);
+      this.startPulse(3500);
     }
   }
 
-  startPulse(intervalMs = 4500) {
+  startPulse(intervalMs = 3500) {
     if (this.pulseTimer) clearInterval(this.pulseTimer);
     this.pulseTimer = setInterval(() => {
       if (typeof document !== 'undefined' && !document.hidden) {
@@ -70,14 +155,19 @@ class RealtimeHub {
     this.isPolling = true;
 
     try {
-      const rawApi = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-      const rootUrl = resolveBackendHost(rawApi, '8000').replace(/\/+$/, '');
+      const rootUrl = API_BASE_URL.replace(/\/+$/, '');
       const pulseUrl = `${rootUrl}/sync/pulse`;
 
-      const token = localStorage.getItem('auth_token') || localStorage.getItem('token');
-      const headers = { 'Accept': 'application/json' };
+      const token = localStorage.getItem('auth_token') || localStorage.getItem('token') || '';
+      if (token !== this.lastToken) {
+        this.lastToken = token;
+        this.hasInitialized = false;
+        this.lastStamps = {};
+      }
+
+      const headers = { Accept: 'application/json' };
       if (token && token !== 'undefined' && token !== 'null') {
-        headers['Authorization'] = `Bearer ${token}`;
+        headers.Authorization = `Bearer ${token}`;
       }
 
       const res = await fetch(pulseUrl, {
@@ -95,39 +185,72 @@ class RealtimeHub {
         latest_booking_time,
         latest_review_time,
         latest_business_time,
+        stamps = {},
       } = json;
 
-      if (this.lastState.bookingTime === null) {
+      if (!this.hasInitialized) {
+        this.hasInitialized = true;
+        this.lastStamps = { ...stamps };
         this.lastState = {
           unread: unread_notifications,
-          bookingTime: latest_booking_time,
-          reviewTime: latest_review_time,
-          businessTime: latest_business_time,
+          bookingTime: latest_booking_time ?? null,
+          reviewTime: latest_review_time ?? null,
+          businessTime: latest_business_time ?? null,
         };
         return;
       }
 
+      const changedEvents = new Set();
+      let notificationPayload = null;
+
+      // Check all entity stamps (detects inserts, updates, and deletes)
+      Object.entries(stamps).forEach(([key, stampVal]) => {
+        if (stampVal === null || stampVal === undefined) return;
+        const prev = this.lastStamps[key];
+        if (prev !== undefined && prev !== stampVal) {
+          const mapped = STAMP_TO_EVENTS[key];
+          if (mapped) {
+            mapped.forEach((evt) => changedEvents.add(evt));
+          }
+        }
+        this.lastStamps[key] = stampVal;
+      });
+
+      // Legacy fallback checks
       if (latest_booking_time && latest_booking_time !== this.lastState.bookingTime) {
         this.lastState.bookingTime = latest_booking_time;
-        this._dispatchLocal('booking_updated', { source: 'pulse' });
+        changedEvents.add('booking_updated');
       }
-
       if (latest_review_time && latest_review_time !== this.lastState.reviewTime) {
         this.lastState.reviewTime = latest_review_time;
-        this._dispatchLocal('review_updated', { source: 'pulse' });
+        changedEvents.add('review_updated');
       }
-
       if (latest_business_time && latest_business_time !== this.lastState.businessTime) {
         this.lastState.businessTime = latest_business_time;
-        this._dispatchLocal('business_updated', { source: 'pulse' });
+        changedEvents.add('business_updated');
       }
 
       if (typeof unread_notifications === 'number' && unread_notifications !== this.lastState.unread) {
         const prev = this.lastState.unread;
         this.lastState.unread = unread_notifications;
-        this._dispatchLocal('notification_received', {
+        changedEvents.add('notification_received');
+        notificationPayload = {
           unreadCount: unread_notifications,
           isNew: unread_notifications > (prev || 0),
+          source: 'pulse',
+        };
+      }
+
+      if (changedEvents.size > 0) {
+        clearApiGetCache();
+        changedEvents.add('data_updated');
+        changedEvents.forEach((evt) => {
+          this._dispatchLocal(
+            evt,
+            evt === 'notification_received' && notificationPayload
+              ? notificationPayload
+              : { source: 'pulse' }
+          );
         });
       }
     } catch {
@@ -179,6 +302,7 @@ class RealtimeHub {
   }
 
   emit(event, data = {}) {
+    clearApiGetCache();
     this._dispatchLocal(event, data);
 
     if (this.channel) {

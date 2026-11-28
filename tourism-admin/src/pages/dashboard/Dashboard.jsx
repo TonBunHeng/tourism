@@ -29,9 +29,9 @@ export default function Dashboard() {
 
   const fetchStats = async (range = timeRange) => {
     const existing = cache[range] || getPageCache('dashboard_stats_' + range);
-    if (!existing) {
+    if (!existing && !dashboardData) {
       setIsLoading(true);
-    } else {
+    } else if (!dashboardData && existing) {
       setDashboardData(existing);
     }
     try {
@@ -58,8 +58,19 @@ export default function Dashboard() {
   // Real-Time Background Synchronization
   useRealtimeSync(
     () => fetchStats(timeRange),
-    6000,
-    ['booking_updated', 'review_updated', 'business_updated', 'notification_received']
+    15000,
+    [
+      'booking_updated',
+      'review_updated',
+      'business_updated',
+      'place_updated',
+      'tour_updated',
+      'event_updated',
+      'category_updated',
+      'user_updated',
+      'payment_updated',
+      'notification_received',
+    ]
   );
 
   const role = authService.getCurrentUser()?.role;

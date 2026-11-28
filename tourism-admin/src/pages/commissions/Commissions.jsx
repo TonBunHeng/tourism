@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import commissionService from '../../services/commissionService';
 import { useAlert } from '../../context/AlertContext';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Commissions() {
   const { showSuccess, showError } = useAlert();
@@ -32,9 +33,9 @@ export default function Commissions() {
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchCommissions = useCallback(async (isManual = false) => {
+  const fetchCommissions = useCallback(async (isManual = false, isSilent = false) => {
     if (isManual) setIsRefreshing(true);
-    else setLoading(true);
+    else if (!isSilent) setLoading(true);
 
     try {
       const res = await commissionService.getCommissions();
@@ -52,6 +53,12 @@ export default function Commissions() {
   useEffect(() => {
     fetchCommissions();
   }, [fetchCommissions]);
+
+  useRealtimeSync(
+    () => fetchCommissions(false, true),
+    15000,
+    ['commission_updated']
+  );
 
   // Statistics calculation
   const statsList = useMemo(() => {

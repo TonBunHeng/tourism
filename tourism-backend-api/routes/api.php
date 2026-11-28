@@ -614,6 +614,9 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
     Route::delete('/favorites/{placeId}', [FavoriteController::class, 'destroy']);
     Route::patch('/favorites/{id}/toggle-visited', [FavoriteController::class, 'toggleVisited']);
 
+    // Shared UI Appearance & Branding Settings (Accessible to all authenticated Admin/Staff roles)
+    Route::get('/settings/appearance', [SystemSettingController::class, 'appearance']);
+
     // Deletion Requests Submission (Super Admin, Admin, and Content Editor can submit)
     Route::post('/deletion-requests', [DeletionRequestController::class, 'store']);
 
@@ -760,6 +763,7 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
 
         // Security Alerts Management
         Route::get('/security-alerts', [SecurityAlertController::class, 'index']);
+        Route::get('/security-alerts/analytics', [SecurityAlertController::class, 'analytics']);
         Route::get('/security-alerts/export', [SecurityAlertController::class, 'exportData']);
         Route::get('/security-alerts/login-attempts', [SecurityAlertController::class, 'loginAttempts']);
         Route::delete('/security-alerts/login-attempts/{id}', [SecurityAlertController::class, 'destroyLoginAttempt']);

@@ -15,6 +15,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useSearch } from "../../context/SearchContext";
 import { useLanguage } from "../../i18n";
 import { getPageCache, setPageCache } from "../../utils/pageCache";
+import useRealtimeSync from "../../hooks/useRealtimeSync";
 
 export default function Categories() {
   const location = useLocation();
@@ -85,6 +86,12 @@ export default function Categories() {
   useEffect(() => {
     loadCategories();
   }, [loadCategories]);
+
+  useRealtimeSync(
+    loadCategories,
+    15000,
+    ['category_updated', 'place_updated']
+  );
 
   const handleStatusChange = (val) => { setStatusFilter(val); setCurrentPage(1); };
 

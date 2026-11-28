@@ -59,7 +59,7 @@ export function getTravelPortalBaseUrl() {
 }
 
 const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-const API_BASE_URL = resolveBackendHost(RAW_API_URL, '8000');
+export const API_BASE_URL = resolveBackendHost(RAW_API_URL, '8000');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -187,13 +187,23 @@ api.interceptors.response.use(
   }
 );
 
-// Fast in-memory cache for GET requests to make page transitions instant
+// Short-lived in-memory dedup/cache for GET requests (1.5s) to coalesce mount bursts without serving stale data
 const apiGetCache = new Map();
-const CACHE_TTL_MS = 60 * 1000; // 60 seconds
+const CACHE_TTL_MS = 1500;
+
+export const clearApiGetCache = () => {
+  apiGetCache.clear();
+};
 
 export const clearApiCache = () => {
   apiGetCache.clear();
   clearPageCache();
+};
+
+const emitApiMutated = (method, url) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('angkorverses:api-mutated', { detail: { method, url } }));
+  }
 };
 
 const originalGet = api.get.bind(api);
@@ -236,25 +246,41 @@ api.get = function (url, config = {}) {
   return inFlightPromise;
 };
 
-// Any mutation invalidates cache to ensure fresh data
-api.post = function (...args) {
+// Any mutation invalidates cache and notifies realtime listeners
+api.post = function (url, ...args) {
   clearApiCache();
-  return originalPost(...args);
+  return originalPost(url, ...args).then((res) => {
+    clearApiGetCache();
+    emitApiMutated('POST', url);
+    return res;
+  });
 };
 
-api.put = function (...args) {
+api.put = function (url, ...args) {
   clearApiCache();
-  return originalPut(...args);
+  return originalPut(url, ...args).then((res) => {
+    clearApiGetCache();
+    emitApiMutated('PUT', url);
+    return res;
+  });
 };
 
-api.patch = function (...args) {
+api.patch = function (url, ...args) {
   clearApiCache();
-  return originalPatch(...args);
+  return originalPatch(url, ...args).then((res) => {
+    clearApiGetCache();
+    emitApiMutated('PATCH', url);
+    return res;
+  });
 };
 
-api.delete = function (...args) {
+api.delete = function (url, ...args) {
   clearApiCache();
-  return originalDelete(...args);
+  return originalDelete(url, ...args).then((res) => {
+    clearApiGetCache();
+    emitApiMutated('DELETE', url);
+    return res;
+  });
 };
 
 export default api;

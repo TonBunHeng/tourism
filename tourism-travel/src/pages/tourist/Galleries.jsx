@@ -14,6 +14,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -28,8 +29,8 @@ export default function Galleries() {
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0, per_page: 9 });
   const [isLoading, setIsLoading] = useState(true);
 
-  const loadGalleries = useCallback(() => {
-    setIsLoading(true);
+  const loadGalleries = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     travelService.getGalleries({ page: currentPage, per_page: ITEMS_PER_PAGE })
       .then((res) => {
         if (res?.success) {
@@ -41,22 +42,38 @@ export default function Galleries() {
             total: res.meta?.total || 0,
             per_page: res.meta?.per_page || ITEMS_PER_PAGE,
           });
-        } else {
+        } else if (!isSilent) {
           setGalleries([]);
         }
       })
       .catch((err) => {
         console.error('Failed to load gallery from API:', err);
-        setGalleries([]);
+        if (!isSilent) setGalleries([]);
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
   }, [currentPage]);
 
   useEffect(() => {
-    loadGalleries();
+    loadGalleries(false);
   }, [loadGalleries]);
+
+  useRealtimeSync(
+    () => {
+      loadGalleries(true);
+      if (activePhoto?.id) {
+        travelService.getGalleryComments(activePhoto.id).then((res) => {
+          if (res?.success) {
+            const cList = res.data?.comments || res.data || [];
+            setPhotoComments(Array.isArray(cList) ? cList : []);
+          }
+        }).catch(() => {});
+      }
+    },
+    15000,
+    ['gallery_updated']
+  );
 
   const handleToggleLike = async (photoId, e) => {
     if (e) e.stopPropagation();

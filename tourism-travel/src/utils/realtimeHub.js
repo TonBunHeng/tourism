@@ -1,11 +1,73 @@
-import api, { ROOT_API_URL } from '../services/api';
+import { ROOT_API_URL } from '../services/api';
+
+const STAMP_TO_EVENTS = {
+  bookings: ['booking_updated'],
+  owner_bookings: ['booking_updated'],
+  user_bookings: ['booking_updated'],
+  reviews: ['review_updated'],
+  businesses: ['business_updated'],
+  places: ['place_updated'],
+  tours: ['tour_updated'],
+  guides: ['guide_updated'],
+  events: ['event_updated'],
+  categories: ['category_updated'],
+  provinces: ['province_updated'],
+  galleries: ['gallery_updated'],
+  favorites: ['favorite_updated'],
+  trips: ['trip_updated'],
+  users: ['user_updated', 'guide_updated'],
+  user_self: ['user_updated'],
+  payments: ['payment_updated'],
+  payouts: ['payout_updated'],
+  refunds: ['refund_updated'],
+  commissions: ['commission_updated'],
+  deletion_requests: ['deletion_request_updated'],
+  settings: ['settings_updated'],
+  notifications: ['notification_received'],
+  achievements: ['achievement_updated'],
+};
+
+function inferEventsFromUrl(url = '') {
+  const path = String(url).toLowerCase();
+  const events = new Set(['data_updated']);
+
+  if (path.includes('booking')) events.add('booking_updated');
+  if (path.includes('review')) events.add('review_updated');
+  if (path.includes('business') || path.includes('service') || path.includes('promotion') || path.includes('hours') || path.includes('staff') || path.includes('image')) {
+    events.add('business_updated');
+  }
+  if (path.includes('place')) events.add('place_updated');
+  if (path.includes('tour')) events.add('tour_updated');
+  if (path.includes('guide')) events.add('guide_updated');
+  if (path.includes('event')) events.add('event_updated');
+  if (path.includes('categor')) events.add('category_updated');
+  if (path.includes('province')) events.add('province_updated');
+  if (path.includes('galler')) events.add('gallery_updated');
+  if (path.includes('favorite')) events.add('favorite_updated');
+  if (path.includes('trip')) events.add('trip_updated');
+  if (path.includes('user') || path.includes('profile')) events.add('user_updated');
+  if (path.includes('payment')) {
+    events.add('payment_updated');
+    events.add('booking_updated');
+  }
+  if (path.includes('payout')) events.add('payout_updated');
+  if (path.includes('refund')) {
+    events.add('refund_updated');
+    events.add('booking_updated');
+  }
+  if (path.includes('achievement')) events.add('achievement_updated');
+  if (path.includes('setting')) events.add('settings_updated');
+  if (path.includes('notification')) events.add('notification_received');
+
+  return Array.from(events);
+}
 
 /**
  * High-performance, multi-device Real-Time Sync Hub for AngkorVerses.
  * Uses:
- * 1. Fast background pulse polling against /api/sync/pulse (every 4-5s on active tab)
+ * 1. Fast background pulse polling against /api/sync/pulse (every 3.5s on active tab)
  * 2. Cross-tab BroadcastChannel & localStorage sync
- * 3. Immediate sync on window focus and visibility change
+ * 3. Immediate sync on window focus, visibility change, and local API mutations
  * 4. In-memory event bus for instant optimistic updates
  */
 class RealtimeHub {
@@ -14,6 +76,9 @@ class RealtimeHub {
     this.channel = null;
     this.pulseTimer = null;
     this.isPolling = false;
+    this.hasInitialized = false;
+    this.lastToken = null;
+    this.lastStamps = {};
     this.lastState = {
       unread: null,
       bookingTime: null,
@@ -38,7 +103,6 @@ class RealtimeHub {
         console.warn('BroadcastChannel not supported, using fallback:', err);
       }
 
-      // Storage event fallback across tabs in private/restricted modes
       window.addEventListener('storage', (e) => {
         if (e.key === 'angkorverses_realtime_event' && e.newValue) {
           try {
@@ -52,7 +116,15 @@ class RealtimeHub {
         }
       });
 
-      // Immediate pulse when user switches back to this tab
+      window.addEventListener('angkorverses:api-mutated', (e) => {
+        const url = e?.detail?.url || '';
+        const events = inferEventsFromUrl(url);
+        events.forEach((evt) => {
+          this.emit(evt, { source: 'mutation', url });
+        });
+        setTimeout(() => this.checkPulse(), 300);
+      });
+
       const handleActive = () => {
         if (!document.hidden) {
           this.checkPulse();
@@ -61,12 +133,11 @@ class RealtimeHub {
       window.addEventListener('focus', handleActive);
       document.addEventListener('visibilitychange', handleActive);
 
-      // Start automatic pulse polling
-      this.startPulse(4500);
+      this.startPulse(3500);
     }
   }
 
-  startPulse(intervalMs = 4500) {
+  startPulse(intervalMs = 3500) {
     if (this.pulseTimer) clearInterval(this.pulseTimer);
     this.pulseTimer = setInterval(() => {
       if (typeof document !== 'undefined' && !document.hidden) {
@@ -81,10 +152,16 @@ class RealtimeHub {
 
     try {
       const pulseUrl = `${ROOT_API_URL}/sync/pulse`;
-      const token = localStorage.getItem('auth_token') || localStorage.getItem('token');
-      const headers = { 'Accept': 'application/json' };
+      const token = localStorage.getItem('auth_token') || localStorage.getItem('token') || '';
+      if (token !== this.lastToken) {
+        this.lastToken = token;
+        this.hasInitialized = false;
+        this.lastStamps = {};
+      }
+
+      const headers = { Accept: 'application/json' };
       if (token && token !== 'undefined' && token !== 'null') {
-        headers['Authorization'] = `Bearer ${token}`;
+        headers.Authorization = `Bearer ${token}`;
       }
 
       const res = await fetch(pulseUrl, {
@@ -104,22 +181,38 @@ class RealtimeHub {
         user_latest_booking_time,
         latest_review_time,
         latest_business_time,
+        stamps = {},
       } = json;
 
-      // First run: just initialize state
-      if (this.lastState.bookingTime === null) {
+      if (!this.hasInitialized) {
+        this.hasInitialized = true;
+        this.lastStamps = { ...stamps };
         this.lastState = {
           unread: unread_notifications,
-          bookingTime: latest_booking_time,
-          ownerBookingTime: owner_latest_booking_time,
-          userBookingTime: user_latest_booking_time,
-          reviewTime: latest_review_time,
-          businessTime: latest_business_time,
+          bookingTime: latest_booking_time ?? null,
+          ownerBookingTime: owner_latest_booking_time ?? null,
+          userBookingTime: user_latest_booking_time ?? null,
+          reviewTime: latest_review_time ?? null,
+          businessTime: latest_business_time ?? null,
         };
         return;
       }
 
-      // Check if any booking changed
+      const changedEvents = new Set();
+      let notificationPayload = null;
+
+      Object.entries(stamps).forEach(([key, stampVal]) => {
+        if (stampVal === null || stampVal === undefined) return;
+        const prev = this.lastStamps[key];
+        if (prev !== undefined && prev !== stampVal) {
+          const mapped = STAMP_TO_EVENTS[key];
+          if (mapped) {
+            mapped.forEach((evt) => changedEvents.add(evt));
+          }
+        }
+        this.lastStamps[key] = stampVal;
+      });
+
       const bookingChanged =
         (latest_booking_time && latest_booking_time !== this.lastState.bookingTime) ||
         (owner_latest_booking_time && owner_latest_booking_time !== this.lastState.ownerBookingTime) ||
@@ -129,28 +222,39 @@ class RealtimeHub {
         this.lastState.bookingTime = latest_booking_time;
         this.lastState.ownerBookingTime = owner_latest_booking_time;
         this.lastState.userBookingTime = user_latest_booking_time;
-        this._dispatchLocal('booking_updated', { source: 'pulse' });
+        changedEvents.add('booking_updated');
       }
 
-      // Check if any review changed
       if (latest_review_time && latest_review_time !== this.lastState.reviewTime) {
         this.lastState.reviewTime = latest_review_time;
-        this._dispatchLocal('review_updated', { source: 'pulse' });
+        changedEvents.add('review_updated');
       }
 
-      // Check if any business changed
       if (latest_business_time && latest_business_time !== this.lastState.businessTime) {
         this.lastState.businessTime = latest_business_time;
-        this._dispatchLocal('business_updated', { source: 'pulse' });
+        changedEvents.add('business_updated');
       }
 
-      // Check if unread notifications changed
       if (typeof unread_notifications === 'number' && unread_notifications !== this.lastState.unread) {
         const prev = this.lastState.unread;
         this.lastState.unread = unread_notifications;
-        this._dispatchLocal('notification_received', {
+        changedEvents.add('notification_received');
+        notificationPayload = {
           unreadCount: unread_notifications,
           isNew: unread_notifications > (prev || 0),
+          source: 'pulse',
+        };
+      }
+
+      if (changedEvents.size > 0) {
+        changedEvents.add('data_updated');
+        changedEvents.forEach((evt) => {
+          this._dispatchLocal(
+            evt,
+            evt === 'notification_received' && notificationPayload
+              ? notificationPayload
+              : { source: 'pulse' }
+          );
         });
       }
     } catch {

@@ -20,6 +20,7 @@ import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
 import { setPageTitle } from '../../utils/PagesTitle';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Payouts() {
   const { showSuccess, showError } = useAlert();
@@ -42,9 +43,9 @@ export default function Payouts() {
     setPageTitle('Finances & Business Payouts');
   }, []);
 
-  const fetchData = useCallback(async (isManual = false) => {
+  const fetchData = useCallback(async (isManual = false, isSilent = false) => {
     if (isManual) setIsRefreshing(true);
-    else setIsLoading(true);
+    else if (!isSilent) setIsLoading(true);
     try {
       const [finRes, payRes] = await Promise.allSettled([
         businessOwnerService.getFinances(),
@@ -68,6 +69,12 @@ export default function Payouts() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useRealtimeSync(
+    () => fetchData(false, true),
+    15000,
+    ['payout_updated', 'payment_updated', 'booking_updated']
+  );
 
   const availableBalance = Number(finances?.balance?.available_balance || finances?.available_balance || 0);
 

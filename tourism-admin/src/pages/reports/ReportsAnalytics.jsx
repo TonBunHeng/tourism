@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ArrowLeft,
   FileText,
@@ -49,6 +49,7 @@ import payoutService from '../../services/payoutService';
 import reportService from '../../services/reportService';
 import { getPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
   const { t } = useLanguage();
@@ -268,8 +269,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
     }
   }, [initialDatasets]);
 
-  // Fetch server analytics
-  useEffect(() => {
+  const fetchServerAnalytics = useCallback(() => {
     reportService.getAnalytics({
       timeframe: timeframe.toLowerCase(),
       range: timeframe.toLowerCase(),
@@ -285,6 +285,17 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
         console.warn('Could not fetch server reports analytics:', e);
       });
   }, [timeframe, selectedDataset, statusFilter]);
+
+  // Fetch server analytics
+  useEffect(() => {
+    fetchServerAnalytics();
+  }, [fetchServerAnalytics]);
+
+  useRealtimeSync(
+    fetchServerAnalytics,
+    25000,
+    ['booking_updated', 'payment_updated', 'payout_updated', 'place_updated', 'event_updated', 'user_updated', 'review_updated', 'category_updated']
+  );
 
   const payments = useMemo(() => (Array.isArray(datasets.payments) ? datasets.payments : []), [datasets.payments]);
   const payouts = useMemo(() => (Array.isArray(datasets.payouts) ? datasets.payouts : []), [datasets.payouts]);

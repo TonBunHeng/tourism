@@ -99,6 +99,45 @@ businessApi.interceptors.response.use(
   }
 );
 
+const emitBusinessMutated = (method, url) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('angkorverses:api-mutated', { detail: { method, url } }));
+  }
+};
+
+const origBizPost = businessApi.post.bind(businessApi);
+const origBizPut = businessApi.put.bind(businessApi);
+const origBizPatch = businessApi.patch.bind(businessApi);
+const origBizDelete = businessApi.delete.bind(businessApi);
+
+businessApi.post = function (url, ...args) {
+  return origBizPost(url, ...args).then((res) => {
+    emitBusinessMutated('POST', url);
+    return res;
+  });
+};
+
+businessApi.put = function (url, ...args) {
+  return origBizPut(url, ...args).then((res) => {
+    emitBusinessMutated('PUT', url);
+    return res;
+  });
+};
+
+businessApi.patch = function (url, ...args) {
+  return origBizPatch(url, ...args).then((res) => {
+    emitBusinessMutated('PATCH', url);
+    return res;
+  });
+};
+
+businessApi.delete = function (url, ...args) {
+  return origBizDelete(url, ...args).then((res) => {
+    emitBusinessMutated('DELETE', url);
+    return res;
+  });
+};
+
 export const businessOwnerService = {
   // Business Profile & Overview
   async getProfile() {

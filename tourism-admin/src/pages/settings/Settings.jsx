@@ -37,6 +37,7 @@ import settingService from "../../services/settingService";
 import { useAlert } from "../../context/AlertContext";
 import { useSearch } from "../../context/SearchContext";
 import { useLanguage } from "../../i18n";
+import useRealtimeSync from "../../hooks/useRealtimeSync";
 
 const KEY_GROUP_MAP = {
   // General
@@ -329,7 +330,9 @@ export default function Settings() {
           }
         });
 
-        loaded.theme = getInitialTheme();
+        if (localStorage.getItem('theme') !== null) {
+          loaded.theme = getInitialTheme();
+        }
         try {
           const savedExpanded = localStorage.getItem('sidebar_expanded');
           if (savedExpanded !== null) {
@@ -341,10 +344,11 @@ export default function Settings() {
             loaded.compactSidebar = getInitialCompactSidebar();
           }
         } catch {
-          loaded.compactSidebar = getInitialCompactSidebar();
+          // Keep loaded.compactSidebar from backend
         }
         applyTheme(loaded.theme);
         applySidebarStyle(loaded.sidebarStyle);
+        applyCompactSidebar(loaded.compactSidebar);
         applyFontSize(loaded.fontSize);
         applyFontFamily(loaded.fontFamily);
         applyBranding({
@@ -380,6 +384,12 @@ export default function Settings() {
       isMounted = false;
     };
   }, [defaultSettings]);
+
+  useRealtimeSync(
+    () => loadSettingsData(true),
+    20000,
+    ['settings_updated']
+  );
 
   const handleRefresh = async () => {
     setIsRefreshing(true);

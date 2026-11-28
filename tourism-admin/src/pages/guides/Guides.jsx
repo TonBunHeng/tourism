@@ -15,6 +15,7 @@ import { useSearch } from '../../context/SearchContext';
 import { useLanguage } from '../../i18n';
 import { getStatusColor } from '../../utils/StatusUtils';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const PROVINCE_KEYS = {
   'Siem Reap & Angkor': 'provSiemReap',
@@ -70,8 +71,8 @@ export default function Guides() {
 
   const languagesList = ['All', 'Khmer', 'English', 'French', 'Japanese', 'Chinese (Mandarin)', 'German'];
 
-  const fetchGuides = useCallback(async () => {
-    setIsRefreshing(true);
+  const fetchGuides = useCallback(async (isSilent = false) => {
+    if (!isSilent) setIsRefreshing(true);
     try {
       const res = await guideService.getGuides({ per_page: 100 });
       const data = res?.data?.data?.guides || res?.data?.guides || res?.data?.data || res?.data || [];
@@ -98,6 +99,12 @@ export default function Guides() {
   useEffect(() => {
     fetchGuides();
   }, [fetchGuides]);
+
+  useRealtimeSync(
+    () => fetchGuides(true),
+    15000,
+    ['guide_updated', 'user_updated']
+  );
 
   const regionsList = useMemo(() => {
     const set = new Set(guides.map(g => g.province).filter(Boolean));

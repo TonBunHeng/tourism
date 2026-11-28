@@ -6,6 +6,7 @@ import BusinessFooter from '../components/layout/BusinessFooter';
 import { SearchProvider } from '../context/SearchContext';
 import businessOwnerService from '../services/businessOwnerService';
 import { setPageTitle } from '../utils/PagesTitle';
+import useRealtimeSync from '../hooks/useRealtimeSync';
 
 export default function BusinessOwnerLayout() {
   const location = useLocation();
@@ -54,6 +55,12 @@ export default function BusinessOwnerLayout() {
   useEffect(() => {
     refreshBusinesses();
   }, [refreshBusinesses]);
+
+  useRealtimeSync(
+    () => refreshBusinesses(),
+    15000,
+    ['business_updated']
+  );
 
   const handleSelectBusiness = (biz) => {
     setSelectedBusiness(biz);

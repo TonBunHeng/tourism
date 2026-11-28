@@ -20,6 +20,7 @@ import notificationService from '../../services/notificationService';
 import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner, { CircularSpinner } from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const resolveNotificationLink = (link) => {
   if (typeof link !== 'string' || !link.startsWith('/')) return '/notifications';
@@ -41,9 +42,9 @@ export default function Notifications() {
   const [selectedStatus, setSelectedStatus] = useState('all'); // 'all', 'unread', 'read'
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  const fetchNotifications = useCallback(async (quiet = false) => {
-    if (!quiet) setIsLoading(true);
-    else setIsRefreshing(true);
+  const fetchNotifications = useCallback(async (quiet = false, silentSync = false) => {
+    if (!quiet && !silentSync) setIsLoading(true);
+    else if (quiet && !silentSync) setIsRefreshing(true);
 
     try {
       const res = await notificationService.getNotifications({
@@ -85,6 +86,12 @@ export default function Notifications() {
   useEffect(() => {
     fetchNotifications();
   }, [fetchNotifications]);
+
+  useRealtimeSync(
+    () => fetchNotifications(true, true),
+    10000,
+    ['notification_received', 'booking_updated']
+  );
 
   const handleMarkAsRead = async (id) => {
     try {

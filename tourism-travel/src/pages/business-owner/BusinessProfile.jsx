@@ -21,6 +21,7 @@ import businessOwnerService from '../../services/businessOwnerService';
 import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner, { CircularSpinner } from '../../components/common/LoadingSpinner';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function BusinessProfile() {
   const { selectedBusiness, refreshBusinesses } = useOutletContext();
@@ -101,6 +102,26 @@ export default function BusinessProfile() {
       loadBusinessDetails(selectedBusiness.id);
     }
   }, [selectedBusiness?.id]);
+
+  useRealtimeSync(
+    () => {
+      if (!activeBusinessId || isSaving) return;
+      businessOwnerService.getBusiness(activeBusinessId).then((res) => {
+        if (res?.success) {
+          const b = res.data?.business || res.data;
+          setVerificationStatus(b.verification_status || 'pending');
+        }
+      }).catch(() => {});
+      businessOwnerService.getImages(activeBusinessId).then((res) => {
+        if (res?.success) {
+          const list = res.data?.images || res.data || [];
+          setImages(Array.isArray(list) ? list : []);
+        }
+      }).catch(() => {});
+    },
+    15000,
+    ['business_updated']
+  );
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();

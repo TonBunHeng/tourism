@@ -23,6 +23,7 @@ import paymentService from '../../services/paymentService';
 import SimplePagination from '../../components/common/SimplePagination';
 import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Payments() {
   const { showError } = useAlert();
@@ -46,9 +47,9 @@ export default function Payments() {
 
   const activeSearch = globalSearch || localSearch;
 
-  const fetchPayments = useCallback(async (isManual = false) => {
+  const fetchPayments = useCallback(async (isManual = false, isSilent = false) => {
     if (isManual) setIsRefreshing(true);
-    else setLoading(true);
+    else if (!isSilent) setLoading(true);
 
     try {
       const [payRes, finRes] = await Promise.allSettled([
@@ -75,6 +76,12 @@ export default function Payments() {
   useEffect(() => {
     fetchPayments();
   }, [fetchPayments]);
+
+  useRealtimeSync(
+    () => fetchPayments(false, true),
+    15000,
+    ['payment_updated', 'booking_updated', 'refund_updated']
+  );
 
   const handleCopyCode = (code) => {
     if (!code) return;

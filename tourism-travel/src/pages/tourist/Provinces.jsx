@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Globe } from 'lucide-react';
 import travelService from '../../services/travelService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Provinces() {
   const [provinces, setProvinces] = useState([]);
@@ -13,30 +14,36 @@ export default function Provinces() {
 
   const ITEMS_PER_PAGE = 9;
 
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
+  const loadProvinces = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
 
     travelService.getProvinces()
       .then((res) => {
-        if (!isMounted) return;
         if (res?.success) {
           const raw = res.data?.provinces || res.data?.data || res.data || [];
           setProvinces(Array.isArray(raw) ? raw : []);
-        } else {
+        } else if (!isSilent) {
           setProvinces([]);
         }
       })
       .catch((err) => {
         console.error('Failed to load provinces from API:', err);
-        setProvinces([]);
+        if (!isSilent) setProvinces([]);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-
-    return () => { isMounted = false; };
   }, []);
+
+  useEffect(() => {
+    loadProvinces(false);
+  }, [loadProvinces]);
+
+  useRealtimeSync(
+    () => loadProvinces(true),
+    15000,
+    ['province_updated', 'place_updated']
+  );
 
   const totalPages = Math.ceil(provinces.length / ITEMS_PER_PAGE);
   const paginatedProvinces = provinces.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);

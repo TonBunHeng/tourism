@@ -19,6 +19,7 @@ import authService from '../../services/authService';
 import travelService from '../../services/travelService';
 import GoogleButton, { GoogleIcon } from '../../components/common/GoogleButton';
 import { CircularSpinner } from '../../components/common/LoadingSpinner';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Profile() {
   const { user, refreshUser, logout } = useAuth();
@@ -49,6 +50,16 @@ export default function Profile() {
       setBio(user.bio || '');
     }
   }, [user]);
+
+  useRealtimeSync(
+    () => {
+      if (!isUpdatingProfile) {
+        refreshUser?.();
+      }
+    },
+    20000,
+    ['user_updated']
+  );
 
   const handleProfileSubmit = async (e) => {
     e.preventDefault();

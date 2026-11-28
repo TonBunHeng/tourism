@@ -174,4 +174,43 @@ api.interceptors.response.use(
   }
 );
 
+const emitApiMutated = (method, url) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('angkorverses:api-mutated', { detail: { method, url } }));
+  }
+};
+
+const origPost = api.post.bind(api);
+const origPut = api.put.bind(api);
+const origPatch = api.patch.bind(api);
+const origDelete = api.delete.bind(api);
+
+api.post = function (url, ...args) {
+  return origPost(url, ...args).then((res) => {
+    emitApiMutated('POST', url);
+    return res;
+  });
+};
+
+api.put = function (url, ...args) {
+  return origPut(url, ...args).then((res) => {
+    emitApiMutated('PUT', url);
+    return res;
+  });
+};
+
+api.patch = function (url, ...args) {
+  return origPatch(url, ...args).then((res) => {
+    emitApiMutated('PATCH', url);
+    return res;
+  });
+};
+
+api.delete = function (url, ...args) {
+  return origDelete(url, ...args).then((res) => {
+    emitApiMutated('DELETE', url);
+    return res;
+  });
+};
+
 export default api;

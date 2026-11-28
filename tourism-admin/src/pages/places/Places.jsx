@@ -15,6 +15,7 @@ import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import { useLanguage } from '../../i18n';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Places() {
   const location = useLocation();
@@ -140,6 +141,15 @@ export default function Places() {
   useEffect(() => {
     loadPlaces();
   }, [loadPlaces]);
+
+  useRealtimeSync(
+    () => {
+      loadPlaces();
+      loadCategories();
+    },
+    15000,
+    ['place_updated', 'category_updated', 'province_updated', 'review_updated']
+  );
 
   const handleCategoryChange = (val) => {
     setSelectedCategory(val);

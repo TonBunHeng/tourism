@@ -15,6 +15,7 @@ import { useAlert } from "../../context/AlertContext";
 import { useSearch } from "../../context/SearchContext";
 import { getPageCache, setPageCache, clearPageCache } from "../../utils/pageCache";
 import { useLanguage } from "../../i18n";
+import useRealtimeSync from "../../hooks/useRealtimeSync";
 
 export default function Gallery() {
   const { t } = useLanguage();
@@ -130,6 +131,15 @@ export default function Gallery() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadMedia();
   }, [loadMedia]);
+
+  useRealtimeSync(
+    () => {
+      loadMedia();
+      loadCategories();
+    },
+    15000,
+    ['gallery_updated', 'category_updated']
+  );
 
   const handleCategoryChange = (val) => { setSelectedCategory(val); setCurrentPage(1); };
   const handleTypeChange = (val) => { setSelectedType(val); setCurrentPage(1); };

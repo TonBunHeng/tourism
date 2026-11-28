@@ -44,11 +44,20 @@ export const isDarkTheme = (theme) => {
   return false;
 };
 
+const hasStoredKey = (key) => {
+  try {
+    return typeof window !== 'undefined' && window.localStorage && localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Apply selected theme to HTML document element, update localStorage, and notify listeners.
  * @param {'light' | 'dark' | 'system'} theme 
+ * @param {{ persist?: boolean }} [options]
  */
-export const applyTheme = (theme) => {
+export const applyTheme = (theme, { persist = true } = {}) => {
   if (typeof window === 'undefined') return;
 
   const root = document.documentElement;
@@ -60,10 +69,12 @@ export const applyTheme = (theme) => {
     root.classList.remove('dark');
   }
 
-  try {
-    localStorage.setItem('theme', theme);
-  } catch (e) {
-    console.error('Failed to save theme in localStorage', e);
+  if (persist) {
+    try {
+      localStorage.setItem('theme', theme);
+    } catch (e) {
+      console.error('Failed to save theme in localStorage', e);
+    }
   }
 
   window.dispatchEvent(
@@ -114,17 +125,20 @@ export const getInitialSidebarStyle = () => {
 /**
  * Apply sidebar style by updating document attribute, localStorage, and event listeners.
  * @param {'modern' | 'light' | 'brand'} style 
+ * @param {{ persist?: boolean }} [options]
  */
-export const applySidebarStyle = (style) => {
+export const applySidebarStyle = (style, { persist = true } = {}) => {
   if (typeof window === 'undefined') return;
 
   const validStyle = ['modern', 'light', 'brand'].includes(style) ? style : 'light';
   document.documentElement.setAttribute('data-sidebar-style', validStyle);
 
-  try {
-    localStorage.setItem('sidebar_style', validStyle);
-  } catch (e) {
-    console.error('Failed to save sidebar_style in localStorage', e);
+  if (persist) {
+    try {
+      localStorage.setItem('sidebar_style', validStyle);
+    } catch (e) {
+      console.error('Failed to save sidebar_style in localStorage', e);
+    }
   }
 
   window.dispatchEvent(
@@ -157,17 +171,20 @@ export const getInitialCompactSidebar = () => {
 /**
  * Apply compact sidebar setting (immediately toggles compact mode & sets default startup state).
  * @param {boolean} isCompact 
+ * @param {{ persist?: boolean }} [options]
  */
-export const applyCompactSidebar = (isCompact) => {
+export const applyCompactSidebar = (isCompact, { persist = true } = {}) => {
   if (typeof window === 'undefined') return;
 
   const compact = Boolean(isCompact);
-  try {
-    localStorage.setItem('compact_sidebar', String(compact));
-    // Also sync sidebar_expanded (compact means collapsed: isExpanded = false)
-    localStorage.setItem('sidebar_expanded', JSON.stringify(!compact));
-  } catch (e) {
-    console.error('Failed to save compact_sidebar in localStorage', e);
+  if (persist) {
+    try {
+      localStorage.setItem('compact_sidebar', String(compact));
+      // Also sync sidebar_expanded (compact means collapsed: isExpanded = false)
+      localStorage.setItem('sidebar_expanded', JSON.stringify(!compact));
+    } catch (e) {
+      console.error('Failed to save compact_sidebar in localStorage', e);
+    }
   }
 
   window.dispatchEvent(
@@ -210,8 +227,9 @@ export const getInitialFontSize = () => {
  * Medium: 16px (standard default layout)
  * Large: 18px (high legibility layout)
  * @param {'small' | 'medium' | 'large'} size 
+ * @param {{ persist?: boolean }} [options]
  */
-export const applyFontSize = (size) => {
+export const applyFontSize = (size, { persist = true } = {}) => {
   if (typeof window === 'undefined') return;
 
   const validSize = ['small', 'medium', 'large'].includes(size) ? size : 'medium';
@@ -225,10 +243,12 @@ export const applyFontSize = (size) => {
   root.setAttribute('data-font-size', validSize);
   root.style.fontSize = sizeMap[validSize];
 
-  try {
-    localStorage.setItem('font_size', validSize);
-  } catch (e) {
-    console.error('Failed to save font_size in localStorage', e);
+  if (persist) {
+    try {
+      localStorage.setItem('font_size', validSize);
+    } catch (e) {
+      console.error('Failed to save font_size in localStorage', e);
+    }
   }
 
   window.dispatchEvent(
@@ -262,18 +282,21 @@ export const getInitialFontFamily = () => {
 /**
  * Apply font family by updating document attribute, CSS variable, and localStorage.
  * @param {'inter' | 'jakarta' | 'outfit' | 'roboto'} family 
+ * @param {{ persist?: boolean }} [options]
  */
-export const applyFontFamily = (family) => {
+export const applyFontFamily = (family, { persist = true } = {}) => {
   if (typeof window === 'undefined') return;
 
   const validFamily = ['inter', 'jakarta', 'outfit', 'roboto'].includes(family) ? family : 'inter';
   const root = document.documentElement;
   root.setAttribute('data-font-family', validFamily);
 
-  try {
-    localStorage.setItem('font_family', validFamily);
-  } catch (e) {
-    console.error('Failed to save font_family in localStorage', e);
+  if (persist) {
+    try {
+      localStorage.setItem('font_family', validFamily);
+    } catch (e) {
+      console.error('Failed to save font_family in localStorage', e);
+    }
   }
 
   window.dispatchEvent(
@@ -303,31 +326,29 @@ let systemThemeCleanup = null;
 export const initAppearance = () => {
   if (typeof window === 'undefined') return;
 
-  // 1. Theme
+  // 1. Theme (preserve unset localStorage so server sync can populate fresh sessions)
   const theme = getInitialTheme();
-  applyTheme(theme);
+  applyTheme(theme, { persist: hasStoredKey('theme') });
 
   // 2. Sidebar Style
   const sidebarStyle = getInitialSidebarStyle();
-  applySidebarStyle(sidebarStyle);
+  applySidebarStyle(sidebarStyle, { persist: hasStoredKey('sidebar_style') });
 
   // 3. Compact Sidebar
   const isCompact = getInitialCompactSidebar();
-  // Ensure sidebar_expanded is set appropriately if not explicitly stored
-  if (localStorage.getItem('sidebar_expanded') === null) {
-    localStorage.setItem('sidebar_expanded', JSON.stringify(!isCompact));
-  }
 
   // 4. Font Size
   const fontSize = getInitialFontSize();
-  applyFontSize(fontSize);
+  applyFontSize(fontSize, { persist: hasStoredKey('font_size') });
 
   // 5. Font Family
   const fontFamily = getInitialFontFamily();
-  applyFontFamily(fontFamily);
+  applyFontFamily(fontFamily, { persist: hasStoredKey('font_family') });
 
   // 6. Branding (App Name, Logo, Favicon)
-  applyBranding(getInitialBranding());
+  applyBranding(getInitialBranding(), {
+    persist: hasStoredKey('system_brand_name') || hasStoredKey('system_logo_url') || hasStoredKey('system_favicon_url')
+  });
 
   // System theme OS change listener
   if (systemThemeCleanup) {
@@ -340,7 +361,7 @@ export const initAppearance = () => {
     const handleSystemThemeChange = () => {
       const currentStored = getInitialTheme();
       if (currentStored === 'system') {
-        applyTheme('system');
+        applyTheme('system', { persist: hasStoredKey('theme') });
       }
     };
 
@@ -354,6 +375,65 @@ export const initAppearance = () => {
   }
 
   return { theme, sidebarStyle, isCompact, fontSize, fontFamily };
+};
+
+/**
+ * Apply appearance and branding settings returned from the backend API.
+ * Persists values to localStorage so subsequent page loads render immediately.
+ * @param {Array<{ key?: string, setting_key?: string, value?: any, setting_value?: any }>} settingsList
+ */
+export const applyAppearanceFromServer = (settingsList) => {
+  if (typeof window === 'undefined' || !Array.isArray(settingsList) || settingsList.length === 0) {
+    return null;
+  }
+
+  const rawMap = {};
+  settingsList.forEach((item) => {
+    const key = item?.key || item?.setting_key;
+    const val = item?.value !== undefined ? item.value : item?.setting_value;
+    if (key && val !== undefined && val !== null) {
+      rawMap[key] = val;
+    }
+  });
+
+  const sidebarStyle = rawMap.sidebarStyle ?? rawMap.sidebar_style;
+  if (sidebarStyle && ['modern', 'light', 'brand'].includes(sidebarStyle)) {
+    applySidebarStyle(sidebarStyle);
+  }
+
+  const fontSize = rawMap.fontSize ?? rawMap.font_size;
+  if (fontSize && ['small', 'medium', 'large'].includes(fontSize)) {
+    applyFontSize(fontSize);
+  }
+
+  const fontFamily = rawMap.fontFamily ?? rawMap.font_family;
+  if (fontFamily && ['inter', 'jakarta', 'outfit', 'roboto'].includes(fontFamily)) {
+    applyFontFamily(fontFamily);
+  }
+
+  const theme = rawMap.theme;
+  if (theme && ['light', 'dark', 'system'].includes(theme) && !hasStoredKey('theme')) {
+    applyTheme(theme);
+  }
+
+  const rawCompact = rawMap.compactSidebar ?? rawMap.compact_sidebar;
+  if (rawCompact !== undefined && !hasStoredKey('sidebar_expanded') && !hasStoredKey('compact_sidebar')) {
+    const isCompact = rawCompact === true || rawCompact === 'true' || rawCompact === 1 || rawCompact === '1';
+    applyCompactSidebar(isCompact);
+  }
+
+  const appName = rawMap.appName ?? rawMap.app_name ?? rawMap.siteName ?? rawMap.site_name;
+  const logoUrl = rawMap.logoUrl ?? rawMap.logo_url;
+  const faviconUrl = rawMap.faviconUrl ?? rawMap.favicon_url;
+  if (appName !== undefined || logoUrl !== undefined || faviconUrl !== undefined) {
+    applyBranding({
+      appName: appName || '',
+      logoUrl: logoUrl || '',
+      faviconUrl: faviconUrl || '',
+    });
+  }
+
+  return rawMap;
 };
 
 /**
@@ -374,20 +454,22 @@ export const getInitialBranding = () => {
   };
 };
 
-export const applyBranding = ({ appName = '', logoUrl = '', faviconUrl = '' } = {}) => {
+export const applyBranding = ({ appName = '', logoUrl = '', faviconUrl = '' } = {}, { persist = true } = {}) => {
   if (typeof window === 'undefined') return;
 
-  try {
-    if (appName) localStorage.setItem('system_brand_name', appName);
-    else localStorage.removeItem('system_brand_name');
+  if (persist) {
+    try {
+      if (appName) localStorage.setItem('system_brand_name', appName);
+      else localStorage.removeItem('system_brand_name');
 
-    if (logoUrl) localStorage.setItem('system_logo_url', logoUrl);
-    else localStorage.removeItem('system_logo_url');
+      if (logoUrl) localStorage.setItem('system_logo_url', logoUrl);
+      else localStorage.removeItem('system_logo_url');
 
-    if (faviconUrl) localStorage.setItem('system_favicon_url', faviconUrl);
-    else localStorage.removeItem('system_favicon_url');
-  } catch {
-    // Ignore storage errors
+      if (faviconUrl) localStorage.setItem('system_favicon_url', faviconUrl);
+      else localStorage.removeItem('system_favicon_url');
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   if (faviconUrl) {

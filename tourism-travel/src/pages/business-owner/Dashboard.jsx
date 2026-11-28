@@ -331,8 +331,8 @@ export default function BusinessDashboard() {
   // Real-Time Background Synchronization without page refresh
   useRealtimeSync(
     () => loadDashboardData(true),
-    5000,
-    ['booking_updated', 'review_updated', 'business_updated', 'notification_received']
+    15000,
+    ['booking_updated', 'review_updated', 'business_updated', 'payment_updated', 'payout_updated', 'refund_updated', 'notification_received']
   );
 
   const handleConfirmBooking = async (id) => {

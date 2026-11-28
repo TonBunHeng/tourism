@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { 
   MapPin, 
@@ -23,6 +23,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
 import { setPageTitle } from '../../utils/PagesTitle';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function DestinationDetails() {
   const { id } = useParams();
@@ -66,13 +67,11 @@ export default function DestinationDetails() {
     }
   }, [place?.name]);
 
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
+  const loadPlaceDetails = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
 
     travelService.getPlace(id)
       .then((res) => {
-        if (!isMounted) return;
         if (res?.success) {
           const p = res.data?.place || res.data;
           setPlace(p);
@@ -85,22 +84,29 @@ export default function DestinationDetails() {
         console.warn('Failed to load place details:', err);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
 
-    // Check favorite status
     if (isAuthenticated) {
       travelService.getFavorites().then((favRes) => {
-        if (favRes?.success && isMounted) {
+        if (favRes?.success) {
           const favs = favRes.data?.favorites || favRes.data || [];
           const match = favs.some((f) => String(f.place_id || f.id) === String(id));
           setIsFavorite(match);
         }
       }).catch(() => {});
     }
-
-    return () => { isMounted = false; };
   }, [id, isAuthenticated]);
+
+  useEffect(() => {
+    loadPlaceDetails(false);
+  }, [loadPlaceDetails]);
+
+  useRealtimeSync(
+    () => loadPlaceDetails(true),
+    15000,
+    ['place_updated', 'review_updated', 'favorite_updated']
+  );
 
   const handleToggleFavorite = async () => {
     if (!isAuthenticated) {

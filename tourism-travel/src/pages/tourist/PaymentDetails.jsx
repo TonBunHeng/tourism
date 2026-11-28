@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Printer, ShieldCheck, Receipt, QrCode, CreditCard } from 'lucide-react';
 import travelService from '../../services/travelService';
@@ -6,6 +6,7 @@ import PaymentStatus from '../../components/payment/PaymentStatus';
 import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
 import { CircularSpinner } from '../../components/common/LoadingSpinner';
 import { setPageTitle } from '../../utils/PagesTitle';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function PaymentDetails() {
   const { id } = useParams();
@@ -19,35 +20,37 @@ export default function PaymentDetails() {
     setPageTitle('Payment Receipt');
   }, []);
 
-  useEffect(() => {
+  const loadPaymentDetails = useCallback((isSilent = false) => {
     if (!id) return;
-
-    let isMounted = true;
-    setIsLoading(true);
+    if (!isSilent) setIsLoading(true);
 
     travelService
       .getPayment(id)
       .then((res) => {
-        if (!isMounted) return;
         if (res?.success) {
           setPayment(res.data?.payment);
           setBooking(res.data?.booking);
-        } else {
+        } else if (!isSilent) {
           setError(res?.message || 'Payment not found.');
         }
       })
       .catch((err) => {
-        if (!isMounted) return;
-        setError(err?.message || 'Unable to retrieve payment receipt.');
+        if (!isSilent) setError(err?.message || 'Unable to retrieve payment receipt.');
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, [id]);
+
+  useEffect(() => {
+    loadPaymentDetails(false);
+  }, [loadPaymentDetails]);
+
+  useRealtimeSync(
+    () => loadPaymentDetails(true),
+    12000,
+    ['payment_updated', 'refund_updated', 'booking_updated']
+  );
 
   if (isLoading) {
     return (

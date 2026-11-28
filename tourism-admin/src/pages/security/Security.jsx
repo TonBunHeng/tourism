@@ -12,6 +12,7 @@ import SecurityToolbar from './SecurityToolbar';
 import SimplePagination from '../../components/common/SimplePagination';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Security() {
   const { t } = useLanguage();
@@ -54,12 +55,71 @@ export default function Security() {
     fetchSecurityAlerts();
   }, [fetchSecurityAlerts]);
 
+  useRealtimeSync(
+    fetchSecurityAlerts,
+    15000,
+    ['security_updated']
+  );
+
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, statusFilter]);
 
+  // Group alerts by same (email + ip_address) so only one row is shown with total count & latest time
+  const groupedAlerts = useMemo(() => {
+    const groups = new Map();
+
+    alerts.forEach((a) => {
+      const emailKey = (a.target_email || a.email || '').toLowerCase().trim();
+      const ipKey = (a.ip_address || a.ip || '').trim();
+      const groupKey = `${emailKey}::${ipKey}`;
+
+      if (!groups.has(groupKey)) {
+        groups.set(groupKey, {
+          ...a,
+          grouped_ids: [a.id],
+          unread_ids: a.is_read ? [] : [a.id],
+          occurrence_count: 1,
+          max_attempts: Number(a.attempts || 1),
+          all_read: Boolean(a.is_read),
+          any_blocked: Boolean(a.is_ip_blocked),
+        });
+      } else {
+        const existing = groups.get(groupKey);
+        existing.grouped_ids.push(a.id);
+        if (!a.is_read) {
+          existing.unread_ids.push(a.id);
+          existing.all_read = false;
+        }
+        if (a.is_ip_blocked) {
+          existing.any_blocked = true;
+        }
+        existing.occurrence_count += 1;
+        existing.max_attempts = Math.max(existing.max_attempts, Number(a.attempts || 1));
+
+        // Keep newest created_at as primary display record
+        const existingTime = new Date(existing.created_at || 0).getTime();
+        const currentTime = new Date(a.created_at || 0).getTime();
+        if (currentTime > existingTime) {
+          existing.id = a.id;
+          existing.message = a.message;
+          existing.type = a.type;
+          existing.data = a.data;
+          existing.created_at = a.created_at;
+        }
+      }
+    });
+
+    return Array.from(groups.values()).map((g) => ({
+      ...g,
+      attempts: Math.max(g.occurrence_count, g.max_attempts),
+      is_read: g.all_read,
+      is_ip_blocked: g.any_blocked,
+    }));
+  }, [alerts]);
+
   const filteredAlerts = useMemo(() => {
-    return alerts.filter(a => {
+    return groupedAlerts.filter(a => {
       const q = (searchTerm || '').toLowerCase();
       const matchesSearch = !q || (
         (a.target_email || a.email || '').toLowerCase().includes(q) ||
@@ -73,7 +133,7 @@ export default function Security() {
 
       return matchesSearch && matchesStatus;
     });
-  }, [alerts, searchTerm, statusFilter]);
+  }, [groupedAlerts, searchTerm, statusFilter]);
 
   const totalRecords = filteredAlerts.length;
   const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
@@ -91,15 +151,19 @@ export default function Security() {
   };
 
   const handleMarkRead = async (id) => {
+    const group = groupedAlerts.find((a) => a.id === id || a.grouped_ids?.includes(id));
+    const idsToMark = group?.unread_ids?.length ? group.unread_ids : [id];
+    const idSet = new Set(idsToMark);
+
     try {
-      await securityService.markAsRead(id);
+      await Promise.all(idsToMark.map((targetId) => securityService.markAsRead(targetId)));
       setAlerts(prev =>
-        prev.map(a => (a.id === id ? { ...a, is_read: true } : a))
+        prev.map(a => (idSet.has(a.id) ? { ...a, is_read: true } : a))
       );
-      if (selectedAlert && selectedAlert.id === id) {
+      if (selectedAlert && (selectedAlert.id === id || idSet.has(selectedAlert.id))) {
         setSelectedAlert(prev => ({ ...prev, is_read: true }));
       }
-      setMeta(prev => ({ ...prev, unread_count: Math.max(0, (prev.unread_count || 1) - 1) }));
+      setMeta(prev => ({ ...prev, unread_count: Math.max(0, (prev.unread_count || idsToMark.length) - idsToMark.length) }));
     } catch (err) {
       console.error('Failed to mark alert as read:', err);
     }
@@ -164,6 +228,10 @@ export default function Security() {
   };
 
   const handleDeleteAlert = async (id) => {
+    const group = groupedAlerts.find((a) => a.id === id || a.grouped_ids?.includes(id));
+    const idsToDelete = group?.grouped_ids?.length ? group.grouped_ids : [id];
+    const idSet = new Set(idsToDelete);
+
     const confirmed = await showConfirm({
       title: t('security.deleteAlertConfirmTitle', 'Delete Security Alert'),
       message: t('security.deleteAlertConfirmMsg', 'Are you sure you want to permanently remove this incident record?'),
@@ -173,13 +241,13 @@ export default function Security() {
 
     if (confirmed) {
       try {
-        await securityService.deleteAlert(id);
-        setAlerts(prev => prev.filter(a => a.id !== id));
-        if (selectedAlert && selectedAlert.id === id) {
+        await Promise.all(idsToDelete.map((targetId) => securityService.deleteAlert(targetId)));
+        setAlerts(prev => prev.filter(a => !idSet.has(a.id)));
+        if (selectedAlert && (selectedAlert.id === id || idSet.has(selectedAlert.id))) {
           setIsDetailsModalOpen(false);
           setSelectedAlert(null);
         }
-        setMeta(prev => ({ ...prev, total_alerts: Math.max(0, (prev.total_alerts || 1) - 1) }));
+        setMeta(prev => ({ ...prev, total_alerts: Math.max(0, (prev.total_alerts || idsToDelete.length) - idsToDelete.length) }));
         showSuccess(t('security.deleteAlertSuccess', 'Security alert deleted.'), 'Success');
       } catch (err) {
         showError(err.message || 'Failed to delete security alert.', 'Error');

@@ -13,6 +13,7 @@ import TrackingList from './TrackingList';
 import TrackingDetailsModal from './TrackingDetailsModal';
 import SimplePagination from '../../components/common/SimplePagination';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function UsersTracking() {
   const { t } = useLanguage();
@@ -106,6 +107,15 @@ export default function UsersTracking() {
   useEffect(() => {
     fetchStats();
   }, [fetchStats]);
+
+  useRealtimeSync(
+    () => {
+      fetchLogs(false);
+      fetchStats();
+    },
+    15000,
+    ['tracking_updated']
+  );
 
   // Reset to page 1 on search
   useEffect(() => {

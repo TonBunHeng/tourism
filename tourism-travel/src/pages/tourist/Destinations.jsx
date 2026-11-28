@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { 
   Search, 
@@ -15,6 +15,7 @@ import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Destinations() {
   const { isAuthenticated } = useAuth();
@@ -43,8 +44,7 @@ export default function Destinations() {
   const sortBy = searchParams.get('sort_by') || 'popular';
   const page = parseInt(searchParams.get('page') || '1', 10);
 
-  useEffect(() => {
-    // Load categories & provinces
+  const loadMetaAndFavorites = useCallback(() => {
     Promise.allSettled([travelService.getCategories(), travelService.getProvinces()]).then(([catRes, provRes]) => {
       if (catRes.status === 'fulfilled' && catRes.value?.success) {
         setCategories(catRes.value.data?.categories || catRes.value.data || []);
@@ -53,9 +53,7 @@ export default function Destinations() {
         setProvinces(provRes.value.data?.provinces || provRes.value.data || []);
       }
     });
-  }, []);
 
-  useEffect(() => {
     if (isAuthenticated) {
       travelService.getFavorites().then((res) => {
         if (res?.success) {
@@ -68,8 +66,11 @@ export default function Destinations() {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
+    loadMetaAndFavorites();
+  }, [loadMetaAndFavorites]);
+
+  const loadPlaces = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
 
     const query = {
       page,
@@ -83,7 +84,6 @@ export default function Destinations() {
 
     travelService.getPlaces(query)
       .then((res) => {
-        if (!isMounted) return;
         if (res?.success) {
           setPlaces(res.data?.places || res.data || []);
           if (res.meta) {
@@ -102,11 +102,22 @@ export default function Destinations() {
         console.warn('Failed to load places:', err);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-
-    return () => { isMounted = false; };
   }, [search, categoryId, provinceId, minRating, sortBy, page]);
+
+  useEffect(() => {
+    loadPlaces(false);
+  }, [loadPlaces]);
+
+  useRealtimeSync(
+    () => {
+      loadPlaces(true);
+      loadMetaAndFavorites();
+    },
+    15000,
+    ['place_updated', 'category_updated', 'province_updated', 'favorite_updated', 'review_updated']
+  );
 
   const updateParam = (key, val) => {
     const next = new URLSearchParams(searchParams);

@@ -1,8 +1,34 @@
 import api from './api';
+import { applyAppearanceFromServer } from '../utils/Theme';
 
 export const settingService = {
   async getSettings(params = {}) {
     return await api.get('/settings', { params });
+  },
+
+  async getAppearanceSettings() {
+    try {
+      return await api.get('/settings/appearance');
+    } catch (err) {
+      try {
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        const role = String(user?.role || '').toLowerCase().trim().replace(/[\s/-]+/g, '_');
+        if (['super_admin', 'superadmin', 'admin', 'administrator'].includes(role)) {
+          return await api.get('/settings');
+        }
+      } catch {
+        // Ignore user parse errors and rethrow original error
+      }
+      throw err;
+    }
+  },
+
+  async syncAppearanceSettings() {
+    const res = await this.getAppearanceSettings();
+    if (res?.success && Array.isArray(res?.data) && res.data.length > 0) {
+      return applyAppearanceFromServer(res.data);
+    }
+    return null;
   },
 
   async updateSettings(settingsArray) {

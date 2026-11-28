@@ -25,6 +25,7 @@ import notificationService from '../../services/notificationService';
 import NotificationDetailsModal from './NotificationDetailsModal';
 import SimplePagination from '../../components/common/SimplePagination';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const NOTIFICATION_CATEGORIES = ['All', 'Alerts', 'Reviews', 'Messages', 'Users', 'System'];
 
@@ -220,6 +221,12 @@ export default function Notifications() {
     window.addEventListener('notifications-updated', handleSync);
     return () => window.removeEventListener('notifications-updated', handleSync);
   }, [fetchNotifications]);
+
+  useRealtimeSync(
+    fetchNotifications,
+    10000,
+    ['notification_received', 'booking_updated']
+  );
 
   const handleOpenDetails = (notification, e) => {
     if (e) e.stopPropagation();

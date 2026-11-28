@@ -16,6 +16,7 @@ import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import { getBusinessVerificationStatusColor } from '../../utils/StatusUtils';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 import { useLanguage } from '../../i18n';
 import { getTravelPortalBaseUrl } from '../../services/api';
 
@@ -49,8 +50,8 @@ export default function Businesses() {
     subtitle: ''
   });
 
-  const fetchBusinesses = async () => {
-    setIsRefreshing(true);
+  const fetchBusinesses = async (isSilent = false) => {
+    if (!isSilent) setIsRefreshing(true);
     try {
       const params = {};
       if (statusFilter !== 'all') params.verification_status = statusFilter;
@@ -93,6 +94,12 @@ export default function Businesses() {
   useEffect(() => {
     fetchBusinesses();
   }, [statusFilter]);
+
+  useRealtimeSync(
+    () => fetchBusinesses(true),
+    15000,
+    ['business_updated', 'review_updated', 'booking_updated']
+  );
 
   // Recalculate stats & filtered businesses locally
   const filteredBusinesses = useMemo(() => {

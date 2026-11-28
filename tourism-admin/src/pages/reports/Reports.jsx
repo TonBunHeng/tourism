@@ -18,6 +18,7 @@ import payoutService from '../../services/payoutService';
 import { useSearch } from '../../context/SearchContext';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const VALID_TABS = ['all', 'payments', 'payouts', 'bookings', 'places', 'events', 'tours', 'users', 'reviews', 'categories'];
 
@@ -400,6 +401,22 @@ export default function Reports() {
   useEffect(() => {
     loadAllReportsData();
   }, []);
+
+  useRealtimeSync(
+    loadAllReportsData,
+    25000,
+    [
+      'booking_updated',
+      'payment_updated',
+      'payout_updated',
+      'place_updated',
+      'event_updated',
+      'tour_updated',
+      'user_updated',
+      'review_updated',
+      'category_updated',
+    ]
+  );
 
   const currentDataset = datasets[activeTab] || datasets.all || [];
 

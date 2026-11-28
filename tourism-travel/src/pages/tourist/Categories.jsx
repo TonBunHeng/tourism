@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Tags } from 'lucide-react';
 import travelService from '../../services/travelService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Categories() {
   const [categories, setCategories] = useState([]);
@@ -13,30 +14,36 @@ export default function Categories() {
 
   const ITEMS_PER_PAGE = 9;
 
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
+  const loadCategories = useCallback((isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
 
     travelService.getCategories()
       .then((res) => {
-        if (!isMounted) return;
         if (res?.success) {
           const raw = res.data?.categories || res.data?.data || res.data || [];
           setCategories(Array.isArray(raw) ? raw : []);
-        } else {
+        } else if (!isSilent) {
           setCategories([]);
         }
       })
       .catch((err) => {
         console.error('Failed to load categories from API:', err);
-        setCategories([]);
+        if (!isSilent) setCategories([]);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!isSilent) setIsLoading(false);
       });
-
-    return () => { isMounted = false; };
   }, []);
+
+  useEffect(() => {
+    loadCategories(false);
+  }, [loadCategories]);
+
+  useRealtimeSync(
+    () => loadCategories(true),
+    15000,
+    ['category_updated', 'place_updated']
+  );
 
   const totalPages = Math.ceil(categories.length / ITEMS_PER_PAGE);
   const paginatedCategories = categories.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);

@@ -26,6 +26,7 @@ import galleryService from '../../services/galleryService';
 import { useAlert } from '../../context/AlertContext';
 import { validateImageFile } from '../../utils/fileValidation';
 import { useLanguage } from '../../i18n';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Profile() {
   const { t } = useLanguage();
@@ -201,6 +202,21 @@ export default function Profile() {
     window.addEventListener('user-profile-updated', handleSync);
     return () => window.removeEventListener('user-profile-updated', handleSync);
   }, [loadUserData, populateUserData]);
+
+  useRealtimeSync(
+    () => {
+      loadLiveStats();
+      if (authService.me) {
+        authService.me().then(res => {
+          if (res.success && res.data) {
+            populateUserData(res.data);
+          }
+        }).catch(() => {});
+      }
+    },
+    15000,
+    ['user_updated', 'place_updated', 'review_updated', 'favorite_updated', 'gallery_updated']
+  );
 
   const userStats = [
     { label: t('profile.statTotalPlaces', 'Total Places'), value: String(statsData.totalPlaces), subtext: t('profile.subtextTotalPlaces', 'Destinations created'), icon: MapPinned, color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]', bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]' },

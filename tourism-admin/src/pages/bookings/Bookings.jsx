@@ -86,8 +86,8 @@ export default function Bookings() {
   // Real-Time Background Synchronization
   useRealtimeSync(
     () => fetchBookings(false, true),
-    5000,
-    ['booking_updated', 'notification_received']
+    15000,
+    ['booking_updated', 'payment_updated', 'refund_updated', 'notification_received']
   );
 
   // Copy code helper
