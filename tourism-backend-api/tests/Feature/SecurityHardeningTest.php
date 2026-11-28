@@ -10,6 +10,7 @@ use App\Models\Province;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -309,7 +310,7 @@ class SecurityHardeningTest extends TestCase
     }
 
     /**
-     * 12. Rate Limiting: Excessive failed login attempts trigger 429 Too Many Requests.
+     * 12. Rate Limiting: Excessive failed login attempts trigger 429 LOGIN_LOCKED without countdown timer.
      */
     public function test_rate_limiting_triggers_429_on_excessive_failed_logins(): void
     {
@@ -320,13 +321,32 @@ class SecurityHardeningTest extends TestCase
             ]);
         }
 
-        // The 11th attempt must be rejected with 429 Too Many Requests
+        // The 11th attempt must be rejected with 429 LOGIN_LOCKED
         $response = $this->postJson('/api/auth/login', [
             'email' => 'admin@tourism.gov.kh',
             'password' => 'wrongpassword',
         ]);
 
         $response->assertStatus(429);
+        $response->assertJsonFragment([
+            'error' => 'LOGIN_LOCKED',
+            'login_locked' => true,
+        ]);
+        $this->assertStringNotContainsString('seconds', (string) $response->json('message'));
+
+        // Different email from the same IP is also locked to prevent brute-force load
+        $otherEmailResponse = $this->postJson('/api/auth/login', [
+            'email' => 'other@tourism.gov.kh',
+            'password' => 'wrongpassword',
+        ]);
+        $otherEmailResponse->assertStatus(429);
+        $otherEmailResponse->assertJsonFragment(['error' => 'LOGIN_LOCKED']);
+
+        // Login status endpoint reports locked=true so UI hides the login page
+        $statusResponse = $this->getJson('/api/auth/login-status');
+        $statusResponse->assertStatus(200);
+        $statusResponse->assertJsonPath('data.locked', true);
+        $statusResponse->assertJsonPath('data.error', 'LOGIN_LOCKED');
     }
 
     /**
@@ -363,7 +383,7 @@ class SecurityHardeningTest extends TestCase
         // Verify token deleted from database
         $this->assertDatabaseCount('personal_access_tokens', 0);
 
-        auth()->forgetGuards();
+        Auth::forgetGuards();
 
         // Access with old token is now rejected with 401
         $response = $this->withHeader('Authorization', 'Bearer ' . $token)

@@ -26,6 +26,10 @@ export const isSuperAdminRole = (role) => {
 };
 
 export const authService = {
+  async getLoginStatus() {
+    return await api.get('/auth/login-status', { noCache: true });
+  },
+
   async login(credentials) {
     const res = await api.post('/auth/login', credentials);
     if (res.success && res.data?.token) {

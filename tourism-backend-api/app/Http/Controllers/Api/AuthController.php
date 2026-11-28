@@ -78,6 +78,28 @@ class AuthController extends Controller
         ], 'User registered successfully.', 201);
     }
 
+    private function getMaxLoginAttempts(): int
+    {
+        $configuredAttempts = SystemSetting::whereIn('setting_key', ['loginAttempts', 'login_attempts'])
+            ->value('setting_value');
+
+        return max(1, min(50, (int) ($configuredAttempts ?: 5)));
+    }
+
+    public function loginStatus(Request $request): JsonResponse
+    {
+        $ip = $request->ip();
+        $ipThrottleKey = 'admin_login_ip:' . $ip;
+        $maxLoginAttempts = $this->getMaxLoginAttempts();
+
+        $locked = $ip ? RateLimiter::tooManyAttempts($ipThrottleKey, $maxLoginAttempts) : false;
+
+        return $this->successResponse([
+            'locked' => $locked,
+            'error' => $locked ? 'LOGIN_LOCKED' : null,
+        ]);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -139,15 +161,20 @@ class AuthController extends Controller
         }
 
         $throttleKey = 'admin_login:' . Str::lower($email) . '|' . $ip;
-
-        $configuredAttempts = SystemSetting::whereIn('setting_key', ['loginAttempts', 'login_attempts'])
-            ->value('setting_value');
-        $maxLoginAttempts = max(1, min(50, (int) ($configuredAttempts ?: 5)));
+        $ipThrottleKey = 'admin_login_ip:' . $ip;
+        $maxLoginAttempts = $this->getMaxLoginAttempts();
 
         // Rate limiting check configured via System Settings (default 5 attempts in 5 minutes)
-        if (RateLimiter::tooManyAttempts($throttleKey, $maxLoginAttempts)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
-            return $this->errorResponse("Too many login attempts. Please try again in {$seconds} seconds.", 429);
+        if (
+            RateLimiter::tooManyAttempts($throttleKey, $maxLoginAttempts)
+            || ($ip && RateLimiter::tooManyAttempts($ipThrottleKey, $maxLoginAttempts))
+        ) {
+            return response()->json([
+                'success' => false,
+                'error' => 'LOGIN_LOCKED',
+                'login_locked' => true,
+                'message' => 'Too many login attempts. This page is temporarily unavailable.',
+            ], 429);
         }
 
         $user = User::where('email', $email)->first();
@@ -164,6 +191,9 @@ class AuthController extends Controller
         // Failed credentials check
         if (!$user || !$isPasswordValid) {
             RateLimiter::hit($throttleKey, 300);
+            if ($ip) {
+                RateLimiter::hit($ipThrottleKey, 300);
+            }
 
             $failureReason = !$user ? 'User not found' : 'Invalid password';
 
@@ -329,6 +359,9 @@ class AuthController extends Controller
         ]);
 
         RateLimiter::clear($throttleKey);
+        if ($ip) {
+            RateLimiter::clear($ipThrottleKey);
+        }
         $user->update(['last_active_at' => now()]);
 
         AuditLogger::log(

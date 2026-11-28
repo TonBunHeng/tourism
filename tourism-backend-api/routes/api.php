@@ -537,6 +537,7 @@ Route::prefix('guide')
 // Public Auth & Login (Rate-Limited)
 $adminAuthThrottle = app()->environment('local') ? 'throttle:1000,1' : 'throttle:60,1';
 Route::middleware($adminAuthThrottle)->group(function () {
+    Route::get('/auth/login-status', [AuthController::class, 'loginStatus']);
     Route::post('/auth/login', [AuthController::class, 'login'])->name('login');
     Route::post('/auth/register', [AuthController::class, 'register']);
 });

@@ -176,12 +176,14 @@ api.interceptors.response.use(
       const sanitizedMessage = sanitizeErrorMessage(responseData.message || responseData.error, status);
       return Promise.reject({
         ...responseData,
+        status,
         message: sanitizedMessage,
       });
     }
 
     return Promise.reject({
       success: false,
+      status,
       message: sanitizeErrorMessage(error?.message, status),
     });
   }

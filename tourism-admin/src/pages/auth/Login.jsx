@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Mail, Lock, Eye, EyeOff, Sun, Moon, ArrowRight, Ban, AlertTriangle, Loader2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Sun, Moon, ArrowRight, Ban, AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
 import { getInitialTheme, applyTheme, isDarkTheme, THEME_CHANGE_EVENT } from "../../utils/Theme";
 import authService from "../../services/authService";
 import { useAlert } from "../../context/AlertContext";
@@ -17,8 +17,10 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [isIpBlocked, setIsIpBlocked] = useState(false);
+  const [isLoginLocked, setIsLoginLocked] = useState(false);
 
   const [isDarkMode, setIsDarkMode] = useState(() => {
     if (typeof window !== "undefined") {
@@ -37,6 +39,36 @@ export default function Login() {
     };
     window.addEventListener(THEME_CHANGE_EVENT, handleThemeChange);
     return () => window.removeEventListener(THEME_CHANGE_EVENT, handleThemeChange);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    authService
+      .getLoginStatus()
+      .then((res) => {
+        if (!cancelled && (res?.data?.locked || res?.locked)) {
+          setIsLoginLocked(true);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err?.error === "IP_BLOCKED" || err?.ip_blocked) {
+          setIsIpBlocked(true);
+          setErrorMessage(err.message || "Access Denied: Your IP address has been blocked by system administrators.");
+        } else if (err?.status === 429 || err?.error === "LOGIN_LOCKED" || err?.login_locked) {
+          setIsLoginLocked(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsCheckingStatus(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleToggleTheme = () => {
@@ -70,6 +102,9 @@ export default function Login() {
       if (err?.error === 'IP_BLOCKED' || err?.ip_blocked) {
         setIsIpBlocked(true);
         setErrorMessage(err.message || "Access Denied: Your IP address has been blocked by system administrators.");
+      } else if (err?.status === 429 || err?.error === 'LOGIN_LOCKED' || err?.login_locked) {
+        setIsLoginLocked(true);
+        setErrorMessage("");
       } else {
         setErrorMessage(err.message || "Failed to authenticate with API.");
       }
@@ -77,6 +112,35 @@ export default function Login() {
       setIsLoading(false);
     }
   };
+
+  if (isCheckingStatus) {
+    return <div className="min-h-screen bg-gray-50 dark:bg-zinc-950" />;
+  }
+
+  if (isLoginLocked || isIpBlocked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-gray-50 dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 transition-colors duration-150">
+        <div className="w-full max-w-md bg-white dark:bg-zinc-900 border border-red-200 dark:border-red-900/50 rounded-md shadow-sm p-6 sm:p-8 text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-md bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center justify-center">
+            {isIpBlocked ? <Ban className="w-7 h-7" /> : <ShieldAlert className="w-7 h-7" />}
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+              {isIpBlocked ? "403 Forbidden" : "Access Restricted"}
+            </p>
+            <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100">
+              {isIpBlocked ? "Access Denied" : "Page Temporarily Unavailable"}
+            </h1>
+            <p className="text-sm text-gray-600 dark:text-zinc-400 leading-relaxed">
+              {isIpBlocked
+                ? (errorMessage || "Your IP address has been restricted from accessing AngkorVerses. Contact your Super Admin to unblock.")
+                : "Too many failed sign-in attempts were detected. This login page has been hidden to protect the system."}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-gray-50 dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 transition-colors duration-150">

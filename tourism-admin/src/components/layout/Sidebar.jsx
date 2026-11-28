@@ -385,7 +385,7 @@ function SubLink({ child, active, theme = SIDEBAR_THEMES.light }) {
     <Link
       to={child.path}
       aria-current={active ? 'page' : undefined}
-      className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 ${active
+      className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md border-0 text-xs transition-colors duration-150 ${active
         ? theme.subActive
         : theme.subIdle
         }`}
