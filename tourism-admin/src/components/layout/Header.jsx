@@ -13,7 +13,7 @@ import {
   getInitialSidebarStyle
 } from '../../utils/Theme';
 import LogoutAlert from './LogoutAlert';
-import notificationService from '../../services/notificationService';
+import notificationService, { dedupeNotifications } from '../../services/notificationService';
 import { useLanguage } from '../../i18n';
 import realtimeHub from '../../utils/realtimeHub';
 
@@ -130,7 +130,7 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
     try {
       const res = await notificationService.getNotifications({ limit: 6 });
       const data = res?.data || res || [];
-      const notifs = Array.isArray(data) ? data : (data.data || []);
+      const notifs = dedupeNotifications(Array.isArray(data) ? data : (data.data || []));
       setNotifications(notifs);
 
       const unreadMeta = res?.meta?.unread_count ?? res?.data?.meta?.unread_count;

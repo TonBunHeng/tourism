@@ -1,5 +1,24 @@
 import api from './api';
 
+export function dedupeNotifications(items = []) {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+
+  return items.filter((item) => {
+    if (!item) return false;
+    const key = [
+      String(item.category || '').trim().toLowerCase(),
+      String(item.type || '').trim().toLowerCase(),
+      String(item.title || '').trim().toLowerCase(),
+      String(item.description || item.message || '').trim().toLowerCase(),
+    ].join('|');
+
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export const notificationService = {
   /**
    * Fetch notifications with optional filtering

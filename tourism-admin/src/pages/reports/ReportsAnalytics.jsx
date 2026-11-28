@@ -22,11 +22,11 @@ import {
   CreditCard
 } from 'lucide-react';
 import {
+  AreaChart,
+  Area,
   ComposedChart,
   BarChart,
   Bar,
-  Line,
-  LineChart,
   Legend,
   XAxis,
   YAxis,
@@ -503,6 +503,32 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
   const peakMonth = useMemo(() => {
     return monthlyData.reduce((max, curr) => curr.recordsIngested > max.count ? { name: curr.month, count: curr.recordsIngested } : max, { name: monthlyData[0]?.month || 'Jan', count: 0 });
   }, [monthlyData]);
+
+  // Platform Traffic Trends from server (with timeframe-aligned fallback from local datasets)
+  const trafficData = useMemo(() => {
+    if (Array.isArray(apiAnalytics?.traffic_trends) && apiAnalytics.traffic_trends.length > 0) {
+      return apiAnalytics.traffic_trends.map((item) => ({
+        label: item.label || item.month,
+        sessionTraffic: Number(item.sessionTraffic ?? 0),
+        activityTraffic: Number(item.activityTraffic ?? 0),
+        totalTraffic: Number(item.totalTraffic ?? (Number(item.sessionTraffic ?? 0) + Number(item.activityTraffic ?? 0))),
+      }));
+    }
+
+    return monthlyData.map((item) => ({
+      label: item.month,
+      sessionTraffic: Number(item.other ?? 0),
+      activityTraffic: Number(item.active ?? 0),
+      totalTraffic: Number(item.recordsIngested ?? 0),
+    }));
+  }, [apiAnalytics, monthlyData]);
+
+  const totalTrafficCount = useMemo(() => {
+    if (apiAnalytics?.traffic_summary?.total_traffic !== undefined) {
+      return Number(apiAnalytics.traffic_summary.total_traffic) || 0;
+    }
+    return trafficData.reduce((sum, item) => sum + (item.totalTraffic || 0), 0);
+  }, [apiAnalytics, trafficData]);
 
   // Composition Breakdown
   const compositionData = useMemo(() => {
@@ -1200,56 +1226,60 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
         </div>
       </div>
 
-      {/* 5. Cumulative Database Growth & Ingestion Trajectory Line Chart (Modeled after UserGrowthChart) */}
+      {/* 5. Platform Traffic Overview Chart */}
       <div className="w-full bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] p-4 sm:p-6 mb-6 sm:mb-8 transition-opacity duration-200">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)]">
           <div>
             <h3 className="font-semibold text-sm md:text-base text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#003E83] dark:text-blue-400" />
-              <span>{t('reports.chartTrajectoryTitle', { timeframe: timeframeLabel }, `Cumulative Database Growth & Ingestion Trajectory (${timeframeLabel})`)}</span>
+              <Activity className="w-4 h-4 text-[#003E83] dark:text-blue-400" />
+              <span>{t('reports.chartTrafficTitle', { timeframe: timeframeLabel }, `Platform Traffic Overview (${timeframeLabel})`)}</span>
             </h3>
             <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mt-0.5">
-              {timeframe === 'Day' 
-                ? t('reports.chartTrajectoryHourly', 'Total cumulative database footprint vs hourly new record intake')
+              {timeframe === 'Day'
+                ? t('reports.chartTrafficHourly', 'Hourly login sessions vs platform engagement traffic')
                 : timeframe === 'Week'
-                  ? t('reports.chartTrajectoryDaily', 'Total cumulative database footprint vs daily new record intake')
+                  ? t('reports.chartTrafficDaily', 'Daily login sessions vs platform engagement traffic')
                   : timeframe === 'Month'
-                    ? t('reports.chartTrajectoryWeekly', 'Total cumulative database footprint vs weekly new record intake')
-                    : t('reports.chartTrajectoryMonthly', 'Total cumulative database footprint vs monthly new record intake')}
+                    ? t('reports.chartTrafficWeekly', 'Weekly login sessions vs platform engagement traffic')
+                    : t('reports.chartTrafficMonthly', 'Monthly login sessions vs platform engagement traffic')}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900/50">
               <TrendingUp className="w-3.5 h-3.5" />
-              {t('reports.badgeTotalSystemRecords', { count: totalRecords.toLocaleString(), timeframe: timeframeLabel }, `${totalRecords.toLocaleString()} Total System Records (${timeframeLabel})`)}
+              {t('reports.badgeTotalTraffic', { count: totalTrafficCount.toLocaleString(), timeframe: timeframeLabel }, `${totalTrafficCount.toLocaleString()} Total Traffic Events (${timeframeLabel})`)}
             </span>
           </div>
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-4 mb-4 text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+        <div className="flex flex-wrap items-center gap-4 mb-4 text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="w-3 h-3 rounded-full bg-[#003E83]" />
-            {timeframe === 'Day' 
-              ? t('reports.legendHourlyNew', 'Hourly New Records')
-              : timeframe === 'Week' 
-                ? t('reports.legendDailyNew', 'Daily New Records') 
-                : timeframe === 'Month' 
-                  ? t('reports.legendWeeklyNew', 'Weekly New Records') 
-                  : t('reports.legendMonthlyNew', 'Monthly New Records')}
+            {t('reports.legendSessionTraffic', 'Sessions & Logins')}
           </span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="w-3 h-3 rounded-full bg-[#10b981]" />
-            {t('reports.legendCumulativeVolume', 'Cumulative Database Volume')}
+            {t('reports.legendActivityTraffic', 'Platform Activity')}
           </span>
         </div>
 
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={monthlyData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+            <AreaChart data={trafficData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="reportSessionGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#003E83" stopOpacity={0.28} />
+                  <stop offset="95%" stopColor="#003E83" stopOpacity={0.02} />
+                </linearGradient>
+                <linearGradient id="reportActivityGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
               <XAxis
-                dataKey="month"
+                dataKey="label"
                 tick={{ fontSize: 12, fill: '#6B7280' }}
                 axisLine={{ stroke: '#D1D5DB' }}
                 tickLine={false}
@@ -1259,39 +1289,40 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
                 axisLine={false}
                 tickLine={false}
                 width={36}
-                domain={[0, (dataMax) => (Number.isFinite(dataMax) && dataMax > 5 ? Math.ceil(dataMax * 1.1) : 5)]}
+                domain={[0, (dataMax) => (Number.isFinite(dataMax) && dataMax > 5 ? Math.ceil(dataMax * 1.15) : 5)]}
                 allowDecimals={false}
               />
               <Tooltip
                 content={({ active, payload, label }) => {
                   if (active && payload && payload.length) {
-                    const rec = payload.find(p => p.dataKey === 'recordsIngested')?.value ?? 0;
-                    const cum = payload.find(p => p.dataKey === 'cumulative')?.value ?? 0;
+                    const row = payload[0]?.payload || {};
+                    const sess = row.sessionTraffic ?? 0;
+                    const act = row.activityTraffic ?? 0;
+                    const tot = row.totalTraffic ?? (sess + act);
                     return (
-                      <div className="bg-[var(--color-white)] dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-3 rounded-md shadow-md text-xs space-y-1.5 min-w-[190px]">
-                        <p className="font-bold text-gray-900 dark:text-zinc-100 border-b border-gray-100 dark:border-zinc-800 pb-1">{label} ({timeframeLabel})</p>
+                      <div className="bg-[var(--color-white)] dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-3 rounded-md shadow-md text-xs space-y-1.5 min-w-[200px]">
+                        <div className="flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 pb-1">
+                          <p className="font-bold text-gray-900 dark:text-zinc-100">{label} ({timeframeLabel})</p>
+                          <span className="font-semibold text-gray-500 dark:text-zinc-400">
+                            {tot} {t('reports.tooltipTrafficTotal', 'total')}
+                          </span>
+                        </div>
                         <div className="flex items-center justify-between gap-3 text-gray-600 dark:text-zinc-300">
                           <span className="flex items-center gap-1.5">
                             <span className="w-2.5 h-2.5 rounded-full bg-[#003E83]" />
-                            {timeframe === 'Day' 
-                              ? t('reports.tooltipHourlyIngested', 'Hourly Ingested:') 
-                              : timeframe === 'Week' 
-                                ? t('reports.tooltipDailyIngested', 'Daily Ingested:') 
-                                : timeframe === 'Month' 
-                                  ? t('reports.tooltipWeeklyIngested', 'Weekly Ingested:') 
-                                  : t('reports.tooltipMonthlyIngested', 'Monthly Ingested:')}
+                            {t('reports.tooltipSessionTraffic', 'Sessions & Logins:')}
                           </span>
                           <span className="font-bold text-[#003E83] dark:text-blue-400">
-                            {rec} {rec === 1 ? t('reports.tooltipSingleRecord', 'record') : t('reports.tooltipPluralRecords', 'records')}
+                            {sess}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-3 text-gray-600 dark:text-zinc-300">
                           <span className="flex items-center gap-1.5">
                             <span className="w-2.5 h-2.5 rounded-full bg-[#10b981]" />
-                            {t('reports.tooltipCumulativeVolume', 'Cumulative Volume:')}
+                            {t('reports.tooltipActivityTraffic', 'Platform Activity:')}
                           </span>
                           <span className="font-bold text-[#10b981]">
-                            {cum} {t('reports.tooltipTotal', 'total')}
+                            {act}
                           </span>
                         </div>
                       </div>
@@ -1300,31 +1331,33 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
                   return null;
                 }}
               />
-              <Line
+              <Area
                 type="monotone"
-                dataKey="recordsIngested"
+                dataKey="sessionTraffic"
                 stroke="#003E83"
                 strokeWidth={2.5}
+                fill="url(#reportSessionGrad)"
                 dot={{ r: 3.5, fill: '#003E83' }}
                 activeDot={{ r: 6 }}
-                name={t('reports.lineNewRecordsIngested', 'New Records Ingested')}
+                name={t('reports.legendSessionTraffic', 'Sessions & Logins')}
                 isAnimationActive={true}
                 animationDuration={800}
                 animationEasing="ease-out"
               />
-              <Line
+              <Area
                 type="monotone"
-                dataKey="cumulative"
+                dataKey="activityTraffic"
                 stroke="#10b981"
                 strokeWidth={2.5}
+                fill="url(#reportActivityGrad)"
                 dot={{ r: 3.5, fill: '#10b981' }}
                 activeDot={{ r: 6 }}
-                name={t('reports.lineCumulativeTotal', 'Cumulative Total')}
+                name={t('reports.legendActivityTraffic', 'Platform Activity')}
                 isAnimationActive={true}
                 animationDuration={800}
                 animationEasing="ease-out"
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>

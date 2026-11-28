@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\CommissionSetting;
 use App\Models\CommissionTransaction;
 use App\Models\Event;
+use App\Models\Favorite;
+use App\Models\GalleryComment;
+use App\Models\GalleryLike;
 use App\Models\GalleryMedia;
+use App\Models\LoginAttempt;
 use App\Models\Payment;
 use App\Models\Payout;
 use App\Models\Place;
@@ -200,6 +205,8 @@ class ReportController extends Controller
             ['label' => 'Completed / Archived', 'count' => $archivedTotal, 'percentage' => round((100 - $activePercent) * 0.3, 1), 'color' => '#9CA3AF'],
         ];
 
+        $trafficData = $this->buildTrafficTrends((string) $timeframe, Carbon::now());
+
         return $this->successResponse([
             'overview' => [
                 'total_ingested' => $totalIngested,
@@ -224,6 +231,8 @@ class ReportController extends Controller
                 'total_refunds_disbursed' => round($refundsDisbursed, 2),
             ],
             'monthly_trends' => $monthlyData,
+            'traffic_trends' => $trafficData['series'],
+            'traffic_summary' => $trafficData['summary'],
             'distribution' => [
                 'all' => $distributionAll,
                 'places' => $placeCats,
@@ -233,5 +242,150 @@ class ReportController extends Controller
             ],
             'status_breakdown' => $statusBreakdown,
         ], 'Report analytics retrieved successfully.');
+    }
+
+    /**
+     * Build database-driven platform traffic trends across day, week, month, or year timeframes.
+     */
+    private function buildTrafficTrends(string $timeframe, Carbon $now): array
+    {
+        $tf = strtolower(trim($timeframe));
+        $buckets = [];
+
+        if ($tf === 'day') {
+            $rangeStart = $now->copy()->startOfDay();
+            $rangeEnd = $now->copy()->endOfDay();
+            $segments = [
+                ['label' => '12 AM', 'startH' => 0, 'endH' => 3],
+                ['label' => '4 AM', 'startH' => 4, 'endH' => 7],
+                ['label' => '8 AM', 'startH' => 8, 'endH' => 11],
+                ['label' => '12 PM', 'startH' => 12, 'endH' => 15],
+                ['label' => '4 PM', 'startH' => 16, 'endH' => 19],
+                ['label' => '8 PM', 'startH' => 20, 'endH' => 23],
+            ];
+            foreach ($segments as $seg) {
+                $buckets[] = [
+                    'label' => $seg['label'],
+                    'start' => $now->copy()->setTime($seg['startH'], 0, 0),
+                    'end' => $now->copy()->setTime($seg['endH'], 59, 59),
+                ];
+            }
+        } elseif ($tf === 'week') {
+            $rangeStart = $now->copy()->subDays(6)->startOfDay();
+            $rangeEnd = $now->copy()->endOfDay();
+            for ($i = 6; $i >= 0; $i--) {
+                $day = $now->copy()->subDays($i);
+                $buckets[] = [
+                    'label' => $day->format('D'),
+                    'start' => $day->copy()->startOfDay(),
+                    'end' => $day->copy()->endOfDay(),
+                ];
+            }
+        } elseif ($tf === 'month') {
+            $rangeStart = $now->copy()->startOfMonth();
+            $rangeEnd = $now->copy()->endOfMonth();
+            $daysInMonth = $now->daysInMonth;
+            $weeks = [
+                ['label' => 'Week 1', 'start' => 1, 'end' => 7],
+                ['label' => 'Week 2', 'start' => 8, 'end' => 14],
+                ['label' => 'Week 3', 'start' => 15, 'end' => 21],
+                ['label' => 'Week 4', 'start' => 22, 'end' => $daysInMonth],
+            ];
+            foreach ($weeks as $w) {
+                $buckets[] = [
+                    'label' => $w['label'],
+                    'start' => $now->copy()->day($w['start'])->startOfDay(),
+                    'end' => $now->copy()->day($w['end'])->endOfDay(),
+                ];
+            }
+        } else {
+            $targetYear = is_numeric($tf) ? (int) $tf : ($now->year ?: 2026);
+            $rangeStart = Carbon::create($targetYear, 1, 1, 0, 0, 0);
+            $rangeEnd = Carbon::create($targetYear, 12, 31, 23, 59, 59);
+            $months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            foreach ($months as $idx => $mName) {
+                $mStart = Carbon::create($targetYear, $idx + 1, 1, 0, 0, 0);
+                $buckets[] = [
+                    'label' => $mName,
+                    'start' => $mStart,
+                    'end' => $mStart->copy()->endOfMonth(),
+                ];
+            }
+        }
+
+        // Session & request traffic timestamps (logins + audit actions)
+        $sessionTimestamps = collect()
+            ->merge(
+                LoginAttempt::whereBetween(DB::raw('COALESCE(attempted_at, created_at)'), [$rangeStart, $rangeEnd])
+                    ->get(['attempted_at', 'created_at'])
+                    ->map(fn ($r) => $r->attempted_at ?? $r->created_at)
+            )
+            ->merge(
+                AuditLog::whereBetween('created_at', [$rangeStart, $rangeEnd])
+                    ->pluck('created_at')
+            )
+            ->filter();
+
+        // Platform engagement & transaction traffic timestamps
+        $activityTimestamps = collect()
+            ->merge(Booking::whereBetween('created_at', [$rangeStart, $rangeEnd])->pluck('created_at'))
+            ->merge(Payment::whereBetween('created_at', [$rangeStart, $rangeEnd])->pluck('created_at'))
+            ->merge(Review::whereBetween('created_at', [$rangeStart, $rangeEnd])->pluck('created_at'))
+            ->merge(Favorite::whereBetween('created_at', [$rangeStart, $rangeEnd])->pluck('created_at'))
+            ->merge(GalleryComment::whereBetween('created_at', [$rangeStart, $rangeEnd])->pluck('created_at'))
+            ->merge(GalleryLike::whereBetween('created_at', [$rangeStart, $rangeEnd])->pluck('created_at'))
+            ->filter();
+
+        $series = [];
+        $totalTrafficSum = 0;
+        $sessionTrafficSum = 0;
+        $activityTrafficSum = 0;
+        $peakPeriod = $buckets[0]['label'] ?? 'Jan';
+        $peakCount = 0;
+
+        foreach ($buckets as $bucket) {
+            $startTs = $bucket['start']->timestamp;
+            $endTs = $bucket['end']->timestamp;
+
+            $sessionCount = $sessionTimestamps->filter(function ($ts) use ($startTs, $endTs) {
+                $t = Carbon::parse($ts)->timestamp;
+                return $t >= $startTs && $t <= $endTs;
+            })->count();
+
+            $activityCount = $activityTimestamps->filter(function ($ts) use ($startTs, $endTs) {
+                $t = Carbon::parse($ts)->timestamp;
+                return $t >= $startTs && $t <= $endTs;
+            })->count();
+
+            $totalCount = $sessionCount + $activityCount;
+
+            $totalTrafficSum += $totalCount;
+            $sessionTrafficSum += $sessionCount;
+            $activityTrafficSum += $activityCount;
+
+            if ($totalCount >= $peakCount) {
+                $peakCount = $totalCount;
+                $peakPeriod = $bucket['label'];
+            }
+
+            $series[] = [
+                'month' => $bucket['label'],
+                'label' => $bucket['label'],
+                'sessionTraffic' => $sessionCount,
+                'activityTraffic' => $activityCount,
+                'totalTraffic' => $totalCount,
+            ];
+        }
+
+        return [
+            'series' => $series,
+            'summary' => [
+                'total_traffic' => $totalTrafficSum,
+                'session_traffic' => $sessionTrafficSum,
+                'activity_traffic' => $activityTrafficSum,
+                'peak_period' => $peakPeriod,
+                'peak_count' => $peakCount,
+            ],
+        ];
     }
 }

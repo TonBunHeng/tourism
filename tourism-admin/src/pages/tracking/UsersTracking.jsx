@@ -4,7 +4,7 @@ import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import userTrackingService from '../../services/userTrackingService';
-import { exportToPDF, exportToExcel } from '../../utils/exportReports';
+import { exportToPDF, exportToExcel, formatExportLabel, formatExportDateTime } from '../../utils/exportReports';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import TrackingHeader from './TrackingHeader';
 import TrackingStats from './TrackingStats';
@@ -213,34 +213,37 @@ export default function UsersTracking() {
       const headers = ['ID', 'Date & Time', 'User / Initiator', 'Role', 'Action', 'Target Item', 'Description', 'IP Address'];
       const rows = items.map(item => [
         item.ID || '',
-        item.Timestamp ? item.Timestamp.replace('T', ' ').substring(0, 19) : '',
+        formatExportDateTime(item.Timestamp, ''),
         item.User || '',
-        item.Role || '',
-        item.Action || '',
+        formatExportLabel(item.Role, 'User'),
+        formatExportLabel(item.Action, 'Action'),
         item.Entity || '',
         item.Description || '',
         item['IP Address'] || ''
       ]);
 
+      const uniqueActors = new Set(items.map(i => i.User).filter(Boolean)).size;
       const todayStr = new Date().toISOString().slice(0, 10);
       const result = exportToPDF({
         title: t('tracking.exportPdfDocTitle', 'Users Tracking & Activity History Report'),
-        subtitle: t(
-          'tracking.exportPdfDocSubtitle',
-          'User CRUD operations and action history across all platform roles ({count} records).',
-          { count: items.length }
-        ),
+        subtitle: `User CRUD operations and action history across all platform roles (${items.length} records).`,
         headers,
         rows,
         filename: `Users_Tracking_Report_${todayStr}.pdf`,
+        summaryCards: [
+          { label: 'Total Activity Logs', value: String(items.length), accent: [0, 62, 131] },
+          { label: 'Unique Initiators', value: String(uniqueActors), accent: [16, 185, 129] },
+          { label: 'Role Filter', value: roleFilter === 'all' ? 'All Roles' : formatExportLabel(roleFilter), accent: [99, 102, 241] },
+          { label: 'Period Scope', value: periodFilter === 'all' ? 'All Time' : formatExportLabel(periodFilter), accent: [245, 158, 11] },
+        ],
         columnStyles: {
           0: { cellWidth: 12 },
-          1: { cellWidth: 32 },
-          2: { cellWidth: 30 },
+          1: { cellWidth: 36 },
+          2: { cellWidth: 28 },
           3: { cellWidth: 24 },
-          4: { cellWidth: 32 },
-          5: { cellWidth: 28 },
-          6: { cellWidth: 78 },
+          4: { cellWidth: 28 },
+          5: { cellWidth: 24 },
+          6: { cellWidth: 89 },
           7: { cellWidth: 28 },
         }
       });
@@ -301,10 +304,23 @@ export default function UsersTracking() {
         return;
       }
 
+      const formattedItems = items.map(item => ({
+        'ID': item.ID || '',
+        'Date & Time': formatExportDateTime(item.Timestamp, ''),
+        'User / Initiator': item.User || '',
+        'Role': formatExportLabel(item.Role, 'User'),
+        'Action': formatExportLabel(item.Action, 'Action'),
+        'Target Item': item.Entity || '',
+        'Description': item.Description || '',
+        'IP Address': item['IP Address'] || '',
+      }));
+
       const todayStr = new Date().toISOString().slice(0, 10);
       const result = exportToExcel({
-        data: items,
+        data: formattedItems,
         sheetName: t('tracking.exportExcelSheetName', 'Users Tracking'),
+        title: 'Users Tracking & Activity History Report',
+        subtitle: `Total Records: ${formattedItems.length}  |  Role Filter: ${roleFilter === 'all' ? 'All Roles' : formatExportLabel(roleFilter)}  |  Generated: ${new Date().toLocaleString()}`,
         filename: `Users_Tracking_Report_${todayStr}.xlsx`
       });
 

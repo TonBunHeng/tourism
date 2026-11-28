@@ -697,7 +697,7 @@ class SecurityAlertController extends Controller
             ])
             ->sortByDesc('failed_attempts')
             ->values()
-            ->take(10)
+            ->take(6)
             ->all();
 
         $totalAttemptsCount = $attemptRecords->count();

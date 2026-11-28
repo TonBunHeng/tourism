@@ -271,4 +271,52 @@ class PushNotificationTest extends TestCase
         ]);
         $unsub->assertStatus(200)->assertJson(['success' => true]);
     }
+
+    public function test_identical_notifications_show_only_one(): void
+    {
+        Notification::create([
+            'user_id' => null,
+            'type' => 'alert',
+            'category' => 'Security',
+            'title' => 'Security Violation: Blocked IP Login Attempt',
+            'description' => 'Blocked IP address (10.10.2.105) attempted to log in.',
+            'read' => false,
+        ]);
+        Notification::create([
+            'user_id' => null,
+            'type' => 'alert',
+            'category' => 'Security',
+            'title' => 'Security Violation: Blocked IP Login Attempt',
+            'description' => 'Blocked IP address (10.10.2.105) attempted to log in.',
+            'read' => false,
+        ]);
+
+        // createNotification also updates existing identical record rather than inserting a duplicate
+        Notification::createNotification([
+            'user_id' => null,
+            'type' => 'alert',
+            'category' => 'Security',
+            'title' => 'Security Violation: Blocked IP Login Attempt',
+            'description' => 'Blocked IP address (10.10.2.105) attempted to log in.',
+            'read' => false,
+        ]);
+
+        $this->assertEquals(2, Notification::count());
+
+        $listResponse = $this->actingAs($this->admin, 'sanctum')->getJson('/api/notifications');
+        $listResponse->assertStatus(200)
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.unread_count', 1);
+        $this->assertCount(1, $listResponse->json('data'));
+
+        $countResponse = $this->actingAs($this->admin, 'sanctum')->getJson('/api/notifications/unread-count');
+        $countResponse->assertStatus(200)->assertJsonPath('unread_count', 1);
+
+        $latestId = $listResponse->json('data.0.id');
+        $this->actingAs($this->admin, 'sanctum')->patchJson("/api/notifications/{$latestId}/read")->assertStatus(200);
+        $this->actingAs($this->admin, 'sanctum')->getJson('/api/notifications/unread-count')->assertJsonPath('unread_count', 0);
+
+        $this->actingAs($this->admin, 'sanctum')->deleteJson("/api/notifications/{$latestId}")->assertStatus(200);
+        $this->assertEquals(0, Notification::count());
+    }
 }

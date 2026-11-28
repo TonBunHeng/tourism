@@ -14,17 +14,13 @@ class NotificationController extends Controller
 {
     use ApiResponse;
 
-    /**
-     * Display a listing of notifications.
-     */
-    public function index(Request $request): JsonResponse
+    private function scopedNotificationsQuery(Request $request)
     {
         $user = $request->user();
         $isAdmin = $user && $user->canModerate();
 
         $query = Notification::query();
 
-        // If not admin, restrict to notifications belonging to this user or public platform announcements
         if (!$isAdmin) {
             $query->where(function ($q) use ($user) {
                 $q->where('user_id', $user->id)
@@ -34,56 +30,101 @@ class NotificationController extends Controller
                   });
             });
         } else {
-            // Admin sees system-wide (user_id is null) plus admin-directed notifications
             $query->where(function ($q) use ($user) {
                 $q->whereNull('user_id')
                   ->orWhere('user_id', $user->id);
             });
         }
 
+        return $query;
+    }
+
+    private function dedupeKey(Notification $notification): string
+    {
+        return implode('|', [
+            $notification->user_id ?? 'null',
+            mb_strtolower(trim((string) ($notification->category ?? ''))),
+            mb_strtolower(trim((string) ($notification->type ?? ''))),
+            mb_strtolower(trim((string) $notification->title)),
+            mb_strtolower(trim((string) ($notification->description ?? ''))),
+        ]);
+    }
+
+    private function dedupeCollection($items)
+    {
+        $seen = [];
+
+        return $items->filter(function (Notification $item) use (&$seen) {
+            $key = $this->dedupeKey($item);
+            if (isset($seen[$key])) {
+                return false;
+            }
+            $seen[$key] = true;
+            return true;
+        })->values();
+    }
+
+    private function matchingDuplicatesQuery(Notification $notification)
+    {
+        $query = Notification::query()
+            ->where('type', $notification->type)
+            ->where('category', $notification->category)
+            ->where('title', $notification->title);
+
+        if ($notification->user_id === null) {
+            $query->whereNull('user_id');
+        } else {
+            $query->where('user_id', $notification->user_id);
+        }
+
+        if ($notification->description === null) {
+            $query->whereNull('description');
+        } else {
+            $query->where('description', $notification->description);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Display a listing of notifications.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $allScoped = $this->scopedNotificationsQuery($request)
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $dedupedBase = $this->dedupeCollection($allScoped);
+        $unreadCount = $dedupedBase->where('read', false)->count();
+        $totalCount = $dedupedBase->count();
+
+        $filtered = $dedupedBase;
+
         // Category filter
         if ($request->filled('category') && $request->category !== 'All') {
-            $query->where('category', $request->category);
+            $category = mb_strtolower((string) $request->category);
+            $filtered = $filtered->filter(fn (Notification $n) => mb_strtolower((string) $n->category) === $category);
         }
 
         // Unread only filter
         if ($request->boolean('unread_only')) {
-            $query->where('read', false);
+            $filtered = $filtered->filter(fn (Notification $n) => !$n->read);
         }
 
         // Search filter
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%")
-                  ->orWhere('category', 'like', "%{$search}%");
+            $search = mb_strtolower((string) $request->search);
+            $filtered = $filtered->filter(function (Notification $n) use ($search) {
+                return str_contains(mb_strtolower((string) $n->title), $search)
+                    || str_contains(mb_strtolower((string) ($n->description ?? '')), $search)
+                    || str_contains(mb_strtolower((string) ($n->category ?? '')), $search);
             });
         }
 
-        // Summary counts
-        $baseQuery = Notification::query();
-        if (!$isAdmin) {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('user_id')
-                          ->whereIn('category', ['System', 'Events', 'Offers', 'General']);
-                  });
-            });
-        } else {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->whereNull('user_id')
-                  ->orWhere('user_id', $user->id);
-            });
-        }
-
-        $unreadCount = (clone $baseQuery)->where('read', false)->count();
-        $totalCount = (clone $baseQuery)->count();
-
-        $notifications = $query->orderBy('created_at', 'desc')
-            ->limit($request->input('limit', 50))
-            ->get();
+        $limit = max(1, (int) $request->input('limit', 50));
+        $notifications = $filtered->take($limit)->values();
 
         return response()->json([
             'success' => true,
@@ -100,27 +141,12 @@ class NotificationController extends Controller
      */
     public function unreadCount(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $isAdmin = $user && $user->canModerate();
+        $allScoped = $this->scopedNotificationsQuery($request)
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
 
-        $query = Notification::where('read', false);
-
-        if (!$isAdmin) {
-            $query->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('user_id')
-                          ->whereIn('category', ['System', 'Events', 'Offers', 'General']);
-                  });
-            });
-        } else {
-            $query->where(function ($q) use ($user) {
-                $q->whereNull('user_id')
-                  ->orWhere('user_id', $user->id);
-            });
-        }
-
-        $count = $query->count();
+        $count = $this->dedupeCollection($allScoped)->where('read', false)->count();
 
         return response()->json([
             'success' => true,
@@ -156,31 +182,29 @@ class NotificationController extends Controller
             ], 404);
         }
 
-        $notification->markAsRead();
+        $now = now();
+        $this->matchingDuplicatesQuery($notification)
+            ->where('read', false)
+            ->update([
+                'read' => true,
+                'read_at' => $now,
+            ]);
+        $notification->refresh();
 
-        $baseQuery = Notification::query();
-        if (!$isAdmin) {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('user_id')
-                          ->whereIn('category', ['System', 'Events', 'Offers', 'General']);
-                  });
-            });
-        } else {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->whereNull('user_id')
-                  ->orWhere('user_id', $user->id);
-            });
-        }
+        $dedupedBase = $this->dedupeCollection(
+            $this->scopedNotificationsQuery($request)
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->get()
+        );
 
         return response()->json([
             'success' => true,
             'message' => 'Notification marked as read.',
             'data' => $notification,
             'meta' => [
-                'total' => (clone $baseQuery)->count(),
-                'unread_count' => (clone $baseQuery)->where('read', false)->count(),
+                'total' => $dedupedBase->count(),
+                'unread_count' => $dedupedBase->where('read', false)->count(),
             ],
         ]);
     }
@@ -211,27 +235,18 @@ class NotificationController extends Controller
             'read_at' => now(),
         ]);
 
-        $baseQuery = Notification::query();
-        if (!$isAdmin) {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('user_id')
-                          ->whereIn('category', ['System', 'Events', 'Offers', 'General']);
-                  });
-            });
-        } else {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->whereNull('user_id')
-                  ->orWhere('user_id', $user->id);
-            });
-        }
+        $dedupedBase = $this->dedupeCollection(
+            $this->scopedNotificationsQuery($request)
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->get()
+        );
 
         return response()->json([
             'success' => true,
             'message' => 'All notifications marked as read.',
             'meta' => [
-                'total' => (clone $baseQuery)->count(),
+                'total' => $dedupedBase->count(),
                 'unread_count' => 0,
             ],
         ]);
@@ -399,30 +414,21 @@ class NotificationController extends Controller
             ], 404);
         }
 
-        $notification->delete();
+        $this->matchingDuplicatesQuery($notification)->delete();
 
-        $baseQuery = Notification::query();
-        if (!$isAdmin) {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('user_id')
-                          ->whereIn('category', ['System', 'Events', 'Offers', 'General']);
-                  });
-            });
-        } else {
-            $baseQuery->where(function ($q) use ($user) {
-                $q->whereNull('user_id')
-                  ->orWhere('user_id', $user->id);
-            });
-        }
+        $dedupedBase = $this->dedupeCollection(
+            $this->scopedNotificationsQuery($request)
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->get()
+        );
 
         return response()->json([
             'success' => true,
             'message' => 'Notification deleted successfully.',
             'meta' => [
-                'total' => (clone $baseQuery)->count(),
-                'unread_count' => (clone $baseQuery)->where('read', false)->count(),
+                'total' => $dedupedBase->count(),
+                'unread_count' => $dedupedBase->where('read', false)->count(),
             ],
         ]);
     }

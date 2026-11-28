@@ -128,7 +128,7 @@ export default function SecurityAnalytics() {
   }, [topCountries]);
   const browserVersions = useMemo(() => analytics?.browser_versions || [], [analytics]);
   const topAttackers = useMemo(() => analytics?.top_attackers || [], [analytics]);
-  const topTargetedEmails = useMemo(() => analytics?.top_targeted_emails || [], [analytics]);
+  const topTargetedEmails = useMemo(() => (analytics?.top_targeted_emails || []).slice(0, 7), [analytics]);
   const highlights = analytics?.summary_highlights || {};
 
   const filteredAttackers = useMemo(() => {

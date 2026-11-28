@@ -21,7 +21,7 @@ import {
 import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import { useLanguage } from '../../i18n';
-import notificationService from '../../services/notificationService';
+import notificationService, { dedupeNotifications } from '../../services/notificationService';
 import NotificationDetailsModal from './NotificationDetailsModal';
 import SimplePagination from '../../components/common/SimplePagination';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
@@ -44,7 +44,7 @@ export default function Notifications() {
     return 'All';
   });
 
-  const [notifications, setNotifications] = useState(() => getPageCache('notifications_data')?.notifications || []);
+  const [notifications, setNotifications] = useState(() => dedupeNotifications(getPageCache('notifications_data')?.notifications || []));
   const [unreadCount, setUnreadCount] = useState(() => getPageCache('notifications_data')?.unreadCount || 0);
   const [loading, setLoading] = useState(() => !getPageCache('notifications_data'));
   const [statusFilter, setStatusFilter] = useState('all');
@@ -190,7 +190,8 @@ export default function Notifications() {
 
       const res = await notificationService.getNotifications(params);
       const data = res?.data || res || [];
-      const notifs = Array.isArray(data) ? data : (data.data || []);
+      const rawNotifs = Array.isArray(data) ? data : (data.data || []);
+      const notifs = dedupeNotifications(rawNotifs);
       setNotifications(notifs);
 
       // Meta counts

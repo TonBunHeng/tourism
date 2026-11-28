@@ -343,6 +343,19 @@ const Reports = {
   lineNewRecordsIngested: "កំណត់ត្រាថ្មីបានបញ្ចូល",
   lineCumulativeTotal: "សរុបបង្កើន",
   statusPendingReview: "កំពុងរង់ចាំ / ពិនិត្យ",
+
+  // Chart 3: Platform Traffic Overview
+  chartTrafficTitle: "ទិដ្ឋភាពទូទៅនៃចរាចរណ៍ប្រព័ន្ធ ({timeframe})",
+  chartTrafficHourly: "ចរាចរណ៍ការចូលប្រើប្រាស់ ធៀបនឹងសកម្មភាពប្រព័ន្ធតាមម៉ោង",
+  chartTrafficDaily: "ចរាចរណ៍ការចូលប្រើប្រាស់ ធៀបនឹងសកម្មភាពប្រព័ន្ធប្រចាំថ្ងៃ",
+  chartTrafficWeekly: "ចរាចរណ៍ការចូលប្រើប្រាស់ ធៀបនឹងសកម្មភាពប្រព័ន្ធប្រចាំសប្តាហ៍",
+  chartTrafficMonthly: "ចរាចរណ៍ការចូលប្រើប្រាស់ ធៀបនឹងសកម្មភាពប្រព័ន្ធប្រចាំខែ",
+  badgeTotalTraffic: "ចរាចរណ៍សរុប {count} ({timeframe})",
+  legendSessionTraffic: "ការចូលប្រើប្រាស់ និងសម័យ",
+  legendActivityTraffic: "សកម្មភាពលើប្រព័ន្ធ",
+  tooltipTrafficTotal: "សរុប",
+  tooltipSessionTraffic: "ការចូលប្រើប្រាស់ និងសម័យ៖",
+  tooltipActivityTraffic: "សកម្មភាពលើប្រព័ន្ធ៖",
 };
 
 export default Reports;

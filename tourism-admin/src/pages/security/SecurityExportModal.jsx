@@ -7,7 +7,7 @@ import {
   Code,
   Loader2
 } from 'lucide-react';
-import { exportToPDF, exportToExcel } from '../../utils/exportReports';
+import { exportToPDF, exportToExcel, formatExportLabel, formatExportDateTime } from '../../utils/exportReports';
 import { useAlert } from '../../context/AlertContext';
 import { useLanguage } from '../../i18n';
 
@@ -41,22 +41,41 @@ export default function SecurityExportModal({ isOpen, onClose, alerts = [], meta
     try {
       const todayStr = new Date().toISOString().slice(0, 10);
       const headers = ['#', 'Target Account', 'Source IP', 'Failed Attempts', 'Type', 'Status', 'Timestamp'];
-      const rows = alerts.map((alert, idx) => [
-        idx + 1,
-        alert.email || 'Unknown',
-        alert.ip_address || 'N/A',
-        `${alert.attempts ?? 0} tries`,
-        alert.type || 'Alert',
-        alert.is_read ? 'Acknowledged' : 'Active Alert',
-        alert.created_at ? new Date(alert.created_at).toLocaleString() : 'N/A'
-      ]);
+      const rows = alerts.map((alert, idx) => {
+        const tries = Number(alert.attempts ?? 0);
+        return [
+          idx + 1,
+          alert.email || 'Unknown',
+          alert.ip_address || 'N/A',
+          `${tries} ${tries === 1 ? 'try' : 'tries'}`,
+          formatExportLabel(alert.type, 'Alert'),
+          alert.is_read ? 'Acknowledged' : 'Active Alert',
+          formatExportDateTime(alert.created_at)
+        ];
+      });
+
+      const activeAlertCount = alerts.filter(a => !a.is_read).length;
 
       const result = exportToPDF({
         title: 'SECURITY INCIDENT & AUDIT REPORT',
-        subtitle: `Generated on ${new Date().toLocaleString()} | Total Incidents: ${alerts.length} | High Risk: ${meta.high_risk_count || 0} | Blocked IPs: ${meta.blocked_ips_count || 0}`,
+        subtitle: `Comprehensive authentication & intrusion log audit across AngkorVerses security telemetry.`,
         headers,
         rows,
-        filename: `Security_Audit_Report_${todayStr}.pdf`
+        filename: `Security_Audit_Report_${todayStr}.pdf`,
+        summaryCards: [
+          { label: 'Total Incidents', value: String(alerts.length), accent: [0, 62, 131] },
+          { label: 'Active Alerts', value: String(activeAlertCount), accent: [245, 158, 11] },
+          { label: 'High Risk (6+)', value: String(meta.high_risk_count || 0), accent: [225, 29, 72] },
+          { label: 'Blocked IPs', value: String(meta.blocked_ips_count || 0), accent: [16, 185, 129] },
+        ],
+        columnStyles: {
+          0: { cellWidth: 12 },
+          1: { cellWidth: 52 },
+          2: { cellWidth: 32 },
+          3: { cellWidth: 28 },
+          4: { cellWidth: 38 },
+          5: { cellWidth: 30 },
+        }
       });
 
       if (result.success) {
@@ -89,15 +108,17 @@ export default function SecurityExportModal({ isOpen, onClose, alerts = [], meta
         'Target Account': alert.email || 'Unknown',
         'Source IP': alert.ip_address || 'N/A',
         'Failed Attempts': alert.attempts ?? 0,
-        'Alert Type': alert.type || 'Alert',
+        'Alert Type': formatExportLabel(alert.type, 'Alert'),
         'Incident Status': alert.is_read ? 'Acknowledged' : 'Active Alert',
         'Message': alert.message || '',
-        'Timestamp': alert.created_at || ''
+        'Timestamp': formatExportDateTime(alert.created_at, '')
       }));
 
       const result = exportToExcel({
         data: excelData,
         sheetName: 'Security Incidents',
+        title: 'Security Incident & Audit Report',
+        subtitle: `Total Incidents: ${alerts.length}  |  High Risk: ${meta.high_risk_count || 0}  |  Blocked IPs: ${meta.blocked_ips_count || 0}  |  Generated: ${new Date().toLocaleString()}`,
         filename: `Security_Audit_Report_${todayStr}.xlsx`
       });
 

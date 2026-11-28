@@ -4,7 +4,7 @@ import { FileText, FileSpreadsheet } from 'lucide-react';
 import ReportsHeader from './ReportsHeader';
 import ReportsStats from './ReportsStats';
 import ReportsTable from './ReportsTable';
-import { exportToPDF, exportToExcel } from '../../utils/exportReports';
+import { exportToPDF, exportToExcel, formatExportStatus, formatExportLabel } from '../../utils/exportReports';
 import { useAlert } from '../../context/AlertContext';
 import placeService from '../../services/placeService';
 import eventService from '../../services/eventService';
@@ -523,43 +523,51 @@ export default function Reports() {
           r.id,
           r.primaryName || r.name || r.title || r.userName || 'N/A',
           r.secondaryDetail || r.category || r.destination || r.email || 'N/A',
-          r.status || 'Unknown',
+          formatExportStatus(r.status),
           r.date || r.createdAt || r.startDate || 'N/A'
         ]);
       } else if (activeTab === 'payments') {
         headers = ['ID', 'Payment Ref', 'Booking Code', 'Customer', 'Partner Business', 'Method', 'Amount ($)', 'Status', 'Date'];
-        rows = filteredData.map(r => [r.id, r.payment_reference, r.booking_code, r.customer_name, r.business_name, r.payment_method, `$${Number(r.amount || 0).toFixed(2)}`, r.status, r.date]);
+        rows = filteredData.map(r => [r.id, r.payment_reference, r.booking_code, r.customer_name, r.business_name, r.payment_method, `$${Number(r.amount || 0).toFixed(2)}`, formatExportStatus(r.status), r.date]);
       } else if (activeTab === 'payouts') {
         headers = ['ID', 'Payout Ref', 'Partner Business', 'Bank / Gateway', 'Account Name', 'Amount ($)', 'Status', 'Settlement Date'];
-        rows = filteredData.map(r => [r.id, r.payout_reference, r.business_name, r.bank_name, r.account_name, `$${Number(r.amount || 0).toFixed(2)}`, r.status, r.date]);
+        rows = filteredData.map(r => [r.id, r.payout_reference, r.business_name, r.bank_name, r.account_name, `$${Number(r.amount || 0).toFixed(2)}`, formatExportStatus(r.status), r.date]);
       } else if (activeTab === 'places') {
         headers = ['ID', 'Place Name', 'Category', 'Province', 'Rating', 'Reviews', 'Status', 'Created Date'];
-        rows = filteredData.map(r => [r.id, r.name, r.category, r.province, r.rating, r.reviews, r.status, r.createdAt]);
+        rows = filteredData.map(r => [r.id, r.name, r.category, r.province, r.rating, r.reviews, formatExportStatus(r.status), r.createdAt]);
       } else if (activeTab === 'events') {
         headers = ['ID', 'Event Title', 'Location', 'Start Date', 'End Date', 'Attendees', 'Status'];
-        rows = filteredData.map(r => [r.id, r.title, r.location, r.startDate, r.endDate, r.attendees, r.status]);
+        rows = filteredData.map(r => [r.id, r.title, r.location, r.startDate, r.endDate, r.attendees, formatExportStatus(r.status)]);
       } else if (activeTab === 'tours') {
         headers = ['ID', 'Tour Title', 'Destination', 'Duration', 'Price / Person ($)', 'Rating', 'Status'];
-        rows = filteredData.map(r => [r.id, r.title, r.destination, r.duration, r.price_per_person, r.rating, r.status]);
+        rows = filteredData.map(r => [r.id, r.title, r.destination, r.duration, `$${Number(r.price_per_person || 0).toFixed(2)}`, r.rating, formatExportStatus(r.status)]);
       } else if (activeTab === 'bookings') {
         headers = ['ID', 'Booking Code', 'Guest Name', 'Service Name', 'Date', 'Price ($)', 'Status'];
-        rows = filteredData.map(r => [r.id, r.booking_code, r.customer_name || 'Guest', r.service_name, r.booking_date || r.date, r.total_price, r.status]);
+        rows = filteredData.map(r => [r.id, r.booking_code, r.customer_name || 'Guest', r.service_name, r.booking_date || r.date, `$${Number(r.total_price || 0).toFixed(2)}`, formatExportStatus(r.status)]);
       } else if (activeTab === 'users') {
         headers = ['User ID', 'Full Name', 'Email', 'Role', 'Joined Date', 'Reviews Written', 'Status'];
-        rows = filteredData.map(r => [r.id, r.name, r.email, r.role, r.joinedDate, r.reviewsCount, r.status]);
+        rows = filteredData.map(r => [r.id, r.name, r.email, formatExportLabel(r.role, 'User'), r.joinedDate, r.reviewsCount, formatExportStatus(r.status)]);
       } else if (activeTab === 'reviews') {
         headers = ['ID', 'User Name', 'Target Place', 'Rating', 'Comment', 'Date', 'Status'];
-        rows = filteredData.map(r => [r.id, r.userName, r.placeName, r.rating, r.comment, r.date, r.status]);
+        rows = filteredData.map(r => [r.id, r.userName, r.placeName, r.rating, r.comment, r.date, formatExportStatus(r.status)]);
       } else if (activeTab === 'categories') {
         headers = ['Category ID', 'Category Name', 'Description', 'Total Places', 'Status'];
-        rows = filteredData.map(r => [r.id, r.name, r.description, r.totalPlaces, r.status]);
+        rows = filteredData.map(r => [r.id, r.name, r.description, r.totalPlaces, formatExportStatus(r.status)]);
       }
+
+      const activeCount = filteredData.filter(item => ['active', 'approved', 'completed', 'confirmed', 'published'].includes(String(item.status || '').toLowerCase())).length;
 
       const result = exportToPDF({
         title: `${tabName.toUpperCase()} DATASET REPORT`,
-        subtitle: `Exported on ${new Date().toLocaleString()} | Filter: ${statusFilter} | Total Records: ${recordCount}`,
+        subtitle: `Consolidated dataset export for "${tabName}" with active search and status filters applied.`,
         headers,
         rows,
+        summaryCards: [
+          { label: 'Dataset Scope', value: tabName, accent: [0, 62, 131] },
+          { label: 'Total Records', value: String(recordCount), accent: [16, 185, 129] },
+          { label: 'Active / Completed', value: String(activeCount), accent: [6, 182, 212] },
+          { label: 'Status Filter', value: statusFilter, accent: [99, 102, 241] },
+        ],
         filename: `Tourism_${activeTab === 'all' ? 'All_Records_Master' : (activeTab.charAt(0).toUpperCase() + activeTab.slice(1))}_Report_${todayStr}.pdf`
       });
 
@@ -619,7 +627,7 @@ export default function Reports() {
               'Record ID': r.id,
               'Title / Subject': r.primaryName || r.name || r.title || r.booking_code || r.userName || '',
               'Category / Detail': r.secondaryDetail || r.category || r.destination || r.role || '',
-              'Status': r.status || 'Unknown',
+              'Status': formatExportStatus(r.status),
               'Date': r.date || r.createdAt || r.startDate || ''
             }))
           },
@@ -632,9 +640,9 @@ export default function Reports() {
               'Customer Name': p.customer_name,
               'Partner Business': p.business_name,
               'Payment Method': p.payment_method,
-              'Amount ($)': p.amount,
+              'Amount ($)': Number(p.amount || 0).toFixed(2),
               'Currency': p.currency,
-              'Status': p.status,
+              'Status': formatExportStatus(p.status),
               'Payment Date': p.date
             }))
           },
@@ -647,8 +655,8 @@ export default function Reports() {
               'Bank Name': po.bank_name,
               'Account Name': po.account_name,
               'Account Number': po.account_number,
-              'Disbursed Amount ($)': po.amount,
-              'Settlement Status': po.status,
+              'Disbursed Amount ($)': Number(po.amount || 0).toFixed(2),
+              'Settlement Status': formatExportStatus(po.status),
               'Request Date': po.date
             }))
           },
@@ -661,7 +669,7 @@ export default function Reports() {
               'Province': p.province,
               'Rating': p.rating,
               'Reviews Count': p.reviews,
-              'Status': p.status,
+              'Status': formatExportStatus(p.status),
               'Created Date': p.createdAt,
               'Location': p.location
             }))
@@ -675,7 +683,7 @@ export default function Reports() {
               'Start Date': e.startDate,
               'End Date': e.endDate,
               'Attendees': e.attendees,
-              'Status': e.status
+              'Status': formatExportStatus(e.status)
             }))
           },
           {
@@ -685,9 +693,9 @@ export default function Reports() {
               'Tour Title': t.title,
               'Destination': t.destination,
               'Duration': t.duration,
-              'Price ($)': t.price_per_person,
+              'Price ($)': Number(t.price_per_person || 0).toFixed(2),
               'Rating': t.rating,
-              'Status': t.status,
+              'Status': formatExportStatus(t.status),
               'Category': t.category
             }))
           },
@@ -701,8 +709,8 @@ export default function Reports() {
               'Service': b.service_name,
               'Partner': b.business_name,
               'Date': b.booking_date || b.date,
-              'Total Price ($)': b.total_price,
-              'Status': b.status
+              'Total Price ($)': Number(b.total_price || 0).toFixed(2),
+              'Status': formatExportStatus(b.status)
             }))
           },
           {
@@ -711,10 +719,10 @@ export default function Reports() {
               'User ID': u.id,
               'Full Name': u.name,
               'Email': u.email,
-              'Role': u.role,
+              'Role': formatExportLabel(u.role, 'User'),
               'Joined Date': u.joinedDate,
               'Reviews Written': u.reviewsCount,
-              'Status': u.status
+              'Status': formatExportStatus(u.status)
             }))
           },
           {
@@ -726,7 +734,7 @@ export default function Reports() {
               'Rating': r.rating,
               'Comment': r.comment,
               'Date': r.date,
-              'Status': r.status
+              'Status': formatExportStatus(r.status)
             }))
           },
           {
@@ -736,7 +744,7 @@ export default function Reports() {
               'Category Name': c.name,
               'Description': c.description,
               'Total Places': c.totalPlaces,
-              'Status': c.status
+              'Status': formatExportStatus(c.status)
             }))
           }
         ];
@@ -752,12 +760,15 @@ export default function Reports() {
           delete rowCopy.primaryName;
           delete rowCopy.secondaryDetail;
           delete rowCopy.avatar;
+          if (rowCopy.status) rowCopy.status = formatExportStatus(rowCopy.status);
           return rowCopy;
         });
 
         result = exportToExcel({
           data: cleanTabData,
           sheetName: `${activeTab.toUpperCase()} Report`,
+          title: `${tabName} Dataset Report`,
+          subtitle: `Filter: ${statusFilter}  |  Total Records: ${recordCount}  |  Generated: ${new Date().toLocaleString()}`,
           filename: `Tourism_${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}_Report_${todayStr}.xlsx`
         });
       }

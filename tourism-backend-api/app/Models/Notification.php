@@ -53,19 +53,57 @@ class Notification extends Model
     }
 
     /**
-     * Create a notification record cleanly.
+     * Create a notification record cleanly, updating an existing identical notification instead of duplicating it.
      */
     public static function createNotification(array $data): self
     {
+        $userId = $data['user_id'] ?? null;
+        $type = $data['type'] ?? 'system';
+        $category = $data['category'] ?? 'System';
+        $title = $data['title'] ?? 'Notification';
+        $description = $data['description'] ?? null;
+        $isRead = (bool) ($data['read'] ?? false);
+
+        $existingQuery = self::query()
+            ->where('type', $type)
+            ->where('category', $category)
+            ->where('title', $title);
+
+        if ($userId === null) {
+            $existingQuery->whereNull('user_id');
+        } else {
+            $existingQuery->where('user_id', $userId);
+        }
+
+        if ($description === null) {
+            $existingQuery->whereNull('description');
+        } else {
+            $existingQuery->where('description', $description);
+        }
+
+        $existing = $existingQuery->orderByDesc('created_at')->orderByDesc('id')->first();
+        if ($existing) {
+            $existing->forceFill([
+                'link' => $data['link'] ?? $existing->link,
+                'read' => $isRead,
+                'read_at' => $isRead ? now() : null,
+                'data' => $data['data'] ?? $existing->data,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ])->save();
+
+            return $existing;
+        }
+
         return self::create([
-            'user_id' => $data['user_id'] ?? null,
-            'type' => $data['type'] ?? 'system',
-            'category' => $data['category'] ?? 'System',
-            'title' => $data['title'] ?? 'Notification',
-            'description' => $data['description'] ?? null,
+            'user_id' => $userId,
+            'type' => $type,
+            'category' => $category,
+            'title' => $title,
+            'description' => $description,
             'link' => $data['link'] ?? null,
-            'read' => $data['read'] ?? false,
-            'read_at' => ($data['read'] ?? false) ? now() : null,
+            'read' => $isRead,
+            'read_at' => $isRead ? now() : null,
             'data' => $data['data'] ?? null,
         ]);
     }

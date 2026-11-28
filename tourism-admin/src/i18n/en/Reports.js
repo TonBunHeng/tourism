@@ -343,6 +343,19 @@ const Reports = {
   lineNewRecordsIngested: "New Records Ingested",
   lineCumulativeTotal: "Cumulative Total",
   statusPendingReview: "Pending / Review",
+
+  // Chart 3: Platform Traffic Overview
+  chartTrafficTitle: "Platform Traffic Overview ({timeframe})",
+  chartTrafficHourly: "Hourly login sessions vs platform engagement traffic",
+  chartTrafficDaily: "Daily login sessions vs platform engagement traffic",
+  chartTrafficWeekly: "Weekly login sessions vs platform engagement traffic",
+  chartTrafficMonthly: "Monthly login sessions vs platform engagement traffic",
+  badgeTotalTraffic: "{count} Total Traffic Events ({timeframe})",
+  legendSessionTraffic: "Sessions & Logins",
+  legendActivityTraffic: "Platform Activity",
+  tooltipTrafficTotal: "total",
+  tooltipSessionTraffic: "Sessions & Logins:",
+  tooltipActivityTraffic: "Platform Activity:",
 };
 
 export default Reports;
