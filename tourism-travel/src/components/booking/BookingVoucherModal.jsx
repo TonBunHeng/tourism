@@ -52,19 +52,21 @@ export default function BookingVoucherModal({ booking, onClose }) {
   const contactEmail = booking.customer_email || booking.guest_email || booking.user?.email || 'N/A';
   const serviceDate = booking.check_in_date || booking.booking_date || booking.service_date || 'N/A';
   const serviceTime = booking.check_out_date || booking.booking_time || booking.service_time || '10:00 AM';
-  const serviceName = booking.service_name || booking.service?.name || booking.tour_title || booking.tour?.title || booking.place_name || booking.place?.name || booking.business_name || (booking.booking_type ? `${String(booking.booking_type).toUpperCase()} Reservation` : 'Experience Reservation');
+  const serviceName = booking.service_name || booking.service?.name || booking.items?.[0]?.item_name || booking.tour_title || booking.tour?.title || booking.place_name || booking.place?.name || booking.business_name || (booking.booking_type ? `${String(booking.booking_type).toUpperCase()} Reservation` : 'Experience Reservation');
+  const invoice = booking.invoices?.[0] || null;
+  const payment = booking.payments?.[0] || null;
   const totalPrice = Number(booking.total_price || booking.total_amount || 0);
   const paidAmount = Number(booking.paid_amount || (isPaid ? totalPrice : 0));
   const remainingBalance = Number(booking.remaining_balance || (isPaid ? 0 : Math.max(0, totalPrice - paidAmount)));
 
   return createPortal(
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop printable-voucher-backdrop">
+    <div className="fixed inset-0 z-[9995] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop printable-voucher-backdrop">
       <div className="w-full max-w-2xl rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col printable-voucher-card">
         {/* Modal Controls Header (Hidden on print) */}
         <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/50 print:hidden">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[#002D62] dark:text-blue-400 uppercase tracking-wider">
-              Official Digital Voucher & QR Pass
+              {invoice ? `Official Tax Invoice & Voucher (${invoice.invoice_number})` : 'Official Digital Invoice & QR Pass'}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -100,11 +102,18 @@ export default function BookingVoucherModal({ booking, onClose }) {
             </div>
 
             <div className="text-right sm:border-l sm:border-slate-200 dark:sm:border-zinc-800 sm:pl-6 space-y-1">
-              <div className="text-[10px] uppercase font-bold text-slate-400">Booking Reference</div>
+              <div className="text-[10px] uppercase font-bold text-slate-400">
+                {invoice ? 'Invoice / Booking Ref' : 'Booking Reference'}
+              </div>
+              {invoice?.invoice_number && (
+                <div className="font-mono text-xs font-bold text-slate-700 dark:text-zinc-300">
+                  {invoice.invoice_number}
+                </div>
+              )}
               <div className="font-mono text-base font-black text-[#002D62] dark:text-blue-400 tracking-wider">
                 {bookingRef}
               </div>
-              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 flex-wrap justify-end text-[10px] font-black uppercase tracking-wider">
                 {isPaid ? (
                   <span className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded flex items-center gap-1">
                     <CheckCircle2 size={11} /> PAID IN FULL
@@ -114,7 +123,17 @@ export default function BookingVoucherModal({ booking, onClose }) {
                     <AlertCircle size={11} /> AWAITING PAYMENT
                   </span>
                 )}
+                {booking.qr_scanned_at && (
+                  <span className="bg-blue-100 dark:bg-blue-950/60 text-[#002D62] dark:text-blue-400 px-2 py-0.5 rounded flex items-center gap-1">
+                    <CheckCircle2 size={11} /> CHECKED IN
+                  </span>
+                )}
               </div>
+              {payment?.payment_method && (
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400">
+                  Method: <span className="font-semibold uppercase">{payment.payment_method}</span>
+                </div>
+              )}
             </div>
           </div>
 

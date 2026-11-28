@@ -17,6 +17,7 @@ import {
   createChatMessage, 
   getTopicsForLanguage,
   formatSuggestedTopic,
+  isPredominantlyKhmer,
   TOPICS_EN,
   TOPICS_KM,
   DEFAULT_USER_PROFILE 
@@ -278,7 +279,9 @@ export default function AIChat() {
 
   // Refresh dynamic suggestions for a specific assistant message
   const handleRefreshMessageSuggestions = async (messageId, msg) => {
-    const isMsgKm = isKm || /[\u1780-\u17FF]/.test(msg?.content || msg?.message || '');
+    const isMsgKm = isKm || isPredominantlyKhmer(msg?.content || msg?.message || '');
+    const targetLang = isMsgKm ? 'km' : 'en';
+    const defaultTopicTitle = isMsgKm ? 'ប្រធានបទណែនាំ' : 'Suggested Topics';
     try {
       const msgText = msg?.content || msg?.message || '';
       const currentTexts = (msg?.suggestions || []).map((s) => (typeof s === 'string' ? s : s.title || s.text || s.query || ''));
@@ -287,25 +290,31 @@ export default function AIChat() {
         message: msgText,
         answer: msgText,
         sessionId: currentSessionId,
-        language: isMsgKm ? 'km' : language,
+        language: targetLang,
         refresh: true,
         currentSuggestions: currentTexts,
       });
 
       if (res?.suggestions?.length > 0) {
+        const safeTopic = (!isMsgKm && isPredominantlyKhmer(res.topic))
+          ? defaultTopicTitle
+          : (res.topic || defaultTopicTitle);
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === messageId ? { ...m, suggestions: res.suggestions, topic: res.topic || m.topic } : m
+            m.id === messageId ? { ...m, suggestions: res.suggestions, topic: safeTopic } : m
           )
         );
         return res.suggestions;
       } else {
         const pool = isMsgKm ? TOPICS_KM : TOPICS_EN;
-        const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 4);
-        const formatted = shuffled.map((item) => formatSuggestedTopic(item, isMsgKm ? 'km' : language)).filter(Boolean);
+        const excludeSet = new Set(currentTexts.map((t) => String(t).trim().toLowerCase()).filter(Boolean));
+        const filtered = pool.filter((item) => !excludeSet.has((item.title || '').toLowerCase()) && !excludeSet.has((item.prompt || '').toLowerCase()));
+        const source = filtered.length >= 4 ? filtered : pool;
+        const shuffled = [...source].sort(() => Math.random() - 0.5).slice(0, 4);
+        const formatted = shuffled.map((item) => formatSuggestedTopic(item, targetLang)).filter(Boolean);
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === messageId ? { ...m, suggestions: formatted } : m
+            m.id === messageId ? { ...m, suggestions: formatted, topic: defaultTopicTitle } : m
           )
         );
         return formatted;
@@ -314,10 +323,10 @@ export default function AIChat() {
       console.warn('Network issue refreshing suggestions, rotating from local pool:', err);
       const pool = isMsgKm ? TOPICS_KM : TOPICS_EN;
       const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 4);
-      const formatted = shuffled.map((item) => formatSuggestedTopic(item, isMsgKm ? 'km' : language)).filter(Boolean);
+      const formatted = shuffled.map((item) => formatSuggestedTopic(item, targetLang)).filter(Boolean);
       setMessages((prev) =>
         prev.map((m) =>
-          m.id === messageId ? { ...m, suggestions: formatted } : m
+          m.id === messageId ? { ...m, suggestions: formatted, topic: defaultTopicTitle } : m
         )
       );
       return formatted;
@@ -325,11 +334,13 @@ export default function AIChat() {
   };
 
   // Send a message (Streaming SSE with full fallback)
-  const handleSendMessage = async (textToSend, attachments = []) => {
+  const handleSendMessage = async (textToSend, attachments = [], baseMessagesOverride = null) => {
     const trimmed = (textToSend || '').trim();
     if ((!trimmed && attachments.length === 0) || isLoading) return;
 
     setErrorWarning(null);
+
+    const priorMessages = Array.isArray(baseMessagesOverride) ? baseMessagesOverride : messages;
 
     // 1. Create and append User Message
     const userMsg = createChatMessage({
@@ -338,8 +349,16 @@ export default function AIChat() {
       attachments,
     });
 
-    const isFirstMessage = messages.length === 0;
-    const updatedMessages = [...messages, userMsg];
+    const isFirstMessage = priorMessages.length === 0;
+    const historyPayload = priorMessages
+      .filter((m) => m && !m.isError && String(m.content || m.message || '').trim().length > 0)
+      .map((m) => ({
+        role: m.role === 'user' || m.sender === 'user' ? 'user' : 'assistant',
+        content: String(m.content || m.message || '').trim(),
+      }))
+      .slice(-10);
+
+    const updatedMessages = [...priorMessages, userMsg];
     setMessages(updatedMessages);
     scrollToBottom();
 
@@ -377,10 +396,7 @@ export default function AIChat() {
           user_role: isBiz ? 'business_owner' : 'tourist',
           business_name: isBiz ? (userProfile?.businessName || user?.business?.name) : null,
           business_category: isBiz ? (userProfile?.businessCategory || user?.business?.category) : null,
-          history: updatedMessages.map((m) => ({
-            role: m.role || m.sender,
-            content: m.content || m.message,
-          })),
+          history: historyPayload,
         },
         {
           signal: controller.signal,
@@ -420,7 +436,17 @@ export default function AIChat() {
           },
           onDone: (result) => {
             setIsLoading(false);
-            if (result) {
+            const finalContent = accumulatedTokens || result?.reply || result?.message || '';
+            const hasCards = Boolean(
+              result?.weather ||
+              result?.itinerary ||
+              (result?.recommendations && result.recommendations.length > 0) ||
+              result?.currency
+            );
+
+            if (!finalContent.trim() && !hasCards) {
+              setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId));
+            } else if (result) {
               setMessages((prev) => {
                 const last = prev[prev.length - 1];
                 if (last && last.id === assistantMsgId) {
@@ -428,8 +454,8 @@ export default function AIChat() {
                     ...prev.slice(0, -1),
                     {
                       ...last,
-                      content: accumulatedTokens || result.reply || result.message || last.content,
-                      message: accumulatedTokens || result.reply || result.message || last.content,
+                      content: finalContent || last.content,
+                      message: finalContent || last.content,
                       weather: result.weather || last.weather,
                       itinerary: result.itinerary || last.itinerary,
                       recommendations: result.recommendations || last.recommendations,
@@ -457,6 +483,9 @@ export default function AIChat() {
           onError: (err) => {
             setIsLoading(false);
             console.warn('Stream failed or was interrupted:', err);
+            if (!accumulatedTokens.trim()) {
+              setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId));
+            }
             setErrorWarning(
               isKm
                 ? 'មិនអាចភ្ជាប់ទៅសេវាកម្ម AI AngkorVers បានទេ សូមពិនិត្យមើលការតភ្ជាប់អ៊ីនធឺណិត។'
@@ -465,15 +494,20 @@ export default function AIChat() {
           },
         }
       );
-    } catch (err) {
+    } catch {
       if (!controller.signal.aborted) {
-        setIsLoading(false);
+        if (!accumulatedTokens.trim()) {
+          setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId));
+        }
         setErrorWarning(
           isKm
             ? 'មានបញ្ហាក្នុងការតភ្ជាប់សេវាកម្ម AI AngkorVers'
             : 'Connection Warning: Unable to reach AngkorVers AI service.'
         );
       }
+    } finally {
+      setIsLoading(false);
+      abortControllerRef.current = null;
     }
   };
 
@@ -497,9 +531,9 @@ export default function AIChat() {
     if (lastUserIdx >= 0) {
       const userText = messages[lastUserIdx].content || messages[lastUserIdx].message;
       const userAttachments = messages[lastUserIdx].attachments || [];
-      // Truncate messages to before this interaction
-      setMessages(messages.slice(0, lastUserIdx));
-      handleSendMessage(userText, userAttachments);
+      const sliced = messages.slice(0, lastUserIdx);
+      setMessages(sliced);
+      handleSendMessage(userText, userAttachments, sliced);
     }
   };
 
@@ -509,8 +543,9 @@ export default function AIChat() {
     const idx = messages.findIndex((m) => m.id === id);
     if (idx === -1) return;
     const currentAttachments = message?.attachments || messages[idx]?.attachments || [];
-    setMessages(messages.slice(0, idx));
-    handleSendMessage(newText.trim(), currentAttachments);
+    const sliced = messages.slice(0, idx);
+    setMessages(sliced);
+    handleSendMessage(newText.trim(), currentAttachments, sliced);
   };
 
   return (

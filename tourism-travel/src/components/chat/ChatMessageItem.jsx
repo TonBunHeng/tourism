@@ -16,7 +16,7 @@ import ItineraryCard from './ItineraryCard';
 import RecommendationsCard from './RecommendationsCard';
 import CurrencyCard from './CurrencyCard';
 import SourcesCard from './SourcesCard';
-import { formatSuggestedTopic, TOPICS_EN, TOPICS_KM } from '../../utils/chatUtils';
+import { formatSuggestedTopic, isPredominantlyKhmer, getTopicIcon, TOPICS_EN, TOPICS_KM } from '../../utils/chatUtils';
 import aiChatService from '../../services/aiChatService';
 import { CircularSpinner } from '../common/LoadingSpinner';
 
@@ -42,7 +42,7 @@ export default function ChatMessageItem({
   const isKm = language === 'km';
   const isUser = message.sender === 'user' || message.role === 'user';
   const textContent = message.content || message.message || '';
-  const isKhmerText = isKm || /[\u1780-\u17FF]/.test(textContent);
+  const isKhmerText = isKm || isPredominantlyKhmer(textContent);
 
   useEffect(() => {
     if (message.suggestions && message.suggestions.length > 0) {
@@ -121,7 +121,7 @@ export default function ChatMessageItem({
         setRotationIndex(nextRotation);
 
         const currentTexts = (localSuggestions || []).map((s) => (typeof s === 'string' ? s : s.title || s.text || s.query || ''));
-        const isMsgKhmer = isKhmerText || /[\u1780-\u17FF]/.test(textContent) || isKm;
+        const isMsgKhmer = isKm || isPredominantlyKhmer(textContent);
         const currentLang = isMsgKhmer ? 'km' : (language || 'en');
 
         const res = await aiChatService.getSuggestions({
@@ -134,7 +134,7 @@ export default function ChatMessageItem({
 
         if (res?.suggestions && res.suggestions.length > 0) {
           setLocalSuggestions(res.suggestions);
-          if (res.topic) setLocalTopic(res.topic);
+          setLocalTopic(res.topic || (isMsgKhmer ? 'ប្រធានបទណែនាំ' : 'Suggested Topics'));
         } else {
           // Robust local rotation from the topics pool
           const pool = isMsgKhmer ? TOPICS_KM : TOPICS_EN;
@@ -145,12 +145,13 @@ export default function ChatMessageItem({
           }
           const formatted = rotated.map((item) => formatSuggestedTopic(item, currentLang)).filter(Boolean);
           setLocalSuggestions(formatted);
+          setLocalTopic(isMsgKhmer ? 'ប្រធានបទណែនាំ' : 'Suggested Topics');
         }
       }
     } catch (err) {
       console.error('Failed to refresh suggestions:', err);
       // Fallback rotation from pool on error
-      const isMsgKhmer = isKhmerText || /[\u1780-\u17FF]/.test(textContent) || isKm;
+      const isMsgKhmer = isKm || isPredominantlyKhmer(textContent);
       const currentLang = isMsgKhmer ? 'km' : (language || 'en');
       const pool = isMsgKhmer ? TOPICS_KM : TOPICS_EN;
       const nextRotation = rotationIndex + 1;
@@ -161,6 +162,7 @@ export default function ChatMessageItem({
         rotated.push(pool[(start + i) % pool.length]);
       }
       setLocalSuggestions(rotated.map((item) => formatSuggestedTopic(item, currentLang)).filter(Boolean));
+      setLocalTopic(isMsgKhmer ? 'ប្រធានបទណែនាំ' : 'Suggested Topics');
     } finally {
       setTimeout(() => {
         setIsRefreshingSuggestions(false);
@@ -302,7 +304,9 @@ export default function ChatMessageItem({
                   {localSuggestions.map((item, sIdx) => {
                     const formatted = formatSuggestedTopic(item, isKhmerText ? 'km' : language);
                     if (!formatted) return null;
-                    const IconComp = formatted.icon;
+                    const IconComp = (typeof formatted.icon === 'function' || formatted.icon?.$$typeof)
+                      ? formatted.icon
+                      : getTopicIcon(formatted.title || formatted.prompt);
 
                     return (
                       <button

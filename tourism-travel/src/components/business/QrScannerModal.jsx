@@ -13,11 +13,13 @@ import {
   X,
   Loader2,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  Printer
 } from 'lucide-react';
 import jsQR from 'jsqr';
 import businessOwnerService from '../../services/businessOwnerService';
 import { useAlert } from '../../context/AlertContext';
+import BookingVoucherModal from '../booking/BookingVoucherModal';
 
 export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
   const { showSuccess, showError } = useAlert();
@@ -36,6 +38,10 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
   const [facingMode, setFacingMode] = useState('environment'); // 'environment' (back) or 'user' (front)
   const [verificationResult, setVerificationResult] = useState(null);
   const [verificationError, setVerificationError] = useState(null);
+  const [activeInvoiceBooking, setActiveInvoiceBooking] = useState(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  const isInsecureOrigin = typeof window !== 'undefined' && !window.isSecureContext;
 
   const stopCamera = useCallback(() => {
     if (scanLoopRef.current) {
@@ -74,6 +80,9 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       if (res?.success) {
         stopCamera();
         setVerificationResult(res.data);
+        if (res.data?.booking) {
+          setActiveInvoiceBooking(res.data.booking);
+        }
         showSuccess(`Pass validated! Checked in: ${res.data?.booking?.customer_name || 'Guest'}`);
         if (onScanSuccess) onScanSuccess(res.data);
       } else {
@@ -141,7 +150,15 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
 
   const startCamera = useCallback(async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Camera access is not supported by this browser.');
+      setIsCameraActive(false);
+      setIsCameraLoading(false);
+      if (typeof window !== 'undefined' && !window.isSecureContext) {
+        setCameraError(
+          `Browser blocks live camera on non-HTTPS addresses (${window.location.host}). Upload or paste a QR image, or open via localhost / HTTPS.`
+        );
+      } else {
+        setCameraError('Live camera is unavailable in this browser. You can upload or paste a QR image below.');
+      }
       return;
     }
 
@@ -190,6 +207,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       setTokenInput('');
       setVerificationResult(null);
       setVerificationError(null);
+      setActiveInvoiceBooking(null);
       startCamera();
     } else {
       stopCamera();
@@ -199,6 +217,62 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       stopCamera();
     };
   }, [isOpen, startCamera, stopCamera]);
+
+  // Decode QR from an uploaded, dropped, or pasted image file
+  const decodeQrFile = useCallback((file) => {
+    if (!file || !file.type.startsWith('image/')) {
+      showError('Please select a valid image file containing a QR code.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, img.width, img.height);
+        const imageData = ctx.getImageData(0, 0, img.width, img.height);
+
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+
+        if (code && code.data && code.data.trim()) {
+          const decoded = code.data.trim();
+          stopCamera();
+          setTokenInput(decoded);
+          handleVerify(decoded);
+        } else {
+          showError('No QR code found in that image. Please try a clearer QR screenshot or photo.');
+        }
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  }, [stopCamera, handleVerify, showError]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handlePaste = (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            decodeQrFile(file);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [isOpen, decodeQrFile]);
 
   if (!isOpen) return null;
 
@@ -218,37 +292,10 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
     setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
   };
 
-  // Fallback: decode from uploaded image if requested
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, img.width, img.height);
-        const imageData = ctx.getImageData(0, 0, img.width, img.height);
-
-        let code = jsQR(imageData.data, imageData.width, imageData.height, {
-          inversionAttempts: 'attemptBoth',
-        });
-
-        if (code && code.data) {
-          stopCamera();
-          setTokenInput(code.data);
-          handleVerify(code.data);
-        } else {
-          showError('No QR code found in uploaded image. Please try another photo or use live camera.');
-        }
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    if (file) decodeQrFile(file);
   };
 
   return createPortal(
@@ -274,7 +321,22 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
         {/* Content Body */}
         <div className="p-6 space-y-5 overflow-y-auto flex-1 text-xs">
           {/* Real-time Video Viewfinder */}
-          <div className="relative w-full h-56 bg-black rounded-md overflow-hidden flex flex-col items-center justify-center border border-slate-800 shadow-inner">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(true);
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(false);
+              const file = e.dataTransfer?.files?.[0];
+              if (file) decodeQrFile(file);
+            }}
+            className={`relative w-full h-56 bg-black rounded-md overflow-hidden flex flex-col items-center justify-center border shadow-inner transition-colors ${
+              isDraggingFile ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-800'
+            }`}
+          >
             {/* Live Camera Video Stream */}
             <video
               ref={videoRef}
@@ -336,18 +398,36 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
             {!isCameraActive && !isCameraLoading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-white p-6 text-center space-y-3 z-10">
                 <CameraOff size={32} className="text-slate-400 mx-auto" />
-                <p className="text-xs font-medium text-slate-300 max-w-xs">
+                <p className="text-xs font-medium text-slate-300 max-w-sm leading-relaxed">
                   {cameraError || 'Camera is currently stopped.'}
                 </p>
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={startCamera}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition cursor-pointer shadow-xs"
                   >
-                    <RefreshCw size={13} />
-                    <span>Restart Live Camera</span>
+                    <Upload size={13} />
+                    <span>Upload / Paste QR Photo</span>
                   </button>
+                  {isInsecureOrigin && typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' ? (
+                    <a
+                      href={`${window.location.protocol}//localhost${window.location.port ? `:${window.location.port}` : ''}${window.location.pathname}${window.location.search}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                    >
+                      <Camera size={13} />
+                      <span>Use Localhost for Camera</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startCamera}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                    >
+                      <RefreshCw size={13} />
+                      <span>Restart Live Camera</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -430,13 +510,25 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
                   <span className="text-slate-400">Reference:</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-white">{verificationResult.booking?.booking_reference || verificationResult.booking?.id}</span>
                 </div>
+                {verificationResult.booking?.invoices?.[0]?.invoice_number && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Invoice #:</span>
+                    <span className="font-mono font-bold text-[#002D62] dark:text-blue-400">{verificationResult.booking.invoices[0].invoice_number}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-slate-400">Service:</span>
-                  <span className="font-semibold">{verificationResult.booking?.service?.name || verificationResult.booking?.booking_type || 'Tour Offering'}</span>
+                  <span className="font-semibold">{verificationResult.booking?.service_name || verificationResult.booking?.service?.name || verificationResult.booking?.items?.[0]?.item_name || verificationResult.booking?.booking_type || 'Tour Offering'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Total Guests:</span>
                   <span className="font-bold">{verificationResult.booking?.number_of_guests || verificationResult.booking?.guests_count || 1} Person(s)</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Total Amount:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    ${Number(verificationResult.booking?.total_price || verificationResult.booking?.total_amount || 0).toFixed(2)} {verificationResult.booking?.currency || 'USD'}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Payment Status:</span>
@@ -452,7 +544,15 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
                 </div>
               </div>
 
-              <div className="pt-2 text-right">
+              <div className="pt-2 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveInvoiceBooking(verificationResult.booking)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  <Printer size={12} />
+                  <span>View / Print Invoice</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleReset}
@@ -521,6 +621,12 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
           </button>
         </div>
       </div>
+      {activeInvoiceBooking && (
+        <BookingVoucherModal
+          booking={activeInvoiceBooking}
+          onClose={() => setActiveInvoiceBooking(null)}
+        />
+      )}
     </div>,
     document.body
   );

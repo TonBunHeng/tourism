@@ -71,7 +71,7 @@ class StaffAssignmentService
     public function verifyQrCode(string $token, User $staffMember): array
     {
         return DB::transaction(function () use ($token, $staffMember) {
-            $booking = Booking::with(['business', 'service', 'items', 'user'])
+            $booking = Booking::with(['business', 'service', 'items', 'user', 'invoices', 'payments'])
                 ->where('qr_code_token', $token)
                 ->lockForUpdate()
                 ->first();

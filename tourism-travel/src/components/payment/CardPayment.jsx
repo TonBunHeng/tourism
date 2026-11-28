@@ -53,7 +53,7 @@ export default function CardPayment({
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-500 dark:text-zinc-400">Experience / Service</span>
           <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[200px]">
-            {booking?.business?.name || 'Cambodia Tourism'}
+            {booking?.service_name || booking?.items?.[0]?.item_name || booking?.business?.name || 'Cambodia Tourism'}
           </span>
         </div>
         <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">

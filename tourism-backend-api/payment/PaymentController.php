@@ -218,7 +218,11 @@ class PaymentController
                 ],
             ];
 
-            return $this->respond(true, $data, 'Payment status updated.');
+            $message = $data['is_paid']
+                ? 'Payment confirmed successfully.'
+                : 'Payment is pending confirmation from the bank gateway.';
+
+            return $this->respond(true, $data, $message);
         } catch (Exception $e) {
             return $this->respondError("Status check failed: {$e->getMessage()}", 500);
         }

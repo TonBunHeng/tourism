@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { 
   UserCheck, 
   Search, 
@@ -12,17 +12,23 @@ import {
   Eye
 } from 'lucide-react';
 import travelService from '../../services/travelService';
+import { useAuth } from '../../context/AuthContext';
 import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
+import BookingEngineModal from '../../components/booking/BookingEngineModal';
+import CheckoutModal from '../../components/booking/CheckoutModal';
+import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ITEMS_PER_PAGE = 9;
 
 export default function TourGuides() {
-  const { showSuccess, showError } = useAlert();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { showSuccess } = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [guides, setGuides] = useState([]);
@@ -36,12 +42,10 @@ export default function TourGuides() {
   const selectedProvince = searchParams.get('province') || 'All';
   const selectedLanguage = searchParams.get('lang') || 'All';
 
-  // Hire Modal
+  // Hire & Checkout Modals
   const [selectedGuideForHire, setSelectedGuideForHire] = useState(null);
-  const [hireDate, setHireDate] = useState('');
-  const [groupSize, setGroupSize] = useState(1);
-  const [inquiryNotes, setInquiryNotes] = useState('');
-  const [isSubmittingInquiry, setIsSubmittingInquiry] = useState(false);
+  const [activeCheckoutBooking, setActiveCheckoutBooking] = useState(null);
+  const [activeVoucherBooking, setActiveVoucherBooking] = useState(null);
 
   // Guide Details Modal
   const [activeGuideDetails, setActiveGuideDetails] = useState(null);
@@ -95,41 +99,6 @@ export default function TourGuides() {
     }
     setCurrentPage(1);
     setSearchParams(next);
-  };
-
-  const handleInquirySubmit = async (e) => {
-    e.preventDefault();
-    if (!hireDate) {
-      showError('Please choose your preferred guiding date.');
-      return;
-    }
-
-    setIsSubmittingInquiry(true);
-    try {
-      const guestNum = Number(groupSize) || 1;
-      const rate = Number(selectedGuideForHire.daily_rate) || 0;
-
-      // Create reservation or inquiry
-      await travelService.createBooking({
-        business_id: selectedGuideForHire.business_id || undefined,
-        guide_id: selectedGuideForHire.id,
-        booking_date: hireDate,
-        number_of_guests: guestNum,
-        guests_count: guestNum,
-        special_requests: `[Private Tour Guide: ${selectedGuideForHire.name}] ${inquiryNotes.trim()}`.trim() || undefined,
-        total_price: rate,
-        total_amount: rate,
-      });
-
-      showSuccess(`Your guiding request for ${selectedGuideForHire.name} has been placed in the database.`, 'Guide Request Sent');
-      setSelectedGuideForHire(null);
-      setHireDate('');
-      setInquiryNotes('');
-    } catch (err) {
-      showError(err?.message || 'Unable to submit guide inquiry.');
-    } finally {
-      setIsSubmittingInquiry(false);
-    }
   };
 
   const totalPages = pagination.last_page;
@@ -317,7 +286,13 @@ export default function TourGuides() {
 
                   <button
                     type="button"
-                    onClick={() => setSelectedGuideForHire(g)}
+                    onClick={() => {
+                      if (!isAuthenticated) {
+                        navigate('/login', { state: { from: window.location } });
+                      } else {
+                        setSelectedGuideForHire(g);
+                      }
+                    }}
                     className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <Calendar size={13} />
@@ -342,80 +317,50 @@ export default function TourGuides() {
         </div>
       )}
 
-      {/* Hire Guide Modal */}
-      {selectedGuideForHire && (
-        <ModalPortal onClose={() => setSelectedGuideForHire(null)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <div>
-                <span className="text-[11px] font-bold text-emerald-600 uppercase">Book Certified Guide</span>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  {selectedGuideForHire.name}
-                </h3>
-              </div>
-            </div>
+      {/* Hire Guide Modal (Reservation Engine -> Checkout -> Voucher) */}
+      <BookingEngineModal
+        isOpen={Boolean(selectedGuideForHire)}
+        onClose={() => setSelectedGuideForHire(null)}
+        mode="guide"
+        item={selectedGuideForHire}
+        onBookingCreated={(createdBooking) => {
+          if (Number(createdBooking?.total_price || createdBooking?.total_amount || 0) > 0) {
+            setActiveCheckoutBooking(createdBooking);
+          } else {
+            setActiveVoucherBooking(createdBooking);
+          }
+        }}
+      />
 
-            <form onSubmit={handleInquirySubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                  Guiding Date *
-                </label>
-                <input
-                  type="date"
-                  required
-                  min={new Date().toISOString().split('T')[0]}
-                  value={hireDate}
-                  onChange={(e) => setHireDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
-                />
-              </div>
+      {activeCheckoutBooking && (
+        <CheckoutModal
+          booking={activeCheckoutBooking}
+          onClose={() => {
+            setActiveCheckoutBooking(null);
+            navigate('/bookings');
+          }}
+          onPaymentSuccess={(paymentRes) => {
+            showSuccess('Payment confirmed successfully! Your booking voucher is now ready.');
+            const completed = {
+              ...activeCheckoutBooking,
+              ...(paymentRes?.booking || {}),
+              payment_status: 'paid',
+              status: 'confirmed',
+            };
+            setActiveCheckoutBooking(null);
+            setActiveVoucherBooking(completed);
+          }}
+        />
+      )}
 
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">Travelers Count</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={groupSize}
-                  onChange={(e) => setGroupSize(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                  Trip Notes / Itinerary Details
-                </label>
-                <textarea
-                  rows={3}
-                  value={inquiryNotes}
-                  onChange={(e) => setInquiryNotes(e.target.value)}
-                  placeholder="Tell the guide about your preferred destinations and languages..."
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => setSelectedGuideForHire(null)}
-                  className="px-4 py-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingInquiry}
-                  className="px-5 py-2.5 rounded-md bg-[#002D62] text-white font-bold disabled:opacity-50"
-                >
-                  {isSubmittingInquiry ? 'Saving to DB...' : 'Save Guide Reservation'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-        </ModalPortal>
+      {activeVoucherBooking && (
+        <BookingVoucherModal
+          booking={activeVoucherBooking}
+          onClose={() => {
+            setActiveVoucherBooking(null);
+            navigate('/bookings');
+          }}
+        />
       )}
 
       {/* Guide Details Modal */}

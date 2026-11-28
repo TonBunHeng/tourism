@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { 
   Sparkles, 
   Search, 
@@ -14,17 +14,23 @@ import {
   Eye
 } from 'lucide-react';
 import travelService from '../../services/travelService';
+import { useAuth } from '../../context/AuthContext';
 import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
+import BookingEngineModal from '../../components/booking/BookingEngineModal';
+import CheckoutModal from '../../components/booking/CheckoutModal';
+import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ITEMS_PER_PAGE = 9;
 
 export default function TourPackages() {
-  const { showSuccess, showError } = useAlert();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { showSuccess } = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [tours, setTours] = useState([]);
@@ -38,12 +44,10 @@ export default function TourPackages() {
   const selectedDestination = searchParams.get('destination') || 'All';
   const selectedDuration = searchParams.get('duration') || 'All';
 
-  // Booking Modal
+  // Booking & Checkout Modals
   const [activeTourForBooking, setActiveTourForBooking] = useState(null);
-  const [bookingDate, setBookingDate] = useState('');
-  const [guestsCount, setGuestsCount] = useState(1);
-  const [bookingNotes, setBookingNotes] = useState('');
-  const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
+  const [activeCheckoutBooking, setActiveCheckoutBooking] = useState(null);
+  const [activeVoucherBooking, setActiveVoucherBooking] = useState(null);
 
   // Tour Details Modal
   const [activeTourDetails, setActiveTourDetails] = useState(null);
@@ -97,46 +101,6 @@ export default function TourPackages() {
     }
     setCurrentPage(1);
     setSearchParams(next);
-  };
-
-  const handleBookingSubmit = async (e) => {
-    e.preventDefault();
-    if (!bookingDate) {
-      showError('Please select your preferred tour departure date.');
-      return;
-    }
-
-    setIsSubmittingBooking(true);
-    try {
-      const guestNum = Number(guestsCount) || 1;
-      const unitPrice = Number(activeTourForBooking.price) || 0;
-      const calculatedTotal = unitPrice * guestNum;
-
-      const payload = {
-        business_id: activeTourForBooking.business_id || undefined,
-        tour_id: activeTourForBooking.id,
-        booking_date: bookingDate,
-        number_of_guests: guestNum,
-        guests_count: guestNum,
-        special_requests: `[Tour: ${activeTourForBooking.title}] ${bookingNotes.trim()}`.trim() || undefined,
-        total_price: calculatedTotal,
-        total_amount: calculatedTotal,
-      };
-
-      const res = await travelService.createBooking(payload);
-      if (res?.success) {
-        showSuccess(`Your booking request for "${activeTourForBooking.title}" has been submitted.`, 'Request Submitted');
-        setActiveTourForBooking(null);
-        setBookingDate('');
-        setBookingNotes('');
-      } else {
-        showError(res?.message || 'Failed to place booking.');
-      }
-    } catch (err) {
-      showError(err?.message || 'Unable to submit booking to database.');
-    } finally {
-      setIsSubmittingBooking(false);
-    }
   };
 
   const totalPages = pagination.last_page;
@@ -312,7 +276,13 @@ export default function TourPackages() {
 
                   <button
                     type="button"
-                    onClick={() => setActiveTourForBooking(t)}
+                    onClick={() => {
+                      if (!isAuthenticated) {
+                        navigate('/login', { state: { from: window.location } });
+                      } else {
+                        setActiveTourForBooking(t);
+                      }
+                    }}
                     className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <Calendar size={13} />
@@ -337,84 +307,50 @@ export default function TourPackages() {
         </div>
       )}
 
-      {/* Book Tour Modal */}
-      {activeTourForBooking && (
-        <ModalPortal onClose={() => setActiveTourForBooking(null)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <div>
-                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-                  Book Tour Package
-                </span>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white line-clamp-1">
-                  {activeTourForBooking.title}
-                </h3>
-              </div>
-            </div>
+      {/* Book Tour Modal (Reservation Engine -> Checkout -> Voucher) */}
+      <BookingEngineModal
+        isOpen={Boolean(activeTourForBooking)}
+        onClose={() => setActiveTourForBooking(null)}
+        mode="tour"
+        item={activeTourForBooking}
+        onBookingCreated={(createdBooking) => {
+          if (Number(createdBooking?.total_price || createdBooking?.total_amount || 0) > 0) {
+            setActiveCheckoutBooking(createdBooking);
+          } else {
+            setActiveVoucherBooking(createdBooking);
+          }
+        }}
+      />
 
-            <form onSubmit={handleBookingSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                  Departure Date *
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={bookingDate}
-                  min={new Date().toISOString().split('T')[0]}
-                  onChange={(e) => setBookingDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
-                />
-              </div>
+      {activeCheckoutBooking && (
+        <CheckoutModal
+          booking={activeCheckoutBooking}
+          onClose={() => {
+            setActiveCheckoutBooking(null);
+            navigate('/bookings');
+          }}
+          onPaymentSuccess={(paymentRes) => {
+            showSuccess('Payment confirmed successfully! Your booking voucher is now ready.');
+            const completed = {
+              ...activeCheckoutBooking,
+              ...(paymentRes?.booking || {}),
+              payment_status: 'paid',
+              status: 'confirmed',
+            };
+            setActiveCheckoutBooking(null);
+            setActiveVoucherBooking(completed);
+          }}
+        />
+      )}
 
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                  Travelers Count
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={guestsCount}
-                  onChange={(e) => setGuestsCount(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                  Special Requests / Pick-up Details
-                </label>
-                <textarea
-                  rows={3}
-                  value={bookingNotes}
-                  onChange={(e) => setBookingNotes(e.target.value)}
-                  placeholder="Notes for the tour operator..."
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => setActiveTourForBooking(null)}
-                  className="px-4 py-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingBooking}
-                  className="px-5 py-2.5 rounded-md bg-[#002D62] text-white font-bold disabled:opacity-50"
-                >
-                  {isSubmittingBooking ? 'Saving to DB...' : 'Confirm Reservation'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-        </ModalPortal>
+      {activeVoucherBooking && (
+        <BookingVoucherModal
+          booking={activeVoucherBooking}
+          onClose={() => {
+            setActiveVoucherBooking(null);
+            navigate('/bookings');
+          }}
+        />
       )}
 
       {/* Tour Details Modal */}

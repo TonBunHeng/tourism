@@ -18,7 +18,8 @@ import {
   PhoneCall,
   DollarSign,
   Info,
-  CheckCircle2
+  CheckCircle2,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import travelService from '../../services/travelService';
@@ -208,26 +209,26 @@ export default function TouristHome() {
           {/* Integrated Search Box */}
           <form 
             onSubmit={handleSearchSubmit}
-            className="max-w-4xl mx-auto p-2.5 sm:p-3 rounded-md bg-white dark:bg-zinc-900 shadow-2xl border border-white/20 dark:border-zinc-800 text-slate-800 dark:text-zinc-100 flex flex-col md:flex-row gap-2 items-center"
+            className="max-w-5xl mx-auto p-2.5 sm:p-3 rounded-md bg-white dark:bg-zinc-900 shadow-2xl dark:border dark:border-zinc-800 text-slate-800 dark:text-zinc-100 flex flex-col md:flex-row gap-2 items-center"
           >
             {/* Search Query Input */}
-            <div className="relative flex-1 w-full">
-              <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <div className="relative flex-1 min-w-0 w-full">
+              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search temples, hotels, tours, activities..."
-                className="w-full pl-10 pr-4 py-3 rounded-md bg-slate-50 dark:bg-zinc-800/80 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                className="w-full h-11 pl-10 pr-4 rounded-md bg-slate-50 dark:bg-zinc-800/80 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
               />
             </div>
 
             {/* Province Selector */}
-            <div className="w-full md:w-48">
+            <div className="relative w-full md:w-44 shrink-0">
               <select
                 value={selectedProvince}
                 onChange={(e) => setSelectedProvince(e.target.value)}
-                className="w-full px-3 py-3 rounded-md bg-slate-50 dark:bg-zinc-800/80 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                className="appearance-none w-full h-11 pl-3.5 pr-9 rounded-md bg-slate-50 dark:bg-zinc-800/80 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62] cursor-pointer"
               >
                 <option value="">All Provinces</option>
                 {provinces.map((p) => (
@@ -236,14 +237,15 @@ export default function TouristHome() {
                   </option>
                 ))}
               </select>
+              <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
 
             {/* Category Selector */}
-            <div className="w-full md:w-44">
+            <div className="relative w-full md:w-44 shrink-0">
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full px-3 py-3 rounded-md bg-slate-50 dark:bg-zinc-800/80 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                className="appearance-none w-full h-11 pl-3.5 pr-9 rounded-md bg-slate-50 dark:bg-zinc-800/80 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62] cursor-pointer"
               >
                 <option value="">All Categories</option>
                 {categories.map((c) => (
@@ -252,12 +254,13 @@ export default function TouristHome() {
                   </option>
                 ))}
               </select>
+              <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
 
             {/* Submit Button */}
             <button
               type="submit"
-              className="w-full md:w-auto px-6 py-3 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              className="w-full md:w-auto h-11 px-6 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer shrink-0"
             >
               <Search size={16} />
               <span>Search Places</span>

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import api, { AI_CHAT_SERVICE_URL } from './api';
-import { formatSuggestedTopic, TOPICS_EN, TOPICS_KM, DEFAULT_USER_PROFILE } from '../utils/chatUtils';
+import { formatSuggestedTopic, isPredominantlyKhmer, TOPICS_EN, TOPICS_KM, DEFAULT_USER_PROFILE } from '../utils/chatUtils';
 import authService, { normalizeRole } from './authService';
 import { getMefWeather, getMefExchangeRate, convertMefCurrency } from './mefService';
 
@@ -22,16 +22,147 @@ export function getChatStorageScope(customUser = null) {
 // Primary live backend URL matching https://aichat-backend-pi.vercel.app and https://angkorvers.vercel.app
 export const CHAT_BACKEND_API_URL = 'https://aichat-backend-pi.vercel.app';
 export const CHAT_BOT_APP_URL = 'https://angkorvers.vercel.app';
-const LIVE_VERCEL_API = `${CHAT_BOT_APP_URL}/api`;
+
+const LOCAL_HOST_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i;
+const localAiHealthCache = { url: null, healthy: null, checkedAt: 0 };
+const LOCAL_HEALTH_TTL_MS = 60000;
+
+function normalizeBaseUrl(url) {
+  return typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
+}
+
+async function isLocalAiHealthy(baseUrl) {
+  const cleanUrl = normalizeBaseUrl(baseUrl);
+  if (!cleanUrl || !LOCAL_HOST_RE.test(cleanUrl)) return !!cleanUrl;
+
+  const now = Date.now();
+  if (localAiHealthCache.url === cleanUrl && now - localAiHealthCache.checkedAt < LOCAL_HEALTH_TTL_MS) {
+    return localAiHealthCache.healthy;
+  }
+
+  for (const healthPath of ['/api/health', '/health']) {
+    try {
+      const res = await axios.get(`${cleanUrl}${healthPath}`, { timeout: 1500 });
+      if (res?.status === 200 && res?.data && typeof res.data === 'object') {
+        localAiHealthCache.url = cleanUrl;
+        localAiHealthCache.healthy = true;
+        localAiHealthCache.checkedAt = Date.now();
+        return true;
+      }
+    } catch {
+      // Try next health path
+    }
+  }
+
+  localAiHealthCache.url = cleanUrl;
+  localAiHealthCache.healthy = false;
+  localAiHealthCache.checkedAt = Date.now();
+  return false;
+}
+
+/**
+ * Returns ordered, deduplicated AI backend base URLs.
+ * If configured AI_CHAT_SERVICE_URL points to an offline local port (e.g. :8001),
+ * prioritize the live Vercel AI backend so requests never fail or stall on dead local ports.
+ */
+async function getCandidateAiBaseUrls() {
+  const configured = normalizeBaseUrl(AI_CHAT_SERVICE_URL);
+  const hostedBackend = normalizeBaseUrl(CHAT_BACKEND_API_URL);
+  const hostedProxy = normalizeBaseUrl(CHAT_BOT_APP_URL);
+
+  const candidates = [];
+  const pushUnique = (u) => {
+    if (u && !candidates.includes(u)) candidates.push(u);
+  };
+
+  if (configured && LOCAL_HOST_RE.test(configured)) {
+    const localUp = await isLocalAiHealthy(configured);
+    if (localUp) {
+      pushUnique(configured);
+    }
+    pushUnique(hostedBackend);
+    pushUnique(hostedProxy);
+  } else {
+    pushUnique(hostedBackend);
+    pushUnique(configured);
+    pushUnique(hostedProxy);
+  }
+
+  return candidates;
+}
+
+function sanitizeHistory(history = [], currentMessage = '') {
+  if (!Array.isArray(history) || history.length === 0) return [];
+  const trimmedCurrent = String(currentMessage || '').trim();
+  const cleaned = history
+    .filter((m) => m && !m.isError)
+    .map((m) => ({
+      role: m.role === 'user' || m.sender === 'user' ? 'user' : 'assistant',
+      content: String(m.content || m.message || '').trim(),
+    }))
+    .filter((m) => m.content.length > 0);
+
+  // Avoid duplicating the active prompt when callers pass state after appending userMsg
+  if (
+    trimmedCurrent &&
+    cleaned.length > 0 &&
+    cleaned[cleaned.length - 1].role === 'user' &&
+    cleaned[cleaned.length - 1].content === trimmedCurrent
+  ) {
+    cleaned.pop();
+  }
+
+  return cleaned.slice(-10);
+}
+
+async function callAiEndpoints(method, paths, { data = undefined, params = undefined, timeout = 30000, signal = undefined } = {}) {
+  const bases = await getCandidateAiBaseUrls();
+  let lastError = null;
+
+  for (const base of bases) {
+    const isSpaHost = base === normalizeBaseUrl(CHAT_BOT_APP_URL);
+    for (const rawPath of paths) {
+      // Never hit bare SPA routes like /chat on angkorvers.vercel.app; only /api/* routes proxy to Python API
+      if (isSpaHost && !rawPath.startsWith('/api/')) {
+        continue;
+      }
+      try {
+        const res = await axios({
+          method,
+          url: `${base}${rawPath}`,
+          data,
+          params,
+          timeout,
+          signal,
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        });
+        if (res?.data && typeof res.data === 'object') {
+          return res;
+        }
+      } catch (err) {
+        if (signal?.aborted || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+          throw err;
+        }
+        lastError = err;
+      }
+    }
+  }
+
+  if (lastError) throw lastError;
+  return null;
+}
 
 // Direct axios client for the dedicated aichatbot microservice (Port 8001 / Vercel API)
 export const aiBotClient = axios.create({
-  baseURL: AI_CHAT_SERVICE_URL || CHAT_BACKEND_API_URL,
+  baseURL: normalizeBaseUrl(AI_CHAT_SERVICE_URL) || CHAT_BACKEND_API_URL,
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   },
-  timeout: 25000,
+  timeout: 65000,
 });
 
 /**
@@ -128,7 +259,7 @@ function getLocalFallbackReply(message, lang = 'en') {
 
 export const aiChatService = {
   /**
-   * SSE Streaming message sender matching angkorvers.vercel.app
+   * SSE Streaming message sender matching angkorvers.vercel.app with reliable multi-turn fallback
    */
   async streamMessage(
     payload,
@@ -138,22 +269,41 @@ export const aiChatService = {
     const sessionId = typeof payload === 'object' ? payload.session_id || payload.sessionId : null;
     const language = (typeof payload === 'object' ? payload.language : 'en') || 'en';
     const attachments = typeof payload === 'object' ? payload.attachments || [] : [];
-    const history = typeof payload === 'object' ? payload.history || [] : [];
+    const rawHistory = typeof payload === 'object' ? payload.history || [] : [];
+    const cleanedHistory = sanitizeHistory(rawHistory, message);
 
-    // Base endpoints to attempt streaming
-    const resolvedChatUrl = (AI_CHAT_SERVICE_URL || CHAT_BACKEND_API_URL).replace(/\/+$/, '');
-    const streamEndpoints = [
-      `${resolvedChatUrl}/api/chat/stream`,
-      `${resolvedChatUrl}/chat/stream`,
-      `${CHAT_BOT_APP_URL}/api/chat/stream`,
-      `${CHAT_BOT_APP_URL}/chat/stream`,
-      '/api/chat/stream',
-    ];
-
-    let streamSucceeded = false;
+    const bases = await getCandidateAiBaseUrls();
+    const streamEndpoints = [];
+    for (const base of bases) {
+      streamEndpoints.push(`${base}/api/chat/stream`);
+      // Only hit bare /chat/stream on non-SPA backend hosts (never on angkorvers.vercel.app)
+      if (base !== normalizeBaseUrl(CHAT_BOT_APP_URL)) {
+        streamEndpoints.push(`${base}/chat/stream`);
+      }
+    }
 
     for (const endpoint of streamEndpoints) {
-      if (streamSucceeded) break;
+      if (signal?.aborted) {
+        if (onDone) onDone();
+        return;
+      }
+
+      const attemptController = new AbortController();
+      const abortFromCaller = () => attemptController.abort();
+      if (signal) {
+        signal.addEventListener('abort', abortFromCaller, { once: true });
+      }
+
+      // Abort slow/stalled serverless streams quickly so /api/chat fallback can respond reliably
+      const firstTokenTimeoutMs = endpoint.startsWith('http://localhost') || endpoint.startsWith('http://127.0.0.1')
+        ? 12000
+        : 16000;
+      let inactivityTimer = setTimeout(() => attemptController.abort(), firstTokenTimeoutMs);
+      const resetInactivityTimer = (ms = 25000) => {
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        inactivityTimer = setTimeout(() => attemptController.abort(), ms);
+      };
+
       try {
         const response = await fetch(endpoint, {
           method: 'POST',
@@ -166,23 +316,29 @@ export const aiChatService = {
             session_id: sessionId,
             language,
             attachments,
-            history,
+            history: cleanedHistory,
           }),
-          signal,
+          signal: attemptController.signal,
         });
 
-        if (!response.ok) {
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        if (!response.ok || !response.body || contentType.includes('text/html')) {
           continue;
         }
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
         let buffer = '';
+        let streamedText = '';
+        let streamHadError = false;
+        let lastSuggestions = null;
+        let lastTopic = null;
 
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
 
+          resetInactivityTimer(25000);
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
           buffer = lines.pop() || '';
@@ -192,54 +348,97 @@ export const aiChatService = {
             if (!trimmed.startsWith('data:')) continue;
             const dataStr = trimmed.slice(5).trim();
 
+            if (!dataStr) continue;
             if (dataStr === '[DONE]') {
-              streamSucceeded = true;
-              if (onDone) onDone();
-              return;
+              if (!streamHadError && streamedText.trim().length > 0) {
+                if (onDone) {
+                  onDone({
+                    reply: streamedText,
+                    message: streamedText,
+                    suggestions: lastSuggestions || undefined,
+                    topic: lastTopic || undefined,
+                  });
+                }
+                return;
+              }
+              streamHadError = true;
+              break;
             }
 
             try {
               const parsed = JSON.parse(dataStr);
-              if (parsed.token && onChunk) {
-                onChunk(cleanUtf8(parsed.token));
+              if (parsed.error) {
+                streamHadError = true;
+                break;
               }
-              if (parsed.suggestions && onSuggestions) {
-                onSuggestions(parsed.suggestions, parsed.topic);
+              if (parsed.token) {
+                const tokenText = cleanUtf8(parsed.token);
+                streamedText += tokenText;
+                if (onChunk) onChunk(tokenText);
+              }
+              if (parsed.suggestions) {
+                lastSuggestions = parsed.suggestions;
+                lastTopic = parsed.topic;
+                if (onSuggestions) {
+                  onSuggestions(parsed.suggestions, parsed.topic);
+                }
               }
             } catch {
-              // Non-JSON chunk, send raw token
-              if (dataStr && onChunk) {
-                onChunk(cleanUtf8(dataStr));
+              // Non-JSON token chunk (ignore raw HTML fragments)
+              if (dataStr && !dataStr.startsWith('<')) {
+                const tokenText = cleanUtf8(dataStr);
+                streamedText += tokenText;
+                if (onChunk) onChunk(tokenText);
               }
             }
           }
+
+          if (streamHadError) break;
         }
 
-        streamSucceeded = true;
-        if (onDone) onDone();
-        return;
+        if (!streamHadError && streamedText.trim().length > 0) {
+          if (onDone) {
+            onDone({
+              reply: streamedText,
+              message: streamedText,
+              suggestions: lastSuggestions || undefined,
+              topic: lastTopic || undefined,
+            });
+          }
+          return;
+        }
       } catch {
         if (signal?.aborted) {
           if (onDone) onDone();
           return;
         }
-        // Try next endpoint
+        // Try next endpoint or fall through to standard /api/chat
+      } finally {
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        if (signal) {
+          signal.removeEventListener('abort', abortFromCaller);
+        }
       }
     }
 
-    // If streaming endpoints were unavailable, fallback seamlessly to standard sendMessage
+    // If streaming endpoints stalled or returned empty, fallback seamlessly to standard sendMessage (/api/chat)
     try {
       const result = await this.sendMessage({
         message,
         sessionId,
         language,
         attachments,
-        history,
+        history: cleanedHistory,
+        signal,
       });
 
+      if (signal?.aborted) {
+        if (onDone) onDone();
+        return;
+      }
+
       const fullReply = result.reply || result.message || '';
-      
-      // Emit tokens smoothly
+
       if (onChunk && fullReply) {
         onChunk(fullReply);
       }
@@ -267,13 +466,15 @@ export const aiChatService = {
     province = null, 
     category = null,
     language = 'en',
-    attachments = []
+    attachments = [],
+    signal = undefined,
   }) {
     const trimmedMessage = (message || '').trim();
     if (!trimmedMessage && (!attachments || attachments.length === 0)) {
       throw new Error('Message content cannot be empty.');
     }
 
+    const cleanedHistory = sanitizeHistory(history, trimmedMessage);
     const payload = {
       message: trimmedMessage,
       session_id: sessionId,
@@ -281,17 +482,16 @@ export const aiChatService = {
       attachments,
       province,
       category,
-      history: history && history.length > 0 ? history : undefined,
+      history: cleanedHistory.length > 0 ? cleanedHistory : undefined,
     };
 
-    // 1. Attempt Live AI Chat Microservice (https://aichat-backend-pi.vercel.app / https://angkorvers.vercel.app)
+    // 1. Attempt Live AI Chat Microservice (https://aichat-backend-pi.vercel.app / local :8001 / https://angkorvers.vercel.app)
     try {
-      let res;
-      try {
-        res = await aiBotClient.post('/chat', payload);
-      } catch {
-        res = await aiBotClient.post('/api/chat', payload);
-      }
+      const res = await callAiEndpoints('post', ['/api/chat', '/chat'], {
+        data: payload,
+        timeout: 65000,
+        signal,
+      });
       if (res?.data) {
         const root = res.data;
         const inner = root.data && typeof root.data === 'object' ? root.data : {};
@@ -324,17 +524,23 @@ export const aiChatService = {
           };
         }
       }
-    } catch {
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+        throw err;
+      }
       // Fall through to next tier
     }
 
     // 2. Attempt Laravel Backend proxy (/api/travel/ai/chat)
     try {
-      const res = await api.post('/ai/chat', payload);
-      if (res.data) {
+      const res = await api.post('/ai/chat', payload, { timeout: 35000, signal });
+      if (res?.data && typeof res.data === 'object') {
         const root = res.data;
         const inner = typeof root.data === 'object' && root.data !== null ? root.data : {};
+        const nested = typeof inner.data === 'object' && inner.data !== null ? inner.data : {};
         const replyText = 
+          nested.answer ||
+          inner.answer ||
           root.response || 
           root.reply || 
           root.answer || 
@@ -351,18 +557,21 @@ export const aiChatService = {
             message: replyText,
             response: replyText,
             sessionId: root.session_id || inner.session_id || sessionId,
-            suggestions: inner.suggestions || root.suggestions || [],
-            topic: inner.topic || root.topic || 'Suggested Topics',
-            sources: inner.sources || root.sources || [],
-            weather: inner.weather || root.weather || null,
-            currency: inner.currency || root.currency || null,
-            itinerary: inner.itinerary || root.itinerary || null,
-            recommendations: inner.recommendations || root.recommendations || null,
+            suggestions: nested.suggestions || inner.suggestions || root.suggestions || [],
+            topic: nested.topic || inner.topic || root.topic || 'Suggested Topics',
+            sources: nested.sources || inner.sources || root.sources || [],
+            weather: nested.weather || inner.weather || root.weather || null,
+            currency: nested.currency || inner.currency || root.currency || null,
+            itinerary: nested.itinerary || inner.itinerary || root.itinerary || null,
+            recommendations: nested.recommendations || inner.recommendations || root.recommendations || null,
             data: root,
           };
         }
       }
-    } catch {
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+        throw err;
+      }
       // Fall through to local intelligence
     }
 
@@ -559,7 +768,16 @@ export const aiChatService = {
       const stored = localStorage.getItem(storageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.map((m) => ({
+            ...m,
+            content: typeof m?.content === 'string' ? m.content : String(m?.content || m?.message || ''),
+            message: typeof m?.message === 'string' ? m.message : String(m?.message || m?.content || ''),
+            suggestions: Array.isArray(m?.suggestions)
+              ? m.suggestions.map((s) => formatSuggestedTopic(s)).filter(Boolean)
+              : [],
+          }));
+        }
       }
     } catch {
       // ignore
@@ -572,8 +790,6 @@ export const aiChatService = {
    */
   async fetchChatMessagesFromApi(sessionId, customUser = null) {
     if (!sessionId) return [];
-    const scope = getChatStorageScope(customUser);
-    const storageKey = `aichat_messages_${scope}_${sessionId}`;
 
     const activeUser = customUser || authService.getCurrentUser();
     if (activeUser?.id && authService.getToken()) {
@@ -585,18 +801,20 @@ export const aiChatService = {
             id: `msg_${m.id || Date.now()}`,
             role: m.role || 'user',
             sender: m.role || 'user',
-            content: m.content,
-            message: m.content,
+            content: typeof m.content === 'string' ? m.content : String(m.content || ''),
+            message: typeof m.content === 'string' ? m.content : String(m.content || ''),
             timestamp: m.created_at || new Date().toISOString(),
             weather: m.metadata?.weather || null,
             itinerary: m.metadata?.itinerary || null,
             recommendations: m.metadata?.recommendations || null,
             currency: m.metadata?.currency || null,
-            sources: m.metadata?.sources || [],
-            suggestions: m.metadata?.suggestions || [],
+            sources: Array.isArray(m.metadata?.sources) ? m.metadata.sources : [],
+            suggestions: Array.isArray(m.metadata?.suggestions)
+              ? m.metadata.suggestions.map((s) => formatSuggestedTopic(s)).filter(Boolean)
+              : [],
           }));
 
-          localStorage.setItem(storageKey, JSON.stringify(mapped));
+          this.saveChatMessages(sessionId, mapped, customUser);
           return mapped;
         }
       } catch {
@@ -615,7 +833,18 @@ export const aiChatService = {
     const storageKey = `aichat_messages_${scope}_${sessionId}`;
 
     try {
-      localStorage.setItem(storageKey, JSON.stringify(messages));
+      // Strip non-serializable React icon components before JSON.stringify so history reload never leaves icon: {}
+      const serializable = messages.map((m) => ({
+        ...m,
+        suggestions: Array.isArray(m?.suggestions)
+          ? m.suggestions.map((s) => {
+              if (!s || typeof s !== 'object') return s;
+              const { icon: _icon, ...rest } = s;
+              return rest;
+            })
+          : [],
+      }));
+      localStorage.setItem(storageKey, JSON.stringify(serializable));
       localStorage.setItem(`aichat_last_active_${scope}`, sessionId);
     } catch {
       // ignore
@@ -727,9 +956,9 @@ export const aiChatService = {
    */
   async getRecommendations(params = {}) {
     try {
-      const res = await aiBotClient.post('/recommendations', params);
-      if (res.data?.data) return res.data.data;
-      if (res.data) return res.data;
+      const res = await callAiEndpoints('post', ['/api/recommendations', '/recommendations'], { data: params, timeout: 15000 });
+      if (res?.data?.data) return res.data.data;
+      if (res?.data) return res.data;
     } catch {
       // ignore
     }
@@ -747,9 +976,9 @@ export const aiChatService = {
    */
   async generateItinerary(params = {}) {
     try {
-      const res = await aiBotClient.post('/itineraries', params);
-      if (res.data?.data) return res.data.data;
-      if (res.data) return res.data;
+      const res = await callAiEndpoints('post', ['/api/itineraries', '/itineraries'], { data: params, timeout: 30000 });
+      if (res?.data?.data) return res.data.data;
+      if (res?.data) return res.data;
     } catch {
       // ignore
     }
@@ -767,9 +996,9 @@ export const aiChatService = {
    */
   async getWeather(province = 'Siem Reap', days = 3) {
     try {
-      const res = await aiBotClient.get('/weather', { params: { province, days } });
-      if (res.data?.data) return res.data.data;
-      if (res.data) return res.data;
+      const res = await callAiEndpoints('get', ['/api/weather', '/weather'], { params: { province, days }, timeout: 12000 });
+      if (res?.data?.data) return res.data.data;
+      if (res?.data) return res.data;
     } catch {
       // ignore
     }
@@ -788,9 +1017,9 @@ export const aiChatService = {
    */
   async getCurrencyRate() {
     try {
-      const res = await aiBotClient.get('/currency');
-      if (res.data?.data) return res.data.data;
-      if (res.data) return res.data;
+      const res = await callAiEndpoints('get', ['/api/currency', '/currency'], { timeout: 12000 });
+      if (res?.data?.data) return res.data.data;
+      if (res?.data) return res.data;
     } catch {
       // ignore
     }
@@ -808,8 +1037,11 @@ export const aiChatService = {
    */
   async convertCurrency(amount, from = 'USD', to = 'KHR') {
     try {
-      const res = await aiBotClient.post('/currency/convert', { amount, from_currency: from, to_currency: to });
-      if (res.data) return res.data;
+      const res = await callAiEndpoints('post', ['/api/currency/convert', '/currency/convert'], {
+        data: { amount, from_currency: from, to_currency: to },
+        timeout: 12000,
+      });
+      if (res?.data) return res.data;
     } catch {
       // ignore
     }
@@ -833,37 +1065,68 @@ export const aiChatService = {
     refresh = false, 
     currentSuggestions = [] 
   } = {}) {
+    const isKm = String(language || 'en').toLowerCase().startsWith('km');
+    const targetLang = isKm ? 'km' : 'en';
+
     try {
-      const res = await aiBotClient.post('/chat/suggestions', {
-        message: (message || '').trim(),
-        answer: (answer || '').trim(),
-        session_id: sessionId,
-        language,
-        refresh: !!refresh,
-        current_suggestions: currentSuggestions,
+      const res = await callAiEndpoints('post', ['/api/chat/suggestions', '/chat/suggestions'], {
+        data: {
+          message: (message || '').trim(),
+          answer: (answer || '').trim(),
+          session_id: sessionId,
+          language: targetLang,
+          refresh: !!refresh,
+          current_suggestions: currentSuggestions,
+        },
+        timeout: 5000,
       });
 
-      if (res.data?.success && Array.isArray(res.data?.suggestions) && res.data.suggestions.length > 0) {
-        return {
-          success: true,
-          topic: res.data.topic || (language === 'km' ? 'ប្រធានបទណែនាំ' : 'Suggested Topics'),
-          suggestions: res.data.suggestions.map((s) => formatSuggestedTopic(s, language)).filter(Boolean),
-        };
+      if (res?.data?.success && Array.isArray(res.data?.suggestions) && res.data.suggestions.length > 0) {
+        const formattedList = res.data.suggestions
+          .map((s) => formatSuggestedTopic(s, targetLang))
+          .filter(Boolean)
+          .filter((item) => {
+            const label = item.title || item.text || '';
+            return isKm ? true : !isPredominantlyKhmer(label);
+          });
+
+        if (formattedList.length > 0) {
+          const rawTopic = res.data.topic;
+          const safeTopic = (!isKm && isPredominantlyKhmer(rawTopic))
+            ? 'Suggested Topics'
+            : (rawTopic || (isKm ? 'ប្រធានបទណែនាំ' : 'Suggested Topics'));
+          return {
+            success: true,
+            topic: safeTopic,
+            suggestions: formattedList,
+          };
+        }
       }
     } catch {
-      // ignore
+      // ignore and rotate local pool
     }
 
-    // Fallback to pool
-    const pool = language === 'km' ? TOPICS_KM : TOPICS_EN;
-    const shuffled = [...pool]
+    // Fallback to pool excluding currently shown topics so refresh always produces fresh items
+    const pool = isKm ? TOPICS_KM : TOPICS_EN;
+    const excludeSet = new Set(
+      (currentSuggestions || [])
+        .map((s) => String(typeof s === 'string' ? s : s?.title || s?.text || s?.query || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const nonRepeating = pool.filter(
+      (item) =>
+        !excludeSet.has((item.title || '').toLowerCase()) &&
+        !excludeSet.has((item.prompt || '').toLowerCase())
+    );
+    const sourcePool = nonRepeating.length >= 4 ? nonRepeating : pool;
+    const shuffled = [...sourcePool]
       .sort(() => Math.random() - 0.5)
       .slice(0, 4)
-      .map((item) => formatSuggestedTopic(item, language))
+      .map((item) => formatSuggestedTopic(item, targetLang))
       .filter(Boolean);
     return {
       success: true,
-      topic: language === 'km' ? 'ប្រធានបទណែនាំ' : 'Suggested Topics',
+      topic: isKm ? 'ប្រធានបទណែនាំ' : 'Suggested Topics',
       suggestions: shuffled,
     };
   },
@@ -873,14 +1136,14 @@ export const aiChatService = {
    */
   async getStatus() {
     try {
-      const res = await aiBotClient.get('/health', { timeout: 4000 });
-      if (res.data) return { success: true, service: 'online_ai', ...res.data };
+      const res = await callAiEndpoints('get', ['/api/health', '/health'], { timeout: 5000 });
+      if (res?.data) return { success: true, service: 'online_ai', ...res.data };
     } catch {
       // ignore
     }
     try {
       const res = await api.get('/ai/status', { timeout: 4000 });
-      return res.data;
+      if (res?.data) return res.data;
     } catch {
       // ignore
     }

@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { 
   Plus, 
   Search, 
@@ -8,8 +7,7 @@ import {
   Pencil, 
   Trash2, 
   Check, 
-  Settings,
-  ArrowLeft
+  Settings
 } from 'lucide-react';
 
 export default function ChatSidebar({
@@ -293,19 +291,7 @@ export default function ChatSidebar({
         {/* Sidebar Footer: User Profile & Settings */}
         {isOpen ? (
           <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white/50 dark:bg-zinc-900/40">
-            {/* Back to Website Link */}
-            <div className="px-3 pt-2.5 pb-1">
-              <Link
-                to="/"
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-[#002D62] dark:hover:text-blue-400 hover:bg-zinc-100/90 dark:hover:bg-zinc-800 transition-colors border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700"
-                title={isKm ? 'ត្រឡប់ទៅកាន់គេហទំព័រ' : 'Back to Website'}
-              >
-                <ArrowLeft size={13} className="text-[#002D62] dark:text-blue-400 shrink-0" />
-                <span>{isKm ? 'ត្រឡប់ទៅគេហទំព័រ' : 'Back to Website'}</span>
-              </Link>
-            </div>
-
-            <div className="p-3 pt-1.5 flex items-center justify-between">
+            <div className="p-3 flex items-center justify-between">
               <div className="flex items-center space-x-2.5 min-w-0">
                 {userProfile?.avatar ? (
                   <img

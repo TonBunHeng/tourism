@@ -15,9 +15,14 @@ import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner, { CircularSpinner } from '../../components/common/LoadingSpinner';
 import SalesAnalyticsChart from '../../components/business/SalesAnalyticsChart';
 import { exportBusinessReportToExcel } from '../../utils/exportBusinessReport';
+import { normalizeTrendItems, buildMonotoneSplinePath, getNearestChartIndex } from '../../utils/chartTrends';
 
-function ReportColumnChart({ items, color, ariaLabel }) {
-  if (!items.length) {
+function ReportStatusDonut({ items, totalLabel = 'Bookings' }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const nonZero = items.filter((item) => Number(item.value) > 0);
+  const total = nonZero.reduce((sum, item) => sum + Number(item.value), 0);
+
+  if (total === 0) {
     return (
       <div className="h-56 flex items-center justify-center text-xs text-gray-400 dark:text-zinc-500">
         No data available for this timeframe.
@@ -25,75 +30,96 @@ function ReportColumnChart({ items, color, ariaLabel }) {
     );
   }
 
-  const width = 640;
-  const height = 240;
-  const left = 42;
-  const right = 12;
-  const top = 18;
-  const bottom = 42;
-  const chartHeight = height - top - bottom;
-  const chartWidth = width - left - right;
-  const maxValue = Math.max(1, ...items.map((item) => Number(item.value) || 0));
-  const axisMax = Math.max(1, Math.ceil(maxValue / 4) * 4);
-  const slotWidth = chartWidth / items.length;
-  const barWidth = Math.min(34, slotWidth * 0.58);
-  const ticks = [0, axisMax / 2, axisMax];
+  const R = 74;
+  const C = 2 * Math.PI * R;
+  const gap = nonZero.length > 1 ? 3 : 0;
+  let offset = 0;
+
+  const slices = nonZero.map((item, idx) => {
+    const val = Number(item.value);
+    const len = (val / total) * C;
+    const vis = Math.max(1, len - gap);
+    const slice = {
+      ...item,
+      value: val,
+      pct: Math.round((val / total) * 100),
+      strokeDasharray: `${vis} ${C - vis}`,
+      strokeDashoffset: -offset,
+      idx,
+    };
+    offset += len;
+    return slice;
+  });
 
   return (
-    <div className="h-56 w-full select-none">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full" role="img" aria-label={ariaLabel}>
-        {ticks.map((tick) => {
-          const y = top + chartHeight - (tick / axisMax) * chartHeight;
+    <div className="flex flex-col sm:flex-row items-center gap-6 py-2">
+      <div className="relative w-48 h-48 shrink-0 flex items-center justify-center select-none">
+        <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+          <g transform="rotate(-90 100 100)">
+            {slices.map((s) => {
+              const isHovered = hoveredIdx === s.idx;
+              return (
+                <circle
+                  key={s.label}
+                  cx={100}
+                  cy={100}
+                  r={R}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth={isHovered ? 30 : 26}
+                  strokeDasharray={s.strokeDasharray}
+                  strokeDashoffset={s.strokeDashoffset}
+                  opacity={hoveredIdx !== null && !isHovered ? 0.45 : 1}
+                  className="cursor-pointer transition-all duration-200"
+                  onMouseEnter={() => setHoveredIdx(s.idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                />
+              );
+            })}
+          </g>
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          <span className="text-2xl font-black text-gray-900 dark:text-white leading-none">
+            {total.toLocaleString()}
+          </span>
+          <span className="text-[11px] font-semibold text-gray-400 dark:text-zinc-500 mt-1">
+            {totalLabel}
+          </span>
+        </div>
+        {hoveredIdx !== null && slices[hoveredIdx] && (
+          <div className="absolute -top-2 right-0 z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 px-2.5 py-1.5 rounded-md shadow-md text-xs whitespace-nowrap">
+            <span className="font-bold text-gray-900 dark:text-white">{slices[hoveredIdx].label}: </span>
+            <span className="font-semibold text-[#003E83] dark:text-blue-400">
+              {slices[hoveredIdx].value} ({slices[hoveredIdx].pct}%)
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 w-full space-y-2.5">
+        {items.map((item) => {
+          const val = Number(item.value) || 0;
+          const pct = total > 0 ? Math.round((val / total) * 100) : 0;
           return (
-            <g key={tick}>
-              <line
-                x1={left}
-                y1={y}
-                x2={width - right}
-                y2={y}
-                className="stroke-gray-200 dark:stroke-zinc-800"
-                strokeDasharray={tick === 0 ? undefined : '3 4'}
-              />
-              <text x={left - 8} y={y + 4} textAnchor="end" className="fill-gray-400 dark:fill-zinc-500 text-[11px]">
-                {Math.round(tick)}
-              </text>
-            </g>
+            <div key={item.label} className="flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                <span className="text-gray-700 dark:text-zinc-300 font-medium truncate">{item.label}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-bold text-gray-900 dark:text-white">{val.toLocaleString()}</span>
+                <span className="text-[11px] text-gray-400 w-9 text-right">{pct}%</span>
+              </div>
+            </div>
           );
         })}
-        {items.map((item, index) => {
-          const value = Math.max(0, Number(item.value) || 0);
-          const barHeight = (value / axisMax) * chartHeight;
-          const x = left + slotWidth * index + (slotWidth - barWidth) / 2;
-          const y = top + chartHeight - barHeight;
-          return (
-            <g key={`${item.label}-${index}`}>
-              <title>{`${item.label}: ${value.toLocaleString()}`}</title>
-              <rect x={x} y={y} width={barWidth} height={Math.max(value ? 2 : 0, barHeight)} rx="3" fill={item.color || color} />
-              <text
-                x={x + barWidth / 2}
-                y={Math.max(top - 2, y - 6)}
-                textAnchor="middle"
-                className="fill-gray-700 dark:fill-zinc-300 text-[11px] font-semibold"
-              >
-                {value.toLocaleString()}
-              </text>
-              <text
-                x={x + barWidth / 2}
-                y={height - 14}
-                textAnchor="middle"
-                className="fill-gray-500 dark:fill-zinc-400 text-[10px]"
-              >
-                {item.label}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+      </div>
     </div>
   );
 }
 
 function ReportLineChart({ items, color = '#10b981', ariaLabel }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
   if (!items || !items.length) {
     return (
       <div className="h-56 flex items-center justify-center text-xs text-gray-400 dark:text-zinc-500">
@@ -117,20 +143,35 @@ function ReportLineChart({ items, color = '#10b981', ariaLabel }) {
 
   const points = items.map((item, index) => {
     const value = Math.max(0, Number(item.value) || 0);
-    const x = items.length === 1 
-      ? left + chartWidth / 2 
+    const x = items.length === 1
+      ? left + chartWidth / 2
       : left + (index / (items.length - 1)) * chartWidth;
     const y = top + chartHeight - (value / axisMax) * chartHeight;
     return { x, y, value, label: item.label };
   });
 
-  // Basic straight line path connecting each data point
-  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const linePath = buildMonotoneSplinePath(points);
+  const areaPath = points.length > 1
+    ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(top + chartHeight).toFixed(1)} L ${points[0].x.toFixed(1)} ${(top + chartHeight).toFixed(1)} Z`
+    : '';
+  const slotWidth = points.length > 1 ? chartWidth / (points.length - 1) : chartWidth;
 
   return (
-    <div className="h-56 w-full select-none">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full overflow-visible" role="img" aria-label={ariaLabel}>
-        {/* Horizontal Gridlines & Y-axis Labels */}
+    <div className="h-56 w-full relative select-none">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-full w-full overflow-visible chart-reveal cursor-crosshair"
+        role="img"
+        aria-label={ariaLabel}
+        onMouseMove={(e) => setHoveredIdx(getNearestChartIndex(e, points.length, left, right, width))}
+        onMouseLeave={() => setHoveredIdx(null)}
+      >
+        <defs>
+          <linearGradient id="reportTrafficArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor={color} stopOpacity="0.32" />
+            <stop offset="95%" stopColor={color} stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
         {ticks.map((tick) => {
           const y = top + chartHeight - (tick / axisMax) * chartHeight;
           return (
@@ -141,7 +182,7 @@ function ReportLineChart({ items, color = '#10b981', ariaLabel }) {
                 x2={width - right}
                 y2={y}
                 className="stroke-gray-200 dark:stroke-zinc-800"
-                strokeDasharray={tick === 0 ? undefined : '3 4'}
+                strokeDasharray="3 3"
               />
               <text x={left - 8} y={y + 4} textAnchor="end" className="fill-gray-400 dark:fill-zinc-500 text-[11px]">
                 {Math.round(tick)}
@@ -150,64 +191,56 @@ function ReportLineChart({ items, color = '#10b981', ariaLabel }) {
           );
         })}
 
-        {/* X-axis solid bottom baseline */}
-        <line
-          x1={left}
-          y1={top + chartHeight}
-          x2={width - right}
-          y2={top + chartHeight}
-          className="stroke-gray-200 dark:stroke-zinc-800"
-        />
+        {areaPath && <path d={areaPath} fill="url(#reportTrafficArea)" className="chart-smooth-path" />}
 
-        {/* Basic Line Stroke (Clean, No Area Fill) */}
-        {points.length > 1 && (
+        {points.length > 1 ? (
           <path
             d={linePath}
             fill="none"
             stroke={color}
-            strokeWidth="2.5"
+            strokeWidth="2.25"
             strokeLinecap="round"
             strokeLinejoin="round"
+            className="chart-smooth-path"
           />
+        ) : points.length === 1 && (
+          <circle cx={points[0].x} cy={points[0].y} r="5.5" fill="#ffffff" stroke={color} strokeWidth="2.5" />
         )}
 
-        {/* Circular Data Points & Labels */}
-        {points.map((p, index) => (
-          <g key={`${p.label}-${index}`}>
-            <title>{`${p.label}: ${p.value.toLocaleString()} guests`}</title>
-
-            {/* Point Marker */}
-            <circle
-              cx={p.x}
-              cy={p.y}
-              r="4.5"
-              fill="#ffffff"
-              stroke={color}
-              strokeWidth="2.5"
-            />
-
-            {/* Value Label above point */}
-            <text
-              x={p.x}
-              y={Math.max(top - 4, p.y - 9)}
-              textAnchor="middle"
-              className="fill-emerald-700 dark:fill-emerald-400 text-[11px] font-bold"
-            >
-              {p.value.toLocaleString()}
-            </text>
-
-            {/* X-axis Label below point */}
-            <text
-              x={p.x}
-              y={height - 14}
-              textAnchor="middle"
-              className="fill-gray-500 dark:fill-zinc-400 text-[10px] font-medium"
-            >
-              {p.label}
-            </text>
-          </g>
-        ))}
+        {points.map((p, index) => {
+          const isHovered = hoveredIdx === index;
+          return (
+            <g key={`${p.label}-${index}`}>
+              {isHovered && (
+                <>
+                  <line x1={p.x} y1={top} x2={p.x} y2={top + chartHeight} stroke="#cbd5e1" strokeWidth="1" />
+                  <circle cx={p.x} cy={p.y} r="5" fill="#ffffff" stroke={color} strokeWidth="2.5" />
+                </>
+              )}
+              <text
+                x={p.x}
+                y={height - 14}
+                textAnchor="middle"
+                className={`text-[10px] transition-colors duration-150 ${isHovered ? 'fill-emerald-700 dark:fill-emerald-400 font-bold' : 'fill-gray-500 dark:fill-zinc-400 font-medium'}`}
+              >
+                {p.label}
+              </text>
+            </g>
+          );
+        })}
       </svg>
+
+      {hoveredIdx !== null && points[hoveredIdx] && (
+        <div
+          className="absolute z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 px-3 py-1.5 rounded-md shadow-md text-xs transition-all duration-150 ease-out"
+          style={{ left: `${Math.min(75, Math.max(10, (hoveredIdx / Math.max(1, points.length - 1)) * 100))}%`, top: '8px' }}
+        >
+          <div className="font-bold text-gray-900 dark:text-white">{points[hoveredIdx].label}</div>
+          <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+            {points[hoveredIdx].value.toLocaleString()} guests
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -351,9 +384,9 @@ export default function BusinessReports() {
         color: '#64748b',
       })),
   ];
-  const trafficChartItems = (reportData?.trends || []).map((period) => ({
+  const trafficChartItems = normalizeTrendItems(reportData?.trends || [], 12).map((period) => ({
     label: period.label || period.date || 'Period',
-    value: Number(period.guest_visits ?? period.guests ?? 0) || 0,
+    value: Number(period.guests ?? 0) || 0,
   }));
   const totalGuestTraffic = trafficChartItems.reduce((sum, item) => sum + item.value, 0);
 
@@ -468,10 +501,9 @@ export default function BusinessReports() {
                   Reservation Status Breakdown
                 </h3>
               </div>
-              <ReportColumnChart
+              <ReportStatusDonut
                 items={statusChartItems}
-                color="#003E83"
-                ariaLabel="Bar chart showing reservation counts by status"
+                totalLabel="Bookings"
               />
             </div>
 

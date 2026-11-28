@@ -278,8 +278,8 @@ export default function Bookings() {
                   </div>
 
                   <div>
-                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white line-clamp-1" title={b.service_name || b.service?.name || b.tour_title || b.tour?.title || b.place_name || b.place?.name || b.business_name || b.business?.name || 'Tour Reservation'}>
-                      {b.service_name || b.service?.name || b.tour_title || b.tour?.title || b.place_name || b.place?.name || b.business_name || b.business?.name || 'Tour Reservation'}
+                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white line-clamp-1" title={b.service_name || b.service?.name || b.items?.[0]?.item_name || b.tour_title || b.tour?.title || b.place_name || b.place?.name || b.business_name || b.business?.name || 'Tour Reservation'}>
+                      {b.service_name || b.service?.name || b.items?.[0]?.item_name || b.tour_title || b.tour?.title || b.place_name || b.place?.name || b.business_name || b.business?.name || 'Tour Reservation'}
                     </h3>
                     {(b.business_name || b.business?.name) && (
                       <p className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 truncate mt-0.5">
@@ -566,10 +566,16 @@ export default function Bookings() {
         <CheckoutModal
           booking={selectedBookingForCheckout}
           onClose={() => setSelectedBookingForCheckout(null)}
-          onPaymentSuccess={() => {
+          onPaymentSuccess={(paymentRes) => {
             fetchBookings(true);
+            const settled = {
+              ...selectedBookingForCheckout,
+              ...(paymentRes?.booking || {}),
+              payment_status: 'paid',
+              status: 'confirmed',
+            };
             setSelectedBookingForCheckout(null);
-            setSelectedBookingForVoucher(selectedBookingForCheckout);
+            setSelectedBookingForVoucher(settled);
           }}
         />
       )}

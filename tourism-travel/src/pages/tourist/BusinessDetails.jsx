@@ -223,6 +223,9 @@ export default function BusinessDetails() {
     if (!bookingDate) setBookingDate(today);
     if (!hotelCheckIn) setHotelCheckIn(today);
     if (!hotelCheckOut) setHotelCheckOut(tomorrow);
+    if (!customerName && user?.name) setCustomerName(user.name);
+    if (!customerEmail && user?.email) setCustomerEmail(user.email);
+    if (!customerPhone && user?.phone) setCustomerPhone(user.phone);
     setIsBookingModalOpen(true);
   };
 
@@ -300,7 +303,7 @@ export default function BusinessDetails() {
 
       const res = await travelService.createBusinessBooking(id, payload);
       if (res?.success) {
-        const createdBooking = res.data?.booking;
+        const createdBooking = res.data?.booking || (res.data?.id ? res.data : null);
         showSuccess(
           `Your reservation has been placed successfully! Reference: ${createdBooking?.booking_reference || 'Confirmed'}.`,
           'Booking Confirmed'
@@ -1363,10 +1366,16 @@ export default function BusinessDetails() {
             setActiveCheckoutBooking(null);
             navigate('/bookings');
           }}
-          onPaymentSuccess={(payment) => {
+          onPaymentSuccess={(paymentRes) => {
             showSuccess('Payment confirmed successfully! Your booking voucher is now ready.');
+            const settled = {
+              ...activeCheckoutBooking,
+              ...(paymentRes?.booking || {}),
+              payment_status: 'paid',
+              status: 'confirmed',
+            };
             setActiveCheckoutBooking(null);
-            setActiveVoucherBooking(activeCheckoutBooking);
+            setActiveVoucherBooking(settled);
           }}
         />
       )}

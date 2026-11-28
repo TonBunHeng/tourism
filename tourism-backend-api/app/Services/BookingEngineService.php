@@ -9,6 +9,7 @@ use App\Models\Business;
 use App\Models\BusinessService;
 use App\Models\HotelRoom;
 use App\Models\Notification;
+use App\Models\Place;
 use App\Models\RestaurantTable;
 use App\Models\Tour;
 use App\Models\TransportVehicle;
@@ -39,7 +40,15 @@ class BookingEngineService
                 Booking::TYPE_TOUR => $this->processTourBooking($business, $data, $bookingDate, $guests),
                 Booking::TYPE_TRANSPORT => $this->processTransportBooking($business, $data, $bookingDate, $guests),
                 Booking::TYPE_ATTRACTION => $this->processAttractionBooking($business, $data, $bookingDate, $unitCount),
-                default => $this->processGeneralBooking($business, $data, $guests),
+                'guide' => $this->processGuideBooking($business, $data, $bookingDate, $guests, $unitCount),
+                'destination' => $this->processDestinationBooking($business, $data, $bookingDate, $guests),
+                default => !empty($data['tour_id'])
+                    ? $this->processTourBooking($business, $data, $bookingDate, $guests)
+                    : (!empty($data['guide_id'])
+                        ? $this->processGuideBooking($business, $data, $bookingDate, $guests, $unitCount)
+                        : (!empty($data['place_id'])
+                            ? $this->processDestinationBooking($business, $data, $bookingDate, $guests)
+                            : $this->processGeneralBooking($business, $data, $guests))),
             };
 
             $totalPrice = (float) $pricing['total_price'];
@@ -225,8 +234,73 @@ class BookingEngineService
     {
         $tourId = $data['tour_id'] ?? null;
         $tour = $tourId ? Tour::find($tourId) : null;
-        $price = $tour ? (float) $tour->price : 35.00;
-        $total = round($price * $guests, 2);
+        $serviceId = $data['service_id'] ?? null;
+        $service = (!$tour && $serviceId) ? BusinessService::where('business_id', $business->id)->find($serviceId) : null;
+
+        $basePrice = $tour ? (float) $tour->price : ($service ? (float) $service->price : 35.00);
+        $tier = $data['package_tier'] ?? 'standard';
+        $tierAddon = match ($tier) {
+            'private' => 25.00,
+            'vip' => 50.00,
+            default => 0.00,
+        };
+        $tierLabel = match ($tier) {
+            'private' => 'Private Guided',
+            'vip' => 'VIP All-Inclusive',
+            default => 'Standard Group',
+        };
+
+        $unitPrice = round($basePrice + $tierAddon, 2);
+        $total = round($unitPrice * $guests, 2);
+        $baseTitle = $tour ? $tour->title : ($service ? $service->name : 'Curated Tour Experience');
+
+        return [
+            'total_price' => $total,
+            'deposit_amount' => $total,
+            'service_id' => $service?->id,
+            'items' => [
+                [
+                    'item_type' => 'tour',
+                    'item_id' => $tour?->id ?? $service?->id,
+                    'item_name' => $tour ? "{$baseTitle} ({$tierLabel})" : $baseTitle,
+                    'quantity' => $guests,
+                    'unit_price' => $unitPrice,
+                    'subtotal' => $total,
+                    'details' => [
+                        'preferred_language' => $data['preferred_language'] ?? 'English',
+                        'package_tier' => $tier,
+                        'duration' => $tour?->duration_days ? "{$tour->duration_days} days" : 'Full Day',
+                    ],
+                ]
+            ],
+        ];
+    }
+
+    private function processGuideBooking(Business $business, array $data, Carbon $bookingDate, int $guests, int $days): array
+    {
+        $guideId = $data['guide_id'] ?? null;
+        $guide = $guideId ? User::find($guideId) : null;
+        $dailyRate = $guide
+            ? ($guide->daily_rate ? (float) $guide->daily_rate : (float) (38 + (($guide->id % 4) * 5)))
+            : 40.00;
+
+        $tier = $data['package_tier'] ?? 'full_day';
+        if ($tier === 'half_day') {
+            $unitPrice = round($dailyRate * 0.6, 2);
+            $billUnits = 1;
+            $label = 'Half-Day Highlights Guiding';
+        } elseif ($tier === 'multi_day') {
+            $unitPrice = $dailyRate;
+            $billUnits = max(1, $days);
+            $label = "Multi-Day Private Guiding ({$billUnits} day" . ($billUnits > 1 ? 's' : '') . ')';
+        } else {
+            $unitPrice = $dailyRate;
+            $billUnits = 1;
+            $label = 'Full-Day Private Guiding';
+        }
+
+        $total = round($unitPrice * $billUnits, 2);
+        $guideName = $guide ? $guide->name : 'Certified Tour Guide';
 
         return [
             'total_price' => $total,
@@ -234,15 +308,60 @@ class BookingEngineService
             'service_id' => null,
             'items' => [
                 [
-                    'item_type' => 'tour',
-                    'item_id' => $tour?->id,
-                    'item_name' => $tour ? $tour->title : 'Curated Tour Experience',
-                    'quantity' => $guests,
-                    'unit_price' => $price,
+                    'item_type' => 'guide',
+                    'item_id' => $guide?->id,
+                    'item_name' => "Guide: {$guideName} — {$label}",
+                    'quantity' => $billUnits,
+                    'unit_price' => $unitPrice,
                     'subtotal' => $total,
                     'details' => [
+                        'guide_id' => $guide?->id,
+                        'guide_name' => $guideName,
+                        'package_tier' => $tier,
                         'preferred_language' => $data['preferred_language'] ?? 'English',
-                        'duration' => $tour?->duration_days ? "{$tour->duration_days} days" : 'Full Day',
+                        'guests' => $guests,
+                    ],
+                ]
+            ],
+        ];
+    }
+
+    private function processDestinationBooking(Business $business, array $data, Carbon $bookingDate, int $guests): array
+    {
+        $placeId = $data['place_id'] ?? null;
+        $place = $placeId ? Place::find($placeId) : null;
+        $entryFee = 0.00;
+        if ($place && preg_match('/(\d+(?:\.\d+)?)/', (string) ($place->price ?? ''), $matches)) {
+            $entryFee = (float) $matches[1];
+        }
+
+        $tier = $data['package_tier'] ?? 'guided_visit';
+        [$unitPrice, $label] = match ($tier) {
+            'entrance_pass' => [$entryFee > 0 ? $entryFee : 15.00, 'Entrance & Audio Guide Pass'],
+            'cultural_tour' => [round($entryFee + 28.00, 2), 'Half-Day Cultural Tour & Docent'],
+            'vip_tour' => [round($entryFee + 48.00, 2), 'Private VIP Tour + Hotel Pickup'],
+            default => [round($entryFee + 15.00, 2), 'Guided Heritage Visit'],
+        };
+
+        $total = round($unitPrice * $guests, 2);
+        $placeName = $place ? $place->name : 'Cambodia Heritage Experience';
+
+        return [
+            'total_price' => $total,
+            'deposit_amount' => $total,
+            'service_id' => null,
+            'items' => [
+                [
+                    'item_type' => 'destination',
+                    'item_id' => $place?->id,
+                    'item_name' => "{$placeName} — {$label}",
+                    'quantity' => $guests,
+                    'unit_price' => $unitPrice,
+                    'subtotal' => $total,
+                    'details' => [
+                        'place_id' => $place?->id,
+                        'place_name' => $placeName,
+                        'package_tier' => $tier,
                     ],
                 ]
             ],

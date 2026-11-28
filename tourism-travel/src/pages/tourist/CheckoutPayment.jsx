@@ -172,6 +172,7 @@ export default function CheckoutPayment() {
     try {
       const res = await travelService.verifyPayment(paymentData?.id || `PAY-${booking.id}`, {
         booking_id: booking?.id,
+        provider_tx_id: paymentData?.payment_reference || gatewayData?.tran_id || `ABA-KHQR-${booking.id}`,
       });
       const isConfirmed =
         res?.success &&
@@ -185,7 +186,11 @@ export default function CheckoutPayment() {
         showSuccess('Payment verified successfully with ABA PayWay!', 'Payment Confirmed');
         realtimeHub.emit('booking_updated', { bookingId: booking.id, paymentStatus: 'paid' });
       } else {
-        showError(res?.message || 'Payment has not been detected yet.');
+        showError(
+          res?.data?.status === 'pending'
+            ? 'Payment has not been detected yet. Please complete the transfer and try again.'
+            : (res?.message || 'Payment has not been detected yet.')
+        );
       }
     } catch (err) {
       showError(err?.message || 'Unable to verify payment status.');
@@ -202,6 +207,7 @@ export default function CheckoutPayment() {
       const res = await travelService.verifyPayment(paymentData?.id || `PAY-${booking.id}`, {
         booking_id: booking?.id,
         payment_method: 'cards',
+        provider_tx_id: paymentData?.payment_reference || gatewayData?.tran_id || `ABA-3DS-${booking.id}`,
       });
       const isConfirmed =
         res?.success &&
@@ -215,7 +221,11 @@ export default function CheckoutPayment() {
         showSuccess('Card payment authenticated by ABA 3D-Secure! Booking is now confirmed.', 'Payment Succeeded');
         realtimeHub.emit('booking_updated', { bookingId: booking.id, paymentStatus: 'paid' });
       } else {
-        showError(res?.message || 'Card authorization was declined by issuer bank.');
+        showError(
+          res?.data?.status === 'pending'
+            ? 'Card authorization is still pending bank confirmation. Please try again.'
+            : (res?.message || 'Card authorization was declined by issuer bank.')
+        );
       }
     } catch (err) {
       showError(err?.message || 'Unable to establish secure connection with card processor.');

@@ -51,6 +51,7 @@ import {
   generateSessionId,
   createChatMessage,
   formatSuggestedTopic,
+  isPredominantlyKhmer,
   getTopicsForLanguage,
   TOPICS_EN,
   TOPICS_KM,
@@ -225,7 +226,8 @@ export default function AngkorGenieFloatingWidget() {
         }
       }
 
-      const isMsgKm = isKm || /[\u1780-\u17FF]/.test(msg?.content || '');
+      const isMsgKm = isKm || isPredominantlyKhmer(msg?.content || '');
+      const targetLang = isMsgKm ? 'km' : 'en';
       const currentTexts = (msg.suggestions || []).map((s) => (typeof s === 'string' ? s : s.text || s.query || s.title || ''));
       const res = await aiChatService.getSuggestions({
         message: userPrompt,
@@ -233,28 +235,31 @@ export default function AngkorGenieFloatingWidget() {
         sessionId,
         refresh: true,
         currentSuggestions: currentTexts,
-        language: isMsgKm ? 'km' : (language || 'en'),
+        language: targetLang,
       });
 
       if (res?.suggestions?.length > 0) {
-        const formatted = res.suggestions.map((s) => formatSuggestedTopic(s, isMsgKm ? 'km' : language)).filter(Boolean);
+        const formatted = res.suggestions.map((s) => formatSuggestedTopic(s, targetLang)).filter(Boolean);
         setMessages((prev) =>
           prev.map((m, idx) => (idx === msgIndex ? { ...m, suggestions: formatted } : m))
         );
       } else {
         const pool = isMsgKm ? TOPICS_KM : TOPICS_EN;
-        const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 4);
-        const formatted = shuffled.map((s) => formatSuggestedTopic(s, isMsgKm ? 'km' : language)).filter(Boolean);
+        const excludeSet = new Set(currentTexts.map((t) => String(t).trim().toLowerCase()).filter(Boolean));
+        const filtered = pool.filter((item) => !excludeSet.has((item.title || '').toLowerCase()) && !excludeSet.has((item.prompt || '').toLowerCase()));
+        const source = filtered.length >= 4 ? filtered : pool;
+        const shuffled = [...source].sort(() => Math.random() - 0.5).slice(0, 4);
+        const formatted = shuffled.map((s) => formatSuggestedTopic(s, targetLang)).filter(Boolean);
         setMessages((prev) =>
           prev.map((m, idx) => (idx === msgIndex ? { ...m, suggestions: formatted } : m))
         );
       }
     } catch (err) {
       console.warn('Network issue refreshing widget suggestions, rotating from pool:', err);
-      const isMsgKm = isKm || /[\u1780-\u17FF]/.test(msg?.content || '');
+      const isMsgKm = isKm || isPredominantlyKhmer(msg?.content || '');
       const pool = isMsgKm ? TOPICS_KM : TOPICS_EN;
       const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 4);
-      const formatted = shuffled.map((s) => formatSuggestedTopic(s, isMsgKm ? 'km' : language)).filter(Boolean);
+      const formatted = shuffled.map((s) => formatSuggestedTopic(s, isMsgKm ? 'km' : 'en')).filter(Boolean);
       setMessages((prev) =>
         prev.map((m, idx) => (idx === msgIndex ? { ...m, suggestions: formatted } : m))
       );
@@ -270,19 +275,28 @@ export default function AngkorGenieFloatingWidget() {
     setIsLoading(false);
   };
 
-  const handleSendMessage = async (textToSend = null) => {
+  const handleSendMessage = async (textToSend = null, baseMessagesOverride = null) => {
     const prompt = (textToSend || inputValue).trim();
     if (!prompt || isLoading) return;
 
     setLastUserPrompt(prompt);
+
+    const priorMessages = Array.isArray(baseMessagesOverride) ? baseMessagesOverride : messages;
+    const historyPayload = priorMessages
+      .filter((m) => m && !m.isError && String(m.content || m.message || '').trim().length > 0)
+      .map((m) => ({
+        role: m.role === 'user' || m.sender === 'user' ? 'user' : 'assistant',
+        content: String(m.content || m.message || '').trim(),
+      }))
+      .slice(-10);
 
     const userMsg = createChatMessage({
       role: 'user',
       content: prompt,
     });
 
-    const isFirstMessage = messages.length === 0;
-    const updatedMessages = [...messages, userMsg];
+    const isFirstMessage = priorMessages.length === 0;
+    const updatedMessages = [...priorMessages, userMsg];
     setMessages(updatedMessages);
     if (!textToSend) setInputValue('');
 
@@ -317,10 +331,7 @@ export default function AngkorGenieFloatingWidget() {
           user_role: isBiz ? 'business_owner' : (user ? 'tourist' : 'guest'),
           business_name: isBiz ? (user?.business?.name) : null,
           business_category: isBiz ? (user?.business?.category) : null,
-          history: updatedMessages.map((m) => ({
-            role: m.role || m.sender,
-            content: m.content || m.message,
-          })),
+          history: historyPayload,
         },
         {
           signal: controller.signal,
@@ -358,6 +369,33 @@ export default function AngkorGenieFloatingWidget() {
           },
           onDone: (result) => {
             setIsLoading(false);
+            const finalContent = accumulatedTokens || result?.reply || result?.message || '';
+            const hasCards = Boolean(
+              result?.weather ||
+              result?.itinerary ||
+              (result?.recommendations && result.recommendations.length > 0) ||
+              result?.currency
+            );
+
+            if (!finalContent.trim() && !hasCards) {
+              setMessages((prev) => {
+                const last = prev[prev.length - 1];
+                if (last && last.id === assistantMsgId) {
+                  return [
+                    ...prev.slice(0, -1),
+                    {
+                      ...last,
+                      content: 'I am currently unable to reach the travel intelligence service. Please retry in a moment.',
+                      message: 'I am currently unable to reach the travel intelligence service. Please retry in a moment.',
+                      isError: true,
+                    },
+                  ];
+                }
+                return prev;
+              });
+              return;
+            }
+
             if (result) {
               setMessages((prev) => {
                 const last = prev[prev.length - 1];
@@ -366,8 +404,8 @@ export default function AngkorGenieFloatingWidget() {
                     ...prev.slice(0, -1),
                     {
                       ...last,
-                      content: accumulatedTokens || result.reply || result.message || last.content,
-                      message: accumulatedTokens || result.reply || result.message || last.content,
+                      content: finalContent || last.content,
+                      message: finalContent || last.content,
                       weather: result.weather || last.weather,
                       itinerary: result.itinerary || last.itinerary,
                       recommendations: result.recommendations || last.recommendations,
@@ -380,16 +418,19 @@ export default function AngkorGenieFloatingWidget() {
                 return prev;
               });
             }
-            if (user) {
-              aiChatService.saveSessionMetadata({
-                sessionId,
-                title: prompt.slice(0, 48),
-                firstMessage: prompt,
-              }, user);
+            if (user || isFirstMessage) {
+              if (user) {
+                aiChatService.saveSessionMetadata({
+                  sessionId,
+                  title: prompt.slice(0, 48),
+                  firstMessage: prompt,
+                }, user);
+              }
             }
           },
           onError: (err) => {
             setIsLoading(false);
+            const errorText = err?.message || 'I am currently unable to reach the travel intelligence service. Please check your connection or retry in a moment.';
             setMessages((prev) => {
               const last = prev[prev.length - 1];
               if (last && last.id === assistantMsgId) {
@@ -397,7 +438,8 @@ export default function AngkorGenieFloatingWidget() {
                   ...prev.slice(0, -1),
                   {
                     ...last,
-                    content: err.message || 'I am currently unable to reach the travel intelligence service. Please check your connection or retry in a moment.',
+                    content: errorText,
+                    message: errorText,
                     isError: true,
                   },
                 ];
@@ -409,9 +451,25 @@ export default function AngkorGenieFloatingWidget() {
       );
     } catch (err) {
       if (!controller.signal.aborted) {
-        setIsLoading(false);
+        const errorText = err?.message || 'I am currently unable to reach the travel intelligence service. Please retry in a moment.';
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.id === assistantMsgId) {
+            return [
+              ...prev.slice(0, -1),
+              {
+                ...last,
+                content: errorText,
+                message: errorText,
+                isError: true,
+              },
+            ];
+          }
+          return prev;
+        });
       }
     } finally {
+      setIsLoading(false);
       abortControllerRef.current = null;
     }
   };
@@ -448,21 +506,32 @@ export default function AngkorGenieFloatingWidget() {
   const handleRegenerate = (botMsgIndex) => {
     if (isLoading) return;
     let promptToResend = lastUserPrompt;
+    let userIdx = -1;
     for (let i = botMsgIndex - 1; i >= 0; i--) {
       if (messages[i]?.role === 'user') {
         promptToResend = messages[i].content;
+        userIdx = i;
         break;
       }
     }
     if (promptToResend) {
-      handleSendMessage(promptToResend);
+      const sliced = userIdx >= 0 ? messages.slice(0, userIdx) : messages;
+      setMessages(sliced);
+      handleSendMessage(promptToResend, sliced);
     }
   };
 
   const handleRetry = () => {
-    if (lastUserPrompt && !isLoading) {
-      handleSendMessage(lastUserPrompt);
+    if (!lastUserPrompt || isLoading) return;
+    const lastUserIdx = messages.findLastIndex((m) => m.role === 'user');
+    if (lastUserIdx >= 0) {
+      const promptToResend = messages[lastUserIdx].content || lastUserPrompt;
+      const sliced = messages.slice(0, lastUserIdx);
+      setMessages(sliced);
+      handleSendMessage(promptToResend, sliced);
+      return;
     }
+    handleSendMessage(lastUserPrompt);
   };
 
   const handleFeedback = (idx, type) => {
@@ -891,8 +960,9 @@ export default function AngkorGenieFloatingWidget() {
 
                           {/* Embedded Suggested Topics Card Container */}
                           {(() => {
+                            const msgLang = (isKm || isPredominantlyKhmer(msg?.content || '')) ? 'km' : 'en';
                             const messageTopics = (msg.suggestions && msg.suggestions.length > 0)
-                              ? msg.suggestions.map(formatSuggestedTopic).filter(Boolean)
+                              ? msg.suggestions.map((s) => formatSuggestedTopic(s, msgLang)).filter(Boolean)
                               : suggestedTopics;
 
                             if (!messageTopics || messageTopics.length === 0) return null;

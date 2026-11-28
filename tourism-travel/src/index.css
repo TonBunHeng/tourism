@@ -138,6 +138,25 @@
   animation: pageFadeIn 0.18s ease-out forwards;
 }
 
+@keyframes chartAreaReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chart-reveal {
+  animation: chartAreaReveal 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.chart-smooth-path {
+  transition: d 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
 /* Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -232,12 +251,4 @@ body {
   }
 }
 
-@layer base {
-  button:where([class*="rounded"]):not(aside nav button):not(th button):not(input ~ button):not([class*="border-0"]):not([class*="border-none"]),
-  a:where([class*="rounded"][class*="p-"], [class*="rounded"][class*="px-"]):not(aside a):not(nav a):not([class*="border-0"]):not([class*="border-none"]) {
-    border-width: 1px;
-    border-style: solid;
-    border-color: color-mix(in srgb, currentColor 25%, transparent);
-  }
-}
 

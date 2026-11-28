@@ -24,78 +24,108 @@ import Badge from '../../components/common/Badge';
 import EmptyState from '../../components/common/EmptyState';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
+import { normalizeTrendItems, buildMonotoneSplinePath, getNearestChartIndex } from '../../utils/chartTrends';
 
 function BookingStatusDonut({ stats }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
   const confirmed = Number(stats?.confirmed) || 0;
   const completed = Number(stats?.completed) || 0;
   const pending = Number(stats?.pending) || 0;
   const cancelled = Number(stats?.cancelled) || 0;
-  const total = confirmed + completed + pending + cancelled || 1;
+  const totalCount = confirmed + completed + pending + cancelled;
+  const safeTotal = totalCount || 1;
 
   const data = [
-    { label: 'Confirmed', count: confirmed, color: '#10b981', pct: Math.round((confirmed / total) * 100) },
-    { label: 'Completed', count: completed, color: '#2563eb', pct: Math.round((completed / total) * 100) },
-    { label: 'Pending', count: pending, color: '#f59e0b', pct: Math.round((pending / total) * 100) },
-    { label: 'Cancelled', count: cancelled, color: '#f43f5e', pct: Math.round((cancelled / total) * 100) },
+    { label: 'Confirmed', count: confirmed, color: '#10b981', pct: Math.round((confirmed / safeTotal) * 100) },
+    { label: 'Completed', count: completed, color: '#2563eb', pct: Math.round((completed / safeTotal) * 100) },
+    { label: 'Pending', count: pending, color: '#f59e0b', pct: Math.round((pending / safeTotal) * 100) },
+    { label: 'Cancelled', count: cancelled, color: '#f43f5e', pct: Math.round((cancelled / safeTotal) * 100) },
   ];
 
-  const radius = 38;
+  const nonZero = data.filter((d) => d.count > 0);
+  const radius = 66;
   const circumference = 2 * Math.PI * radius;
+  const gap = nonZero.length > 1 ? 3 : 0;
   let cumulative = 0;
 
+  const slices = nonZero.map((seg, i) => {
+    const strokeLen = (seg.count / safeTotal) * circumference;
+    const visLen = Math.max(1, strokeLen - gap);
+    const slice = {
+      ...seg,
+      idx: i,
+      strokeDasharray: `${visLen} ${circumference - visLen}`,
+      strokeDashoffset: -cumulative,
+    };
+    cumulative += strokeLen;
+    return slice;
+  });
+
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-5">
-      <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
-        <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-          <circle
-            cx="50"
-            cy="50"
-            r={radius}
-            fill="transparent"
-            stroke="currentColor"
-            strokeWidth="11"
-            className="text-gray-100 dark:text-zinc-800"
-          />
-          {data.map((seg, i) => {
-            if (seg.count === 0) return null;
-            const strokeDash = (seg.count / total) * circumference;
-            const strokeOffset = -cumulative;
-            cumulative += strokeDash;
-            return (
+    <div className="flex flex-col items-center gap-5">
+      <div className="relative w-44 h-44 shrink-0 flex items-center justify-center select-none">
+        <svg viewBox="0 0 180 180" className="w-full h-full overflow-visible">
+          <g transform="rotate(-90 90 90)">
+            {slices.length === 0 ? (
               <circle
-                key={i}
-                cx="50"
-                cy="50"
+                cx="90"
+                cy="90"
                 r={radius}
-                fill="transparent"
-                stroke={seg.color}
-                strokeWidth="11"
-                strokeDasharray={`${strokeDash} ${circumference}`}
-                strokeDashoffset={strokeOffset}
-                strokeLinecap="round"
-                className="transition-all duration-500"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="22"
+                className="text-gray-100 dark:text-zinc-800"
               />
-            );
-          })}
+            ) : (
+              slices.map((seg) => {
+                const isHovered = hoveredIdx === seg.idx;
+                return (
+                  <circle
+                    key={seg.label}
+                    cx="90"
+                    cy="90"
+                    r={radius}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth={isHovered ? 26 : 22}
+                    strokeDasharray={seg.strokeDasharray}
+                    strokeDashoffset={seg.strokeDashoffset}
+                    opacity={hoveredIdx !== null && !isHovered ? 0.45 : 1}
+                    className="cursor-pointer transition-all duration-200"
+                    onMouseEnter={() => setHoveredIdx(seg.idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                  />
+                );
+              })
+            )}
+          </g>
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-xl font-black text-gray-900 dark:text-white leading-none">
-            {confirmed + completed + pending + cancelled}
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+          <span className="text-2xl font-black text-gray-900 dark:text-white leading-none">
+            {totalCount}
           </span>
-          <span className="text-[10px] uppercase font-bold text-gray-400 dark:text-zinc-500 mt-0.5">
+          <span className="text-[10px] uppercase font-bold text-gray-400 dark:text-zinc-500 mt-1">
             Bookings
           </span>
         </div>
+        {hoveredIdx !== null && slices[hoveredIdx] && (
+          <div className="absolute -top-2 right-0 z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 px-2.5 py-1 rounded-md shadow-md text-[11px] whitespace-nowrap">
+            <span className="font-bold text-gray-900 dark:text-white">{slices[hoveredIdx].label}: </span>
+            <span className="font-semibold text-[#003E83] dark:text-blue-400">
+              {slices[hoveredIdx].count} ({slices[hoveredIdx].pct}%)
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="flex-1 w-full space-y-2">
+      <div className="w-full grid grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
         {data.map((seg, i) => (
           <div key={i} className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
-              <span className="text-gray-600 dark:text-zinc-300 font-medium">{seg.label}</span>
+              <span className="text-gray-600 dark:text-zinc-300 font-medium truncate">{seg.label}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
               <span className="font-bold text-gray-900 dark:text-white">{seg.count}</span>
               <span className="text-[11px] text-gray-400 w-8 text-right">{seg.pct}%</span>
             </div>
@@ -106,161 +136,200 @@ function BookingStatusDonut({ stats }) {
   );
 }
 
-function DashboardPerformanceChart({ items = [], metric = 'revenue' }) {
+function DashboardPerformanceChart({ items = [] }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+
   if (!items || items.length === 0) {
     return (
-      <div className="h-52 flex items-center justify-center text-xs text-gray-400 dark:text-zinc-500">
+      <div className="h-56 flex items-center justify-center text-xs text-gray-400 dark:text-zinc-500">
         No performance records available.
       </div>
     );
   }
 
-  const metricConfig = {
-    revenue: {
-      color: '#10b981',
-      format: (val) => `$${Number(val).toLocaleString()}`,
-      label: 'Gross Revenue',
-      key: 'revenue',
-    },
-    bookings: {
-      color: '#003E83',
-      format: (val) => `${Number(val).toLocaleString()} bookings`,
-      label: 'Bookings Volume',
-      key: 'bookings',
-    },
-    guests: {
-      color: '#8b5cf6',
-      format: (val) => `${Number(val).toLocaleString()} guests`,
-      label: 'Guest Explorers',
-      key: 'guest_visits',
-    },
-  }[metric] || {
-    color: '#10b981',
-    format: (val) => `$${Number(val).toLocaleString()}`,
-    label: 'Revenue',
-    key: 'revenue',
-  };
+  const seriesList = [
+    { key: 'revenue', label: 'Gross Revenue ($)', color: '#10b981', axis: 'right', format: (v) => `$${Number(v).toLocaleString()}` },
+    { key: 'guests', label: 'Guest Traffic', color: '#8b5cf6', axis: 'left', format: (v) => `${Number(v).toLocaleString()} guests` },
+    { key: 'bookings', label: 'Bookings', color: '#2563eb', axis: 'left', format: (v) => `${Number(v).toLocaleString()} bookings` },
+  ];
 
   const width = 640;
-  const height = 210;
-  const left = 46;
-  const right = 20;
-  const top = 26;
+  const height = 220;
+  const left = 40;
+  const right = 48;
+  const top = 20;
   const bottom = 36;
   const chartHeight = height - top - bottom;
   const chartWidth = width - left - right;
 
-  const values = items.map((it) => Number(it[metricConfig.key]) || 0);
-  const maxValue = Math.max(1, ...values);
-  const axisMax = Math.max(1, Math.ceil(maxValue / 4) * 4);
-  const ticks = [0, axisMax / 2, axisMax];
+  const maxCount = Math.max(1, ...items.map((it) => Math.max(Number(it.guests) || 0, Number(it.bookings) || 0)));
+  const countAxisMax = Math.max(4, Math.ceil(maxCount / 4) * 4);
 
-  const points = items.map((item, index) => {
-    const value = Math.max(0, Number(item[metricConfig.key]) || 0);
-    const x = items.length === 1 
-      ? left + chartWidth / 2 
-      : left + (index / (items.length - 1)) * chartWidth;
-    const y = top + chartHeight - (value / axisMax) * chartHeight;
-    return { x, y, value, label: item.label || item.month || item.date || '' };
+  const maxRev = Math.max(1, ...items.map((it) => Number(it.revenue) || 0));
+  const revAxisMax = Math.max(4, Math.ceil(maxRev / 4) * 4);
+
+  const tickFractions = [0, 0.25, 0.5, 0.75, 1];
+
+  const getX = (index) =>
+    items.length === 1 ? left + chartWidth / 2 : left + (index / (items.length - 1)) * chartWidth;
+
+  const seriesPoints = seriesList.map((s) => {
+    const axisMax = s.axis === 'right' ? revAxisMax : countAxisMax;
+    const pts = items.map((item, idx) => {
+      const value = Math.max(0, Number(item[s.key]) || 0);
+      return {
+        x: getX(idx),
+        y: top + chartHeight - (value / axisMax) * chartHeight,
+        value,
+        label: item.label || item.month || item.date || '',
+      };
+    });
+    const linePath = buildMonotoneSplinePath(pts);
+    const areaPath =
+      pts.length > 1
+        ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(top + chartHeight).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(top + chartHeight).toFixed(1)} Z`
+        : '';
+    return { ...s, pts, linePath, areaPath };
   });
 
-  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  const areaPath = points.length > 1
-    ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(top + chartHeight).toFixed(1)} L ${points[0].x.toFixed(1)} ${(top + chartHeight).toFixed(1)} Z`
-    : '';
-
-  const gradId = `dash-grad-${metric}`;
+  const labels = items.map((item, idx) => ({
+    x: getX(idx),
+    label: item.label || item.month || item.date || '',
+  }));
 
   return (
-    <div className="h-52 w-full select-none">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full overflow-visible" role="img" aria-label="Business Performance Line Chart">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={metricConfig.color} stopOpacity="0.18" />
-            <stop offset="100%" stopColor={metricConfig.color} stopOpacity="0.0" />
-          </linearGradient>
-        </defs>
+    <div className="space-y-3 select-none">
+      <div className="h-56 w-full relative">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-full w-full overflow-visible chart-reveal cursor-crosshair"
+          role="img"
+          aria-label="Business Performance Traffic Chart"
+          onMouseMove={(e) => setHoveredIdx(getNearestChartIndex(e, items.length, left, right, width))}
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          <defs>
+            {seriesList.map((s) => (
+              <linearGradient key={s.key} id={`dash-mix-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor={s.color} stopOpacity="0.28" />
+                <stop offset="95%" stopColor={s.color} stopOpacity="0.02" />
+              </linearGradient>
+            ))}
+          </defs>
 
-        {/* Horizontal Ticks & Gridlines */}
-        {ticks.map((tick) => {
-          const y = top + chartHeight - (tick / axisMax) * chartHeight;
-          return (
-            <g key={tick}>
-              <line
-                x1={left}
-                y1={y}
-                x2={width - right}
-                y2={y}
-                className="stroke-gray-200 dark:stroke-zinc-800"
-                strokeDasharray={tick === 0 ? undefined : '3 4'}
-              />
-              <text x={left - 8} y={y + 3.5} textAnchor="end" className="fill-gray-400 dark:fill-zinc-500 text-[10px] font-mono">
-                {metric === 'revenue' ? `$${Math.round(tick)}` : Math.round(tick)}
-              </text>
+          {/* Horizontal Dashed Gridlines + Left (Count) & Right (Revenue $) Y-Axes */}
+          {tickFractions.map((frac) => {
+            const y = top + chartHeight - frac * chartHeight;
+            return (
+              <g key={frac}>
+                <line
+                  x1={left}
+                  y1={y}
+                  x2={width - right}
+                  y2={y}
+                  className="stroke-gray-200 dark:stroke-zinc-800"
+                  strokeDasharray="3 3"
+                />
+                <text x={left - 8} y={y + 3.5} textAnchor="end" className="fill-gray-400 dark:fill-zinc-500 text-[10px] font-mono">
+                  {Math.round(frac * countAxisMax)}
+                </text>
+                <text x={width - right + 8} y={y + 3.5} textAnchor="start" className="fill-emerald-600/80 dark:fill-emerald-400/80 text-[10px] font-mono">
+                  ${Math.round(frac * revAxisMax)}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Smooth Area Fills & Curves for All 3 Series */}
+          {seriesPoints.map((s) => (
+            <g key={s.key}>
+              {s.areaPath && <path d={s.areaPath} fill={`url(#dash-mix-${s.key})`} className="chart-smooth-path" />}
+              {s.pts.length > 1 ? (
+                <path
+                  d={s.linePath}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="chart-smooth-path"
+                />
+              ) : s.pts.length === 1 && (
+                <circle cx={s.pts[0].x} cy={s.pts[0].y} r="5" fill="#ffffff" stroke={s.color} strokeWidth="2.5" />
+              )}
             </g>
-          );
-        })}
+          ))}
 
-        {/* X-axis solid bottom baseline */}
-        <line
-          x1={left}
-          y1={top + chartHeight}
-          x2={width - right}
-          y2={top + chartHeight}
-          className="stroke-gray-200 dark:stroke-zinc-800"
-        />
+          {/* Hover Crosshair, Active Points & X-Axis Labels */}
+          {labels.map((item, index) => {
+            const isHovered = hoveredIdx === index;
+            return (
+              <g key={index}>
+                {isHovered && (
+                  <>
+                    <line x1={item.x} y1={top} x2={item.x} y2={top + chartHeight} stroke="#cbd5e1" strokeWidth="1" />
+                    {seriesPoints.map((s) => (
+                      <circle
+                        key={s.key}
+                        cx={s.pts[index].x}
+                        cy={s.pts[index].y}
+                        r="4.5"
+                        fill="#ffffff"
+                        stroke={s.color}
+                        strokeWidth="2.25"
+                      />
+                    ))}
+                  </>
+                )}
+                <text
+                  x={item.x}
+                  y={height - 12}
+                  textAnchor="middle"
+                  className={`text-[10px] transition-colors duration-150 ${isHovered ? 'fill-gray-900 dark:fill-white font-bold' : 'fill-gray-500 dark:fill-zinc-400 font-medium'}`}
+                >
+                  {item.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
 
-        {/* Area Gradient */}
-        {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
-
-        {/* Line */}
-        {points.length > 1 && (
-          <path
-            d={linePath}
-            fill="none"
-            stroke={metricConfig.color}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+        {hoveredIdx !== null && items[hoveredIdx] && (
+          <div
+            className="absolute z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-md shadow-md text-xs space-y-1 min-w-[175px] transition-all duration-150 ease-out"
+            style={{ left: `${Math.min(68, Math.max(8, (hoveredIdx / Math.max(1, items.length - 1)) * 100))}%`, top: '6px' }}
+          >
+            <div className="font-bold text-gray-900 dark:text-white border-b border-gray-100 dark:border-zinc-800 pb-1">
+              {labels[hoveredIdx].label}
+            </div>
+            {seriesPoints.map((s) => (
+              <div key={s.key} className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5 text-gray-600 dark:text-zinc-300">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
+                  <span>{s.key === 'revenue' ? 'Revenue:' : s.key === 'guests' ? 'Guests:' : 'Bookings:'}</span>
+                </span>
+                <span className="font-bold" style={{ color: s.color }}>
+                  {s.format(s.pts[hoveredIdx].value)}
+                </span>
+              </div>
+            ))}
+          </div>
         )}
+      </div>
 
-        {/* Points & Labels */}
-        {points.map((p, index) => (
-          <g key={index}>
-            <title>{`${p.label}: ${metricConfig.format(p.value)}`}</title>
-
-            <circle
-              cx={p.x}
-              cy={p.y}
-              r="4.5"
-              fill="#ffffff"
-              stroke={metricConfig.color}
-              strokeWidth="2.5"
-            />
-
-            {p.value > 0 && (
-              <text
-                x={p.x}
-                y={Math.max(top - 4, p.y - 8)}
-                textAnchor="middle"
-                className="fill-gray-900 dark:fill-white text-[10px] font-bold"
-              >
-                {metric === 'revenue' ? `$${p.value.toLocaleString()}` : p.value.toLocaleString()}
-              </text>
-            )}
-
-            <text
-              x={p.x}
-              y={height - 12}
-              textAnchor="middle"
-              className="fill-gray-500 dark:fill-zinc-400 text-[10px] font-medium"
-            >
-              {p.label}
-            </text>
-          </g>
+      {/* Centered Multi-Series Legend matching Attempt Traffic Over Time */}
+      <div className="flex items-center justify-center gap-4 sm:gap-6 flex-wrap text-xs font-medium">
+        {seriesList.map((s) => (
+          <span key={s.key} className="inline-flex items-center gap-1.5" style={{ color: s.color }}>
+            <span className="inline-flex items-center">
+              <span className="w-2.5 h-0.5" style={{ backgroundColor: s.color }} />
+              <span className="w-2 h-2 rounded-full border-2 bg-white dark:bg-zinc-900" style={{ borderColor: s.color }} />
+              <span className="w-2.5 h-0.5" style={{ backgroundColor: s.color }} />
+            </span>
+            <span>{s.label}</span>
+          </span>
         ))}
-      </svg>
+      </div>
     </div>
   );
 }
@@ -274,7 +343,6 @@ export default function BusinessDashboard() {
   const [recentReviews, setRecentReviews] = useState([]);
   const [businessStats, setBusinessStats] = useState(null);
   const [reportsData, setReportsData] = useState(null);
-  const [activeMetric, setActiveMetric] = useState('revenue');
   const [isLoading, setIsLoading] = useState(true);
 
   const loadDashboardData = useCallback(async (isSilent = false) => {
@@ -388,23 +456,23 @@ export default function BusinessDashboard() {
 
   const trends = useMemo(() => {
     if (reportsData?.trends && reportsData.trends.length > 0) {
-      return reportsData.trends;
+      return normalizeTrendItems(reportsData.trends, 12);
     }
     if (businessStats?.chart_data && businessStats.chart_data.length > 0) {
       return businessStats.chart_data.map((c) => ({
         label: c.month,
         revenue: c.revenue,
         bookings: c.bookings,
-        guest_visits: c.bookings * 2,
+        guests: c.bookings * 2,
       }));
     }
     return [
-      { label: 'Jan 26', revenue: 0, bookings: 0, guest_visits: 0 },
-      { label: 'Feb 26', revenue: 0, bookings: 0, guest_visits: 0 },
-      { label: 'Mar 26', revenue: 0, bookings: 0, guest_visits: 0 },
-      { label: 'Apr 26', revenue: 0, bookings: 0, guest_visits: 0 },
-      { label: 'May 26', revenue: 0, bookings: 0, guest_visits: 0 },
-      { label: 'Jun 26', revenue: bookingStats?.total_revenue || 0, bookings: bookingStats?.total_bookings || 0, guest_visits: (bookingStats?.total_bookings || 0) * 2 },
+      { label: 'Jan 26', revenue: 0, bookings: 0, guests: 0 },
+      { label: 'Feb 26', revenue: 0, bookings: 0, guests: 0 },
+      { label: 'Mar 26', revenue: 0, bookings: 0, guests: 0 },
+      { label: 'Apr 26', revenue: 0, bookings: 0, guests: 0 },
+      { label: 'May 26', revenue: 0, bookings: 0, guests: 0 },
+      { label: 'Jun 26', revenue: bookingStats?.total_revenue || 0, bookings: bookingStats?.total_bookings || 0, guests: (bookingStats?.total_bookings || 0) * 2 },
     ];
   }, [reportsData, businessStats, bookingStats]);
 
@@ -562,62 +630,20 @@ export default function BusinessDashboard() {
         {/* Left (2 cols): Revenue & Booking Trends */}
         <div className="lg:col-span-2 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3.5 border-b border-gray-100 dark:border-zinc-800 gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <TrendingUp size={16} className="text-[#003E83] dark:text-blue-400" />
-                  <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                    Business Performance Trajectory
-                  </h3>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
-                  Track revenue flow and guest booking velocity across monthly cycles
-                </p>
+            <div className="pb-3.5 border-b border-gray-100 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <TrendingUp size={16} className="text-[#003E83] dark:text-blue-400" />
+                <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
+                  Business Performance Trajectory
+                </h3>
               </div>
-
-              {/* Metric Selector Pills: Revenue | Bookings | Guests */}
-              <div className="flex items-center rounded-md bg-gray-100 dark:bg-zinc-800 p-0.5 border border-gray-200 dark:border-zinc-700 text-xs self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setActiveMetric('revenue')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold transition cursor-pointer ${
-                    activeMetric === 'revenue'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
-                  }`}
-                >
-                  <DollarSign size={13} className="shrink-0" />
-                  <span>Revenue ($)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMetric('bookings')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold transition cursor-pointer ${
-                    activeMetric === 'bookings'
-                      ? 'bg-[#003E83] text-white shadow-2xs'
-                      : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
-                  }`}
-                >
-                  <CalendarCheck size={13} className="shrink-0" />
-                  <span>Bookings</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMetric('guests')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold transition cursor-pointer ${
-                    activeMetric === 'guests'
-                      ? 'bg-purple-600 text-white shadow-2xs'
-                      : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Users size={13} className="shrink-0" />
-                  <span>Guests</span>
-                </button>
-              </div>
+              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+                Combined guest traffic, reservation volume, and gross revenue across monthly cycles
+              </p>
             </div>
 
             <div className="pt-4">
-              <DashboardPerformanceChart items={trends} metric={activeMetric} />
+              <DashboardPerformanceChart items={trends} />
             </div>
           </div>
 

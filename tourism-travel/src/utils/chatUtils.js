@@ -375,13 +375,34 @@ export function getTopicIcon(text = '') {
 }
 
 /**
+ * Returns true only when text is genuinely written in Khmer (not an English reply
+ * containing occasional Khmer proper nouns/parentheticals like "Angkor Wat (ប្រាសាទអង្គរវត្ត)").
+ */
+export function isPredominantlyKhmer(text = '') {
+  if (!text || typeof text !== 'string') return false;
+  const khmerCount = (text.match(/[\u1780-\u17FF]/g) || []).length;
+  if (khmerCount === 0) return false;
+  const latinCount = (text.match(/[A-Za-z]/g) || []).length;
+  return khmerCount > latinCount;
+}
+
+function isRenderableIcon(icon) {
+  if (typeof icon === 'function') return true;
+  if (icon && typeof icon === 'object') {
+    return Boolean(icon.$$typeof || typeof icon.render === 'function');
+  }
+  return false;
+}
+
+/**
  * Format any incoming suggestion string or object into a normalized { id, icon, title, text, prompt, query } object.
  */
 export function formatSuggestedTopic(raw, lang = 'en') {
   if (!raw) return null;
-  if (typeof raw === 'object' && (raw.title || raw.text)) {
-    const title = raw.title || raw.text;
-    const prompt = raw.prompt || raw.query || raw.title || raw.text;
+  if (typeof raw === 'object' && (raw.title || raw.text || raw.prompt || raw.query)) {
+    const title = String(raw.title || raw.text || raw.prompt || raw.query);
+    const prompt = String(raw.prompt || raw.query || raw.title || raw.text);
+    const validIcon = isRenderableIcon(raw.icon) ? raw.icon : getTopicIcon(title || prompt);
     return {
       ...raw,
       id: raw.id || `topic_${Math.random().toString(36).slice(2, 8)}`,
@@ -389,7 +410,7 @@ export function formatSuggestedTopic(raw, lang = 'en') {
       text: title,
       prompt,
       query: prompt,
-      icon: raw.icon || getTopicIcon(title || prompt),
+      icon: validIcon,
     };
   }
 

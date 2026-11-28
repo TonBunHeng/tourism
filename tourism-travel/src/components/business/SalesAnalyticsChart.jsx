@@ -3,6 +3,7 @@ import {
   Calendar,
   Activity
 } from 'lucide-react';
+import { normalizeTrendItems, buildMonotoneSplinePath, getNearestChartIndex } from '../../utils/chartTrends';
 
 /**
  * Calculates human-friendly integer tick intervals for Y-axis (identical to ReportsAnalytics)
@@ -183,20 +184,13 @@ export default function SalesAnalyticsChart({
       });
     }
 
-    // Default: map incoming trend items (e.g. 12 months for Year or 7 days for Week)
+    // Default: map incoming trend items (windowed cleanly for multi-year all_time)
+    const windowed = normalizeTrendItems(trends, 12);
     let runningCum = 0;
-    return trends.map((t, idx) => {
+    return windowed.map((t, idx) => {
       const totalBookings = Number(t.bookings || 0);
-      const activeCount = Number(
-        t.active !== undefined
-          ? t.active
-          : (t.confirmed || 0) + (t.completed || 0)
-      );
-      const pendingCount = Number(
-        t.pending !== undefined
-          ? t.pending
-          : Math.max(0, totalBookings - activeCount)
-      );
+      const activeCount = Number(t.active || 0);
+      const pendingCount = Number(t.pending || 0);
       const grossRev = Number(t.revenue || 0);
       runningCum += totalBookings;
 
@@ -206,6 +200,7 @@ export default function SalesAnalyticsChart({
         active: activeCount,
         other: pendingCount,
         recordsIngested: totalBookings,
+        guests: Number(t.guests || 0),
         revenue: Math.round(grossRev),
         cumulative: runningCum,
       };
@@ -384,135 +379,165 @@ export default function SalesAnalyticsChart({
             </div>
 
             {/* Clean Non-Wrapped Legend Under Title */}
-            <div className="flex items-center gap-3 sm:gap-4 flex-wrap mb-3 text-xs text-gray-500 dark:text-zinc-400">
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#10b981]" />
-                <span>Active / Published</span>
+            <div className="flex items-center justify-center gap-4 sm:gap-6 flex-wrap mb-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+                <span className="inline-flex items-center">
+                  <span className="w-2 h-0.5 bg-amber-500" />
+                  <span className="w-2 h-2 rounded-full border-2 border-amber-500 bg-white dark:bg-zinc-900" />
+                  <span className="w-2 h-0.5 bg-amber-500" />
+                </span>
+                <span>Total Bookings</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#003E83]" />
-                <span>Pending / Review</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center">
+                  <span className="w-2 h-0.5 bg-emerald-500" />
+                  <span className="w-2 h-2 rounded-full border-2 border-emerald-500 bg-white dark:bg-zinc-900" />
+                  <span className="w-2 h-0.5 bg-emerald-500" />
+                </span>
+                <span>Active / Confirmed</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-rose-500 dark:text-rose-400">
+                <span className="inline-flex items-center">
+                  <span className="w-2 h-0.5 bg-rose-500" />
+                  <span className="w-2 h-2 rounded-full border-2 border-rose-500 bg-white dark:bg-zinc-900" />
+                  <span className="w-2 h-0.5 bg-rose-500" />
+                </span>
+                <span>Pending / Other</span>
               </span>
             </div>
 
-            {/* SVG Stacked Column Chart */}
+            {/* SVG Smooth Monotone Traffic Area Chart */}
             <div className="h-[250px] w-full relative select-none">
-              <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="w-full h-full overflow-visible">
-                {/* Horizontal Grid Lines */}
-                {barYAxis.ticks.map((val, i) => {
-                  const y = getColY(val, barYAxis.max);
-                  return (
-                    <g key={`bary-${i}`}>
-                      <line
-                        x1={padLeft}
-                        y1={y}
-                        x2={svgWidth - padRight}
-                        y2={y}
-                        stroke="currentColor"
-                        strokeDasharray={val === 0 ? 'none' : '3 3'}
-                        className={val === 0 ? 'text-gray-300 dark:text-zinc-700' : 'text-gray-200 dark:text-zinc-800'}
-                        strokeWidth="1"
-                        opacity={val === 0 ? 0.6 : 0.4}
-                      />
-                      <text
-                        x={padLeft - 8}
-                        y={y + 3.5}
-                        textAnchor="end"
-                        className="text-[10px] fill-gray-400 dark:fill-zinc-500 font-medium"
-                      >
-                        {val}
-                      </text>
-                    </g>
-                  );
-                })}
+              {(() => {
+                const totalPts = monthlyData.map((d, i) => ({
+                  x: barCount <= 1 ? padLeft + plotW / 2 : padLeft + (i / (barCount - 1)) * plotW,
+                  y: getColY(d.recordsIngested, barYAxis.max),
+                  ...d,
+                }));
+                const activePts = monthlyData.map((d, i) => ({
+                  x: barCount <= 1 ? padLeft + plotW / 2 : padLeft + (i / (barCount - 1)) * plotW,
+                  y: getColY(d.active, barYAxis.max),
+                }));
+                const otherPts = monthlyData.map((d, i) => ({
+                  x: barCount <= 1 ? padLeft + plotW / 2 : padLeft + (i / (barCount - 1)) * plotW,
+                  y: getColY(d.other, barYAxis.max),
+                }));
 
-                {/* Stacked Columns with Hover Highlight Slot */}
-                {monthlyData.map((d, i) => {
-                  const colCenter = padLeft + (i + 0.5) * slotW;
-                  const barX = colCenter - barW / 2;
-                  const isHovered = hoveredBarIndex === i;
+                const totalLine = buildMonotoneSplinePath(totalPts);
+                const activeLine = buildMonotoneSplinePath(activePts);
+                const otherLine = buildMonotoneSplinePath(otherPts);
 
-                  const activeH = (d.active / barYAxis.max) * plotH;
-                  const otherH = (d.other / barYAxis.max) * plotH;
-                  const totalH = activeH + otherH;
+                const toArea = (line, pts) =>
+                  pts.length > 1
+                    ? `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${baseY.toFixed(1)} L ${pts[0].x.toFixed(1)} ${baseY.toFixed(1)} Z`
+                    : '';
 
-                  const activeY = baseY - activeH;
-                  const otherY = baseY - totalH;
+                return (
+                  <svg
+                    viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                    className="w-full h-full overflow-visible chart-reveal cursor-crosshair"
+                    onMouseMove={(e) => setHoveredBarIndex(getNearestChartIndex(e, totalPts.length, padLeft, padRight, svgWidth))}
+                    onMouseLeave={() => setHoveredBarIndex(null)}
+                  >
+                    <defs>
+                      <linearGradient id="velTotalGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#f59e0b" stopOpacity="0.28" />
+                        <stop offset="95%" stopColor="#f59e0b" stopOpacity="0.02" />
+                      </linearGradient>
+                      <linearGradient id="velActiveGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity="0.32" />
+                        <stop offset="95%" stopColor="#10b981" stopOpacity="0.02" />
+                      </linearGradient>
+                      <linearGradient id="velPendingGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#ef4444" stopOpacity="0.24" />
+                        <stop offset="95%" stopColor="#ef4444" stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
 
-                  return (
-                    <g
-                      key={`col-${i}`}
-                      className="cursor-pointer"
-                      onMouseEnter={() => setHoveredBarIndex(i)}
-                      onMouseLeave={() => setHoveredBarIndex(null)}
-                    >
-                      {/* Semi-transparent Recharts-style column hover cursor */}
-                      <rect
-                        x={colCenter - slotW / 2 + 2}
-                        y={padTop}
-                        width={slotW - 4}
-                        height={plotH}
-                        rx="3"
-                        className={isHovered ? 'fill-gray-100/70 dark:fill-zinc-800/50' : 'fill-transparent'}
-                      />
+                    {/* Horizontal Grid Lines */}
+                    {barYAxis.ticks.map((val, i) => {
+                      const y = getColY(val, barYAxis.max);
+                      return (
+                        <g key={`bary-${i}`}>
+                          <line
+                            x1={padLeft}
+                            y1={y}
+                            x2={svgWidth - padRight}
+                            y2={y}
+                            stroke="currentColor"
+                            strokeDasharray="3 3"
+                            className="text-gray-200 dark:text-zinc-800"
+                            strokeWidth="1"
+                            opacity={0.7}
+                          />
+                          <text
+                            x={padLeft - 8}
+                            y={y + 3.5}
+                            textAnchor="end"
+                            className="text-[10px] fill-gray-400 dark:fill-zinc-500 font-medium"
+                          >
+                            {val}
+                          </text>
+                        </g>
+                      );
+                    })}
 
-                      {/* Zero baseline indicator when no records ingested in slot */}
-                      {d.recordsIngested === 0 && (
-                        <rect
-                          x={barX}
-                          y={baseY - 2}
-                          width={barW}
-                          height={2}
-                          rx={1}
-                          className="fill-gray-300 dark:fill-zinc-700 transition-colors"
-                        />
-                      )}
+                    {/* Smooth Area Fills + Lines */}
+                    {totalPts.length > 1 ? (
+                      <>
+                        <path d={toArea(totalLine, totalPts)} fill="url(#velTotalGrad)" className="chart-smooth-path" />
+                        <path d={toArea(otherLine, otherPts)} fill="url(#velPendingGrad)" className="chart-smooth-path" />
+                        <path d={toArea(activeLine, activePts)} fill="url(#velActiveGrad)" className="chart-smooth-path" />
+                        <path d={totalLine} fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" className="chart-smooth-path" />
+                        <path d={otherLine} fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" className="chart-smooth-path" />
+                        <path d={activeLine} fill="none" stroke="#10b981" strokeWidth="2.25" strokeLinecap="round" className="chart-smooth-path" />
+                      </>
+                    ) : totalPts.length === 1 && (
+                      <>
+                        <circle cx={totalPts[0].x} cy={totalPts[0].y} r="5" fill="#fff" stroke="#f59e0b" strokeWidth="2.5" />
+                        <circle cx={activePts[0].x} cy={activePts[0].y} r="5" fill="#fff" stroke="#10b981" strokeWidth="2.5" />
+                        <circle cx={otherPts[0].x} cy={otherPts[0].y} r="4.5" fill="#fff" stroke="#ef4444" strokeWidth="2" />
+                      </>
+                    )}
 
-                      {/* Active/Published Green Base Bar */}
-                      {d.active > 0 && (
-                        <rect
-                          x={barX}
-                          y={activeY}
-                          width={barW}
-                          height={Math.max(3, activeH)}
-                          fill="#10b981"
-                          rx={d.other === 0 ? 3 : 0}
-                          opacity={hoveredBarIndex !== null && !isHovered ? 0.35 : 1}
-                          className="transition-all duration-200"
-                        />
-                      )}
-
-                      {/* Pending/Review Navy Stacked Bar on Top */}
-                      {d.other > 0 && (
-                        <rect
-                          x={barX}
-                          y={otherY}
-                          width={barW}
-                          height={Math.max(3, otherH)}
-                          fill="#003E83"
-                          rx={3}
-                          className="dark:fill-blue-500 transition-all duration-200"
-                          opacity={hoveredBarIndex !== null && !isHovered ? 0.35 : 1}
-                        />
-                      )}
-
-                      {/* Column X-Axis Label */}
-                      <text
-                        x={colCenter}
-                        y={svgHeight - 10}
-                        textAnchor="middle"
-                        className={`text-[11px] transition-colors ${
-                          isHovered
-                            ? 'fill-[#003E83] dark:fill-blue-400 font-bold'
-                            : 'fill-gray-400 dark:fill-zinc-500 font-medium'
-                        }`}
-                      >
-                        {d.month}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
+                    {/* Hover Crosshair, Active Points & X-Axis Labels */}
+                    {totalPts.map((p, i) => {
+                      const isHovered = hoveredBarIndex === i;
+                      return (
+                        <g key={`traffic-${i}`}>
+                          {isHovered && (
+                            <>
+                              <line
+                                x1={p.x}
+                                y1={padTop}
+                                x2={p.x}
+                                y2={baseY}
+                                stroke="#cbd5e1"
+                                strokeWidth="1"
+                              />
+                              <circle cx={p.x} cy={p.y} r="4.5" fill="#fff" stroke="#f59e0b" strokeWidth="2" />
+                              <circle cx={activePts[i].x} cy={activePts[i].y} r="4.5" fill="#fff" stroke="#10b981" strokeWidth="2" />
+                              <circle cx={otherPts[i].x} cy={otherPts[i].y} r="4" fill="#fff" stroke="#ef4444" strokeWidth="2" />
+                            </>
+                          )}
+                          <text
+                            x={p.x}
+                            y={svgHeight - 10}
+                            textAnchor="middle"
+                            className={`text-[11px] transition-colors duration-150 ${
+                              isHovered
+                                ? 'fill-[#003E83] dark:fill-blue-400 font-bold'
+                                : 'fill-gray-400 dark:fill-zinc-500 font-medium'
+                            }`}
+                          >
+                            {p.month}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                );
+              })()}
 
               {/* Tooltip Card for Column Bar (Matching ReportsAnalytics lines 947-970) */}
               {hoveredBarIndex !== null && monthlyData[hoveredBarIndex] && (
@@ -534,8 +559,17 @@ export default function SalesAnalyticsChart({
                   <div className="space-y-1 text-gray-600 dark:text-zinc-300">
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-xs bg-amber-500" />
+                        <span>Total Bookings:</span>
+                      </span>
+                      <span className="font-bold text-amber-600 dark:text-amber-400">
+                        {monthlyData[hoveredBarIndex].recordsIngested}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-xs bg-[#10b981]" />
-                        <span>Active:</span>
+                        <span>Active / Confirmed:</span>
                       </span>
                       <span className="font-bold text-[#10b981]">
                         {monthlyData[hoveredBarIndex].active}
@@ -543,10 +577,10 @@ export default function SalesAnalyticsChart({
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-xs bg-[#003E83]" />
+                        <span className="w-2 h-2 rounded-xs bg-rose-500" />
                         <span>Pending / Other:</span>
                       </span>
-                      <span className="font-bold text-[#003E83] dark:text-blue-400">
+                      <span className="font-bold text-rose-500 dark:text-rose-400">
                         {monthlyData[hoveredBarIndex].other}
                       </span>
                     </div>

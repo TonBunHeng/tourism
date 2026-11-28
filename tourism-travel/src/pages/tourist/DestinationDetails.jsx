@@ -22,6 +22,9 @@ import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
+import BookingEngineModal from '../../components/booking/BookingEngineModal';
+import CheckoutModal from '../../components/booking/CheckoutModal';
+import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
 import { setPageTitle } from '../../utils/PagesTitle';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
@@ -36,13 +39,10 @@ export default function DestinationDetails() {
   const [isFavorite, setIsFavorite] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Booking Modal State
+  // Booking & Checkout Modal State
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
-  const [bookingDate, setBookingDate] = useState('');
-  const [bookingTime, setBookingTime] = useState('09:00');
-  const [guestsCount, setGuestsCount] = useState(2);
-  const [specialRequests, setSpecialRequests] = useState('');
-  const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
+  const [activeCheckoutBooking, setActiveCheckoutBooking] = useState(null);
+  const [activeVoucherBooking, setActiveVoucherBooking] = useState(null);
 
   // Review Form State
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
@@ -181,41 +181,6 @@ export default function DestinationDetails() {
       showError(err?.message || 'Unable to add destination to trip.');
     } finally {
       setIsAddingToTrip(false);
-    }
-  };
-
-  const handleBookingSubmit = async (e) => {
-    e.preventDefault();
-    if (!bookingDate) {
-      showError('Please select a visit date.');
-      return;
-    }
-
-    setIsSubmittingBooking(true);
-    try {
-      const count = parseInt(guestsCount, 10) || 1;
-      const payload = {
-        place_id: place.id,
-        booking_date: bookingDate,
-        booking_time: bookingTime,
-        number_of_guests: count,
-        guests_count: count,
-        special_requests: `[Destination Visit: ${place.name}] ${specialRequests}`.trim() || undefined,
-        customer_name: user?.name || 'Visitor',
-        customer_email: user?.email || '',
-        customer_phone: user?.phone || '',
-      };
-
-      const res = await travelService.createBooking(payload);
-      if (res?.success) {
-        setIsBookingModalOpen(false);
-        showSuccess('Your reservation inquiry has been submitted! You can view it under My Bookings.', 'Booking Confirmed');
-        setSpecialRequests('');
-      }
-    } catch (err) {
-      showError(err.message || 'Failed to submit booking inquiry. Please try again.');
-    } finally {
-      setIsSubmittingBooking(false);
     }
   };
 
@@ -553,106 +518,50 @@ export default function DestinationDetails() {
         )}
       </section>
 
-      {/* Booking Modal */}
-      {isBookingModalOpen && (
-        <ModalPortal onClose={() => setIsBookingModalOpen(false)}>
-          <div className="fixed inset-0 z-[9990] flex items-start sm:items-center justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup">
-            <div className="flex items-start justify-between mb-4 pb-3 border-b border-slate-100 dark:border-zinc-800">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Book Experience at {place.name}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                  Submit your preferred dates and reservation preferences.
-                </p>
-              </div>
-            </div>
+      {/* Booking Modal (Reservation Engine -> Checkout -> Voucher) */}
+      <BookingEngineModal
+        isOpen={isBookingModalOpen}
+        onClose={() => setIsBookingModalOpen(false)}
+        mode="destination"
+        item={place}
+        onBookingCreated={(createdBooking) => {
+          if (Number(createdBooking?.total_price || createdBooking?.total_amount || 0) > 0) {
+            setActiveCheckoutBooking(createdBooking);
+          } else {
+            setActiveVoucherBooking(createdBooking);
+          }
+        }}
+      />
 
-            <form onSubmit={handleBookingSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                    Visit Date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={bookingDate}
-                    onChange={(e) => setBookingDate(e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
-                    className="w-full px-3 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62] transition-colors"
-                  />
-                </div>
+      {activeCheckoutBooking && (
+        <CheckoutModal
+          booking={activeCheckoutBooking}
+          onClose={() => {
+            setActiveCheckoutBooking(null);
+            navigate('/bookings');
+          }}
+          onPaymentSuccess={(paymentRes) => {
+            showSuccess('Payment confirmed successfully! Your booking voucher is now ready.');
+            const completed = {
+              ...activeCheckoutBooking,
+              ...(paymentRes?.booking || {}),
+              payment_status: 'paid',
+              status: 'confirmed',
+            };
+            setActiveCheckoutBooking(null);
+            setActiveVoucherBooking(completed);
+          }}
+        />
+      )}
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                    Time Slot
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={bookingTime}
-                      onChange={(e) => setBookingTime(e.target.value)}
-                      className="w-full pl-3 pr-9 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62] appearance-none cursor-pointer transition-colors"
-                    >
-                      <option value="05:30">05:30 AM (Sunrise)</option>
-                      <option value="08:00">08:00 AM (Morning Tour)</option>
-                      <option value="10:30">10:30 AM (Mid-Day)</option>
-                      <option value="14:00">02:00 PM (Afternoon)</option>
-                      <option value="16:30">04:30 PM (Sunset)</option>
-                    </select>
-                    <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                  Number of Participants
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={guestsCount}
-                  onChange={(e) => setGuestsCount(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62] transition-colors"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                  Special Requests / Requirements
-                </label>
-                <textarea
-                  rows={3}
-                  value={specialRequests}
-                  onChange={(e) => setSpecialRequests(e.target.value)}
-                  placeholder="e.g. English-speaking tour guide, hotel pickup, vegetarian lunch options..."
-                  className="w-full px-3.5 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#002D62] resize-none transition-colors"
-                />
-              </div>
-
-              <div className="flex items-center gap-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsBookingModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700 transition cursor-pointer shadow-2xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingBooking}
-                  className="flex-1 py-2.5 rounded-md bg-[#002D62] hover:bg-[#001f44] disabled:opacity-50 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer"
-                >
-                  {isSubmittingBooking ? 'Submitting...' : 'Confirm Inquiry'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-        </ModalPortal>
+      {activeVoucherBooking && (
+        <BookingVoucherModal
+          booking={activeVoucherBooking}
+          onClose={() => {
+            setActiveVoucherBooking(null);
+            navigate('/bookings');
+          }}
+        />
       )}
 
       {/* Write Review Modal */}

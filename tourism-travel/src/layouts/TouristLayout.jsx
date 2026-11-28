@@ -302,7 +302,7 @@ export default function TouristLayout() {
             <img
               src={logoImg}
               alt="Angkor Verse AI logo"
-              className="size-[52px] object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
+              className="size-[52px] object-contain group-hover:scale-105 transition-transform"
               onError={(event) => {
                 event.currentTarget.style.display = 'none';
               }}

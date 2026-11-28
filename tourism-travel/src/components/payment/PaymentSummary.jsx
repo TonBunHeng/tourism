@@ -27,8 +27,8 @@ export default function PaymentSummary({ booking, amount, currency = 'USD' }) {
             <Building size={13} />
             <span>Experience / Destination</span>
           </div>
-          <span className="font-bold text-slate-900 dark:text-white truncate max-w-[200px]">
-            {booking.business?.name || 'Cambodia Tourism Destination'}
+          <span className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">
+            {booking.service_name || booking.items?.[0]?.item_name || booking.business?.name || 'Cambodia Tourism Destination'}
           </span>
         </div>
 

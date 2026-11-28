@@ -19,6 +19,8 @@ class BookingResource extends JsonResource
             'business_id' => $this->business_id,
             'booking_type' => $this->booking_type ?? 'general',
             'service_id' => $this->service_id,
+            'service_name' => $this->whenLoaded('service', fn () => $this->service?->name)
+                ?? ($this->relationLoaded('items') ? $this->items->first()?->item_name : null),
             'customer_name' => $this->customer_name,
             'customer_email' => $this->customer_email,
             'customer_phone' => $this->customer_phone,
