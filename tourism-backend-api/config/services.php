@@ -47,5 +47,12 @@ return [
         'mode' => env('AI_CHAT_MODE', 'local'),
     ],
 
+    'telegram' => [
+        'enabled' => filter_var(env('TELEGRAM_ALERTS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
+        'timeout' => (int) env('TELEGRAM_TIMEOUT', 3),
+    ],
+
 
 ];

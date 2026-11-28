@@ -14,6 +14,7 @@ use App\Models\BlockedIp;
 use App\Models\LoginAttempt;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\TelegramAlertService;
 use App\Traits\ApiResponse;
 use App\Traits\ResolvesFrontendUrl;
 use Illuminate\Http\JsonResponse;
@@ -132,6 +133,16 @@ class TravelAuthController extends Controller
                 'attempted_at' => now(),
             ]);
 
+            app(TelegramAlertService::class)->sendSecurityAlert('blocked_ip', [
+                'portal' => 'Travel Portal',
+                'email' => $email,
+                'ip' => $ip,
+                'reason' => 'Blocked IP address attempted travel login',
+                'user_agent' => $userAgent,
+                'throttle_key' => 'travel_blocked_ip:' . $ip,
+                'throttle_seconds' => 300,
+            ]);
+
             return response()->json([
                 'success' => false,
                 'error' => 'IP_BLOCKED',
@@ -146,6 +157,19 @@ class TravelAuthController extends Controller
         $maxAttempts = app()->environment('local') ? 100 : 30;
         if (RateLimiter::tooManyAttempts($throttleKey, $maxAttempts)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+
+            app(TelegramAlertService::class)->sendSecurityAlert('login_locked', [
+                'portal' => 'Travel Portal',
+                'email' => $email,
+                'ip' => $ip,
+                'reason' => 'Too many failed travel login attempts',
+                'attempts' => RateLimiter::attempts($throttleKey),
+                'max_attempts' => $maxAttempts,
+                'user_agent' => $userAgent,
+                'throttle_key' => 'travel_locked:' . ($ip ?: $email),
+                'throttle_seconds' => 300,
+            ]);
+
             return $this->errorResponse("Too many login attempts. Please try again in {$seconds} seconds.", 429);
         }
 

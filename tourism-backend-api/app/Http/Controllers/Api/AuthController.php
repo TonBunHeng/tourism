@@ -11,6 +11,7 @@ use App\Models\SecurityAlert;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\TelegramAlertService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -151,6 +152,16 @@ class AuthController extends Controller
                 ],
             ]);
 
+            app(TelegramAlertService::class)->sendSecurityAlert('blocked_ip', [
+                'portal' => 'Admin Portal',
+                'email' => $email,
+                'ip' => $ip,
+                'reason' => 'Blocked IP address attempted admin login',
+                'user_agent' => $userAgent,
+                'throttle_key' => 'admin_blocked_ip:' . $ip,
+                'throttle_seconds' => 300,
+            ]);
+
             return response()->json([
                 'success' => false,
                 'error' => 'IP_BLOCKED',
@@ -169,6 +180,19 @@ class AuthController extends Controller
             RateLimiter::tooManyAttempts($throttleKey, $maxLoginAttempts)
             || ($ip && RateLimiter::tooManyAttempts($ipThrottleKey, $maxLoginAttempts))
         ) {
+            app(TelegramAlertService::class)->sendSecurityAlert('login_locked', [
+                'portal' => 'Admin Portal',
+                'email' => $email,
+                'ip' => $ip,
+                'reason' => 'Repeated login attempt while login page is locked',
+                'attempts' => $ip ? RateLimiter::attempts($ipThrottleKey) : RateLimiter::attempts($throttleKey),
+                'max_attempts' => $maxLoginAttempts,
+                'locked_now' => true,
+                'user_agent' => $userAgent,
+                'throttle_key' => 'admin_locked:' . ($ip ?: $email),
+                'throttle_seconds' => 300,
+            ]);
+
             return response()->json([
                 'success' => false,
                 'error' => 'LOGIN_LOCKED',
@@ -253,6 +277,23 @@ class AuthController extends Controller
                 ]);
             }
 
+            $ipAttempts = $ip ? RateLimiter::attempts($ipThrottleKey) : $recentFailedCount;
+            $lockedNow = $ip ? RateLimiter::tooManyAttempts($ipThrottleKey, $maxLoginAttempts) : false;
+
+            app(TelegramAlertService::class)->sendSecurityAlert(
+                $lockedNow ? 'login_locked' : 'failed_login',
+                [
+                    'portal' => 'Admin Portal',
+                    'email' => $email,
+                    'ip' => $ip,
+                    'reason' => $failureReason,
+                    'attempts' => $ipAttempts,
+                    'max_attempts' => $maxLoginAttempts,
+                    'locked_now' => $lockedNow,
+                    'user_agent' => $userAgent,
+                ]
+            );
+
             return $this->errorResponse('Invalid login credentials.', 401);
         }
 
@@ -280,6 +321,14 @@ class AuthController extends Controller
                     'user_agent' => $userAgent,
                     'status' => $user->status,
                 ],
+            ]);
+
+            app(TelegramAlertService::class)->sendSecurityAlert('inactive_account', [
+                'portal' => 'Admin Portal',
+                'email' => $email,
+                'ip' => $ip,
+                'reason' => 'Account status is ' . strtolower($user->status),
+                'user_agent' => $userAgent,
             ]);
 
             return $this->errorResponse('Account is ' . strtolower($user->status) . '. Please contact support.', 403);
@@ -327,6 +376,14 @@ class AuthController extends Controller
                     'role' => $user->role,
                     'ip_address' => $ip,
                 ],
+            ]);
+
+            app(TelegramAlertService::class)->sendSecurityAlert('unauthorized_role', [
+                'portal' => 'Admin Portal',
+                'email' => $email,
+                'ip' => $ip,
+                'reason' => "Unauthorized role '{$user->role}' attempted Admin Portal access",
+                'user_agent' => $userAgent,
             ]);
 
             return $this->errorResponse('Access denied. Administrator privileges required.', 403);

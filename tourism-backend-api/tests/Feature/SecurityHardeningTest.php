@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -389,5 +390,52 @@ class SecurityHardeningTest extends TestCase
         $response = $this->withHeader('Authorization', 'Bearer ' . $token)
             ->getJson('/api/travel/auth/me');
         $response->assertStatus(401);
+    }
+
+    /**
+     * 14. Telegram Alert: Failed admin login sends alert to Telegram bot (with auto chat_id discovery).
+     */
+    public function test_telegram_alert_sent_on_failed_admin_login(): void
+    {
+        config([
+            'services.telegram.enabled' => true,
+            'services.telegram.bot_token' => 'test-bot-token',
+            'services.telegram.chat_id' => '',
+            'services.telegram.timeout' => 2,
+        ]);
+
+        Http::fake([
+            'https://api.telegram.org/bot*/getUpdates*' => Http::response([
+                'ok' => true,
+                'result' => [
+                    [
+                        'update_id' => 1001,
+                        'message' => [
+                            'chat' => ['id' => 987654321],
+                            'text' => '/start',
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://api.telegram.org/bot*/sendMessage' => Http::response([
+                'ok' => true,
+                'result' => ['message_id' => 42],
+            ], 200),
+        ]);
+
+        $response = $this->withServerVariables(['REMOTE_ADDR' => '10.10.2.105'])
+            ->postJson('/api/auth/login', [
+                'email' => 'intruder@example.com',
+                'password' => 'wrong-pass',
+            ]);
+
+        $response->assertStatus(401);
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/bottest-bot-token/sendMessage')
+                && (string) $request['chat_id'] === '987654321'
+                && str_contains((string) $request['text'], 'intruder@example.com')
+                && str_contains((string) $request['text'], '10.10.2.105');
+        });
     }
 }
