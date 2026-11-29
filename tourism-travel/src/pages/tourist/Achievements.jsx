@@ -88,7 +88,7 @@ export default function Achievements() {
             Explorer Level
           </span>
           <h2 className="text-2xl sm:text-3xl font-black">
-            {unlockedCount >= 5 ? 'Cambodia Heritage Champion 🏆' : unlockedCount >= 3 ? 'Seasoned Explorer 🌟' : 'Aspiring Voyager 🧭'}
+            {unlockedCount >= 5 ? 'Cambodia Heritage Champion' : unlockedCount >= 3 ? 'Seasoned Explorer' : 'Aspiring Voyager'}
           </h2>
           <p className="text-xs sm:text-sm text-blue-200">
             You have unlocked <strong className="text-white">{unlockedCount} of {badges.length}</strong> badges ({totalPoints} Adventure Points).

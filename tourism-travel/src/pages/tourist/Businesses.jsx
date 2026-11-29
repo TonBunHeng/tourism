@@ -8,8 +8,7 @@ import {
   X, 
   CheckCircle2, 
   MessageSquare,
-  ChevronDown,
-  Eye
+  ChevronDown
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
@@ -373,9 +372,8 @@ export default function Businesses() {
                     <div className="px-6 py-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-xs">
                       <Link
                         to={`/businesses/${b.id}`}
-                        className="px-3.5 py-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                        className="px-3.5 py-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 font-semibold flex items-center transition cursor-pointer shadow-2xs"
                       >
-                        <Eye size={13} />
                         <span>View Details</span>
                       </Link>
 

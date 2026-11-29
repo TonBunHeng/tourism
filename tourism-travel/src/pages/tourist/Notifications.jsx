@@ -111,7 +111,6 @@ export default function Notifications() {
     try {
       const res = await notificationService.markAllAsRead();
       if (res?.success) {
-        showSuccess('All notifications have been marked as read in the database.', 'Notifications Updated');
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
         setUnreadCount(0);
       }

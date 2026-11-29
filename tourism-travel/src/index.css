@@ -117,8 +117,12 @@
 }
 
 .animate-dropdown {
-  animation: dropdownFadeSlideDown 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: dropdownFadeSlideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: top right;
+}
+
+.animate-dropdown.origin-top {
+  transform-origin: top center;
 }
 
 .animate-fade-in {
@@ -128,14 +132,25 @@
 @keyframes pageFadeIn {
   from {
     opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
 .page-transition {
-  animation: pageFadeIn 0.18s ease-out forwards;
+  animation: pageFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition,
+  .animate-dropdown,
+  .animate-fade-in {
+    animation: none;
+  }
 }
 
 @keyframes chartAreaReveal {
@@ -176,6 +191,7 @@
 html, :host {
   font-family: 'Inter', 'Kantumruy Pro', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
+  scrollbar-gutter: stable;
 }
 
 body {

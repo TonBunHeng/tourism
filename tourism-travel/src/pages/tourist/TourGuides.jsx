@@ -8,8 +8,7 @@ import {
   CheckCircle2, 
   Calendar, 
   X,
-  ChevronDown,
-  Eye
+  ChevronDown
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAuth } from '../../context/AuthContext';
@@ -278,9 +277,8 @@ export default function TourGuides() {
                   <button
                     type="button"
                     onClick={() => setActiveGuideDetails(g)}
-                    className="px-3.5 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                    className="px-3.5 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold flex items-center transition cursor-pointer shadow-2xs"
                   >
-                    <Eye size={13} />
                     <span>View Profile</span>
                   </button>
 

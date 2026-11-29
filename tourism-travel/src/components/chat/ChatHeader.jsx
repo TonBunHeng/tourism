@@ -3,7 +3,6 @@ import {
   PanelLeft, 
   PanelLeftClose, 
   WifiOff,
-  ArrowLeft,
   Globe
 } from 'lucide-react';
 import logoImg from '../../assets/images/tourism_logo.png';
@@ -60,19 +59,8 @@ export default function ChatHeader({
         </Link>
       </div>
 
-      {/* Right: Back to Website, Status Pill */}
+      {/* Right: Status Pill, Back to Website */}
       <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
-        {/* Back to Website Button */}
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 hover:border-[#002D62] dark:hover:border-blue-400 text-slate-700 dark:text-zinc-200 text-xs font-bold transition cursor-pointer shadow-2xs group"
-          title={isKm ? 'ត្រឡប់ទៅកាន់គេហទំព័រ' : 'Back to Website'}
-        >
-          <ArrowLeft size={13} className="text-[#002D62] dark:text-blue-400 group-hover:-translate-x-0.5 transition-transform shrink-0" />
-          <Globe size={13} className="text-slate-400 dark:text-zinc-500 shrink-0 hidden sm:inline" />
-          <span>{isKm ? 'ត្រឡប់ទៅគេហទំព័រ' : 'Back to Website'}</span>
-        </Link>
-
         {/* Desktop Online Status Pill */}
         <div className="hidden sm:flex items-center">
           {isOnline ? (
@@ -105,6 +93,16 @@ export default function ChatHeader({
             <WifiOff size={13} className="text-amber-500 dark:text-amber-400" />
           )}
         </div>
+
+        {/* Back to Website Button */}
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 hover:border-[#002D62] dark:hover:border-blue-400 text-slate-700 dark:text-zinc-200 text-xs font-bold transition cursor-pointer shadow-2xs"
+          title={isKm ? 'ត្រឡប់ទៅកាន់គេហទំព័រ' : 'Back to Website'}
+        >
+          <Globe size={13} className="text-slate-400 dark:text-zinc-500 shrink-0 hidden sm:inline" />
+          <span>{isKm ? 'ត្រឡប់ទៅគេហទំព័រ' : 'Back to Website'}</span>
+        </Link>
       </div>
     </header>
   );

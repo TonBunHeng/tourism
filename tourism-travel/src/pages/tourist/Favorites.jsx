@@ -4,8 +4,7 @@ import {
   Heart, 
   MapPin, 
   Trash2, 
-  CheckCircle,
-  Eye
+  CheckCircle
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
@@ -232,9 +231,8 @@ export default function Favorites() {
                       </span>
                       <Link
                         to={`/destinations/${placeId}`}
-                        className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold flex items-center gap-1.5 transition shadow-xs"
+                        className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold flex items-center transition shadow-xs"
                       >
-                        <Eye size={13} />
                         <span>Details</span>
                       </Link>
                     </div>

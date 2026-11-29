@@ -41,15 +41,22 @@ export default function Availability() {
           const apiHours = res.data.hours;
           setHours(
             DAYS_OF_WEEK.map((day) => {
-              const found = apiHours.find((h) => (h.day || '').toLowerCase() === day.toLowerCase());
-              return (
-                found || {
-                  day,
-                  open_time: '08:00',
-                  close_time: '21:00',
-                  is_closed: false,
-                }
+              const found = apiHours.find(
+                (h) => String(h.day_of_week || h.day || '').toLowerCase() === day.toLowerCase()
               );
+              return found
+                ? {
+                    day,
+                    open_time: found.open_time ? String(found.open_time).slice(0, 5) : '08:00',
+                    close_time: found.close_time ? String(found.close_time).slice(0, 5) : '21:00',
+                    is_closed: Boolean(found.is_closed),
+                  }
+                : {
+                    day,
+                    open_time: '08:00',
+                    close_time: '21:00',
+                    is_closed: false,
+                  };
             })
           );
         }
@@ -76,7 +83,13 @@ export default function Availability() {
 
     setIsSaving(true);
     try {
-      const res = await businessOwnerService.updateHours(selectedBusiness.id, hours);
+      const payload = hours.map((item) => ({
+        day_of_week: String(item.day || item.day_of_week || '').toLowerCase(),
+        open_time: item.open_time ? String(item.open_time).slice(0, 5) : null,
+        close_time: item.close_time ? String(item.close_time).slice(0, 5) : null,
+        is_closed: Boolean(item.is_closed),
+      }));
+      const res = await businessOwnerService.updateHours(selectedBusiness.id, payload);
       if (res?.success) {
         showSuccess('Weekly operating hours saved successfully.');
       }

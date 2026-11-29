@@ -186,7 +186,12 @@ export default function BusinessBookings() {
     setAssignmentNotes('');
     setAssignmentRole(booking.booking_type === 'transport' ? 'driver' : 'tour_guide');
     try {
-      const res = await businessOwnerService.getStaff();
+      const staffParams = booking?.business_id
+        ? { business_id: booking.business_id }
+        : selectedBusiness?.id
+          ? { business_id: selectedBusiness.id }
+          : {};
+      const res = await businessOwnerService.getStaff(staffParams);
       if (res?.success) {
         const staff = res.data?.members || res.data || [];
         setStaffList(staff);
@@ -897,7 +902,7 @@ export default function BusinessBookings() {
                   <option value="">Choose Staff Member</option>
                   {staffList.map((s) => (
                     <option key={s.id} value={s.user_id || s.id}>
-                      {s.user?.name || s.name} ({s.business_role?.replace('_', ' ')})
+                      {s.user?.name || s.name} ({(s.business_role || s.role || 'staff').replace('_', ' ')})
                     </option>
                   ))}
                 </select>

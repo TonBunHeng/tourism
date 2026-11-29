@@ -96,11 +96,12 @@ export default function TouristLayout() {
     };
   }, [isAuthenticated, location.pathname]);
 
-  // Close navigation menus whenever the route changes.
+  // Close navigation menus and reset scroll position whenever the route changes.
   useEffect(() => {
     setActiveDropdown(null);
     setIsMobileMenuOpen(false);
     setIsProfileMenuOpen(false);
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
 
     if (dropdownTimeoutRef.current) {
       clearTimeout(dropdownTimeoutRef.current);
@@ -112,22 +113,22 @@ export default function TouristLayout() {
   useEffect(() => {
     const pageTitles = {
       '/': 'Home',
-      '/destinations': 'Destinations',
-      '/places': 'Destinations',
-      '/categories': 'Categories',
+      '/destinations': 'Attractions',
+      '/places': 'Attractions',
+      '/categories': 'Travel Styles',
       '/provinces': '25 Provinces',
-      '/galleries': 'Photo Galleries',
+      '/galleries': 'Photo Gallery',
       '/events': 'Events & Festivals',
-      '/businesses': 'Businesses',
+      '/businesses': 'Hotels & Services',
       '/tours': 'Tour Packages',
       '/tour-packages': 'Tour Packages',
-      '/guides': 'Tour Guides',
-      '/tour-guides': 'Tour Guides',
-      '/achievements': 'Achievements',
-      '/support': 'Research & Support',
+      '/guides': 'Local Guides',
+      '/tour-guides': 'Local Guides',
+      '/achievements': 'Travel Badges',
+      '/support': 'Help & Support',
       '/trips': 'Trip Planner',
       '/bookings': 'My Bookings',
-      '/favorites': 'Saved Wishlist',
+      '/favorites': 'Wishlist',
       '/notifications': 'Notifications',
       '/profile': 'My Profile',
     };
@@ -167,6 +168,15 @@ export default function TouristLayout() {
     setActiveDropdown(menuKey);
   };
 
+  const handleCloseDropdownImmediate = () => {
+    if (dropdownTimeoutRef.current) {
+      clearTimeout(dropdownTimeoutRef.current);
+      dropdownTimeoutRef.current = null;
+    }
+
+    setActiveDropdown(null);
+  };
+
   const handleCloseDropdown = () => {
     if (dropdownTimeoutRef.current) {
       clearTimeout(dropdownTimeoutRef.current);
@@ -200,29 +210,29 @@ export default function TouristLayout() {
     {
       to: '/destinations',
       aliases: ['/places'],
-      title: 'Places & Sites',
-      description: 'Temples, landmarks, and parks',
+      title: 'Attractions',
+      description: 'Temples, landmarks & parks',
       icon: MapPin,
       iconClass: 'bg-blue-50 dark:bg-blue-950/60 text-[#002D62] dark:text-blue-400',
     },
     {
       to: '/categories',
-      title: 'Categories',
-      description: 'Historical, eco, and coastal spots',
+      title: 'Travel Styles',
+      description: 'Historical, eco & coastal spots',
       icon: Tags,
       iconClass: 'bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400',
     },
     {
       to: '/provinces',
       title: '25 Provinces',
-      description: 'Nationwide regional discovery',
+      description: 'Explore by province',
       icon: Globe,
       iconClass: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400',
     },
     {
       to: '/galleries',
-      title: 'Photo Galleries',
-      description: 'Scenic captures & temple photos',
+      title: 'Photo Gallery',
+      description: 'Scenic views & temple photos',
       icon: Images,
       iconClass: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400',
     },
@@ -247,8 +257,8 @@ export default function TouristLayout() {
     {
       to: '/guides',
       aliases: ['/tour-guides'],
-      title: 'Tour Guides',
-      description: 'Accredited local guides',
+      title: 'Local Guides',
+      description: 'Certified & licensed guides',
       icon: UserCheck,
       iconClass: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400',
     },
@@ -261,7 +271,7 @@ export default function TouristLayout() {
     },
     {
       to: '/achievements',
-      title: 'Achievements',
+      title: 'Travel Badges',
       description: 'Explorer badges & milestones',
       icon: Award,
       iconClass: 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400',
@@ -275,15 +285,15 @@ export default function TouristLayout() {
     },
     {
       to: '/businesses',
-      title: 'Businesses',
-      description: 'Verified service partners',
+      title: 'Hotels & Services',
+      description: 'Verified local partners',
       icon: Building2,
       iconClass: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400',
     },
     {
       to: '/favorites',
-      title: 'Saved Wishlist',
-      description: 'Bookmarked tours & saved trips',
+      title: 'Wishlist',
+      description: 'Saved tours & places',
       icon: Heart,
       iconClass: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400',
     },
@@ -314,29 +324,32 @@ export default function TouristLayout() {
             </div>
           </Link>
 
-          {/* Center-Right: Navigation Links (ABOUT, DESTINATIONS & EXPLORATION, TOURS & BOOKINGS, RESEARCH) */}
+          {/* Center-Right: Navigation Links (HOME, EXPLORE, PLAN & BOOK, SUPPORT) */}
           <nav className="hidden lg:flex items-center h-full gap-8 xl:gap-10">
-            {/* 1. ABOUT */}
+            {/* 1. HOME */}
             <Link
               to="/"
+              onMouseEnter={handleCloseDropdownImmediate}
               className="h-full flex flex-col justify-center items-center group relative cursor-pointer"
             >
-              <span className={`text-xs xl:text-sm font-bold tracking-wider uppercase transition-colors ${isExploreActive
-                ? 'text-red-600 dark:text-red-500'
-                : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
-                }`}>
-                HOME
-              </span>
-              <span className={`w-full h-1 mt-1.5 rounded-full transition-all duration-200 ${isExploreActive ? 'bg-red-600 dark:bg-red-500' : 'bg-transparent group-hover:bg-red-600/40'
+              <div className="h-7 flex items-center">
+                <span className={`text-xs xl:text-sm font-bold tracking-wider uppercase transition-colors ${isExploreActive
+                  ? 'text-red-600 dark:text-red-500'
+                  : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
+                  }`}>
+                  HOME
+                </span>
+              </div>
+              <span className={`w-full h-1 mt-1 rounded-full transition-all duration-200 ${isExploreActive ? 'bg-red-600 dark:bg-red-500' : 'bg-transparent group-hover:bg-red-600/40'
                 }`} />
             </Link>
 
-            {/* 2. DESTINATIONS & EXPLORATION */}
+            {/* 2. EXPLORE */}
             <div
               className="h-full flex flex-col justify-center items-center group relative"
               onMouseEnter={() => handleOpenDropdown('destinations')}
             >
-              <div className="flex items-center gap-1">
+              <div className="h-7 flex items-center gap-1">
                 <Link
                   to="/destinations"
                   className={`text-xs xl:text-sm font-bold tracking-wider uppercase transition-colors ${isDestinationsActive || activeDropdown === 'destinations'
@@ -344,34 +357,37 @@ export default function TouristLayout() {
                     : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
                     }`}
                 >
-                  DESTINATIONS & EXPLORATION
+                  EXPLORE
                 </Link>
                 <button
                   type="button"
                   onClick={() => setActiveDropdown((curr) => curr === 'destinations' ? null : 'destinations')}
-                  aria-label="Toggle destinations and exploration menu"
+                  aria-label="Toggle explore menu"
                   aria-expanded={activeDropdown === 'destinations'}
                   aria-controls="destinations-dropdown-menu"
-                  className="p-1 rounded-md text-current hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className={`p-1 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer ${isDestinationsActive || activeDropdown === 'destinations'
+                    ? 'text-red-600 dark:text-red-500'
+                    : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
+                    }`}
                 >
                   <ChevronDown
                     size={14}
-                    className={`transition-transform duration-200 ${isDestinationsActive || activeDropdown === 'destinations' ? 'text-red-600 dark:text-red-500' : ''} ${activeDropdown === 'destinations' ? 'rotate-180' : ''}`}
+                    className={`transition-transform duration-200 ${activeDropdown === 'destinations' ? 'rotate-180' : ''}`}
                   />
                 </button>
               </div>
-              <span className={`w-full h-1 mt-1.5 rounded-full transition-all duration-200 ${isDestinationsActive || activeDropdown === 'destinations'
+              <span className={`w-full h-1 mt-1 rounded-full transition-all duration-200 ${isDestinationsActive || activeDropdown === 'destinations'
                 ? 'bg-red-600 dark:bg-red-500'
                 : 'bg-transparent group-hover:bg-red-600/40'
                 }`} />
             </div>
 
-            {/* 3. TOURS & BOOKINGS (Includes Tours, Guides, Bookings, Businesses, and Wishlist) */}
+            {/* 3. PLAN & BOOK (Includes Tours, Guides, Trip Planner, Bookings, Partners, and Wishlist) */}
             <div
               className="h-full flex flex-col justify-center items-center group relative"
               onMouseEnter={() => handleOpenDropdown('tours')}
             >
-              <div className="flex items-center gap-1">
+              <div className="h-7 flex items-center gap-1">
                 <Link
                   to="/tours"
                   className={`text-xs xl:text-sm font-bold tracking-wider uppercase transition-colors ${isToursActive || activeDropdown === 'tours'
@@ -379,46 +395,52 @@ export default function TouristLayout() {
                     : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
                     }`}
                 >
-                  TOURS & BOOKINGS
+                  PLAN & BOOK
                 </Link>
                 <button
                   type="button"
                   onClick={() => setActiveDropdown((curr) => curr === 'tours' ? null : 'tours')}
-                  aria-label="Toggle tours and bookings menu"
+                  aria-label="Toggle plan and book menu"
                   aria-expanded={activeDropdown === 'tours'}
                   aria-controls="tours-dropdown-menu"
-                  className="p-1 rounded-md text-current hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className={`p-1 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer ${isToursActive || activeDropdown === 'tours'
+                    ? 'text-red-600 dark:text-red-500'
+                    : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
+                    }`}
                 >
                   <ChevronDown
                     size={14}
-                    className={`transition-transform duration-200 ${isToursActive || activeDropdown === 'tours' ? 'text-red-600 dark:text-red-500' : ''} ${activeDropdown === 'tours' ? 'rotate-180' : ''}`}
+                    className={`transition-transform duration-200 ${activeDropdown === 'tours' ? 'rotate-180' : ''}`}
                   />
                 </button>
               </div>
-              <span className={`w-full h-1 mt-1.5 rounded-full transition-all duration-200 ${isToursActive || activeDropdown === 'tours'
+              <span className={`w-full h-1 mt-1 rounded-full transition-all duration-200 ${isToursActive || activeDropdown === 'tours'
                 ? 'bg-red-600 dark:bg-red-500'
                 : 'bg-transparent group-hover:bg-red-600/40'
                 }`} />
             </div>
 
-            {/* 4. RESEARCH */}
+            {/* 4. SUPPORT */}
             <Link
               to="/support"
+              onMouseEnter={handleCloseDropdownImmediate}
               className="h-full flex flex-col justify-center items-center group relative cursor-pointer"
             >
-              <span className={`text-xs xl:text-sm font-bold tracking-wider uppercase transition-colors ${isSupportActive
-                ? 'text-red-600 dark:text-red-500'
-                : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
-                }`}>
-                RESEARCH
-              </span>
-              <span className={`w-full h-1 mt-1.5 rounded-full transition-all duration-200 ${isSupportActive ? 'bg-red-600 dark:bg-red-500' : 'bg-transparent group-hover:bg-red-600/40'
+              <div className="h-7 flex items-center">
+                <span className={`text-xs xl:text-sm font-bold tracking-wider uppercase transition-colors ${isSupportActive
+                  ? 'text-red-600 dark:text-red-500'
+                  : 'text-[#002D62] dark:text-zinc-200 group-hover:text-red-600 dark:group-hover:text-red-400'
+                  }`}>
+                  SUPPORT
+                </span>
+              </div>
+              <span className={`w-full h-1 mt-1 rounded-full transition-all duration-200 ${isSupportActive ? 'bg-red-600 dark:bg-red-500' : 'bg-transparent group-hover:bg-red-600/40'
                 }`} />
             </Link>
           </nav>
 
           {/* Far Right Utility Actions (Theme, Notifications, Profile) */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3" onMouseEnter={handleCloseDropdownImmediate}>
             {/* Theme Toggle */}
             <button
               type="button"
@@ -529,7 +551,7 @@ export default function TouristLayout() {
                           }`}
                         >
                           <Award size={14} className={location.pathname === '/achievements' ? 'text-red-600 dark:text-red-400' : 'text-slate-400'} />
-                          <span>Achievements</span>
+                          <span>Travel Badges</span>
                         </Link>
                         <Link
                           to="/favorites"
@@ -541,7 +563,7 @@ export default function TouristLayout() {
                           }`}
                         >
                           <Heart size={14} className={location.pathname === '/favorites' ? 'text-red-600 fill-red-600' : 'text-rose-500'} />
-                          <span>Saved Wishlist</span>
+                          <span>Wishlist</span>
                         </Link>
                         {(user?.role === 'business_owner' || user?.role === 'admin' || user?.role === 'super_admin') && (
                           <Link
@@ -604,25 +626,25 @@ export default function TouristLayout() {
           </div>
         </div>
 
-        {/* 3.1 DESTINATIONS DROPDOWN MENU */}
+        {/* 3.1 EXPLORE DROPDOWN MENU */}
         {activeDropdown === 'destinations' && (
           <div
             id="destinations-dropdown-menu"
             role="region"
-            aria-label="Destinations menu"
+            aria-label="Explore menu"
             className="hidden lg:block absolute left-0 right-0 top-full pt-1 z-50 pointer-events-auto"
             onMouseEnter={() => handleOpenDropdown('destinations')}
             onMouseLeave={handleCloseDropdown}
           >
             <div className="max-w-4xl mx-auto px-4">
-              <div className="bg-white dark:bg-zinc-900 rounded-md shadow-2xl border border-slate-200/80 dark:border-zinc-800 p-6 animate-dropdown">
+              <div className="bg-white dark:bg-zinc-900 rounded-md shadow-2xl border border-slate-200/80 dark:border-zinc-800 p-6 animate-dropdown origin-top">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3 mb-4">
                   <div>
                     <h3 className="text-base font-extrabold text-[#002D62] dark:text-blue-400 tracking-wide">
-                      Destinations & Exploration
+                      Explore Cambodia
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                      Explore Cambodia's historic landmarks, 25 provinces, and cultural treasures.
+                      Discover iconic landmarks, 25 provinces, and cultural highlights.
                     </p>
                   </div>
                   <Link
@@ -630,7 +652,7 @@ export default function TouristLayout() {
                     onClick={() => setActiveDropdown(null)}
                     className="px-3.5 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs"
                   >
-                    View All
+                    Explore All
                   </Link>
                 </div>
 
@@ -688,25 +710,25 @@ export default function TouristLayout() {
           </div>
         )}
 
-        {/* 3.2 TOURS & BOOKINGS DROPDOWN MENU (No Destinations) */}
+        {/* 3.2 PLAN & BOOK DROPDOWN MENU */}
         {activeDropdown === 'tours' && (
           <div
             id="tours-dropdown-menu"
             role="region"
-            aria-label="Tours and bookings menu"
+            aria-label="Plan and book menu"
             className="hidden lg:block absolute left-0 right-0 top-full pt-1 z-50 pointer-events-auto"
             onMouseEnter={() => handleOpenDropdown('tours')}
             onMouseLeave={handleCloseDropdown}
           >
             <div className="max-w-4xl mx-auto px-4">
-              <div className="bg-white dark:bg-zinc-900 rounded-md shadow-2xl border border-slate-200/80 dark:border-zinc-800 p-6 animate-dropdown">
+              <div className="bg-white dark:bg-zinc-900 rounded-md shadow-2xl border border-slate-200/80 dark:border-zinc-800 p-6 animate-dropdown origin-top">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3 mb-4">
                   <div>
                     <h3 className="text-base font-extrabold text-[#002D62] dark:text-blue-400 tracking-wide">
-                      Tours & Bookings
+                      Plan & Book
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                      Curated guided experiences, certified guides, and reservation management.
+                      Book guided tours, local experts, and manage your trips in one place.
                     </p>
                   </div>
                   <Link
@@ -714,7 +736,7 @@ export default function TouristLayout() {
                     onClick={() => setActiveDropdown(null)}
                     className="px-3.5 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs"
                   >
-                    View All
+                    Browse Tours
                   </Link>
                 </div>
 
@@ -787,14 +809,14 @@ export default function TouristLayout() {
                   : 'text-slate-800 dark:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
               }`}
             >
-              <span>About / Explore</span>
+              <span>Home</span>
               <ArrowRight size={14} className={isExploreActive ? 'text-red-600 dark:text-red-400' : 'text-slate-400'} />
             </Link>
 
-            {/* Destinations & Exploration */}
+            {/* Explore */}
             <div className="space-y-1">
               <div className="text-[10px] uppercase font-bold text-[#002D62] dark:text-blue-400 tracking-wider px-3 mb-1">
-                Destinations & Exploration
+                Explore Cambodia
               </div>
               {destinationsMenuItems.map((item) => {
                 const Icon = item.icon;
@@ -817,10 +839,10 @@ export default function TouristLayout() {
               })}
             </div>
 
-            {/* Tours & Bookings */}
+            {/* Plan & Book */}
             <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-zinc-800">
               <div className="text-[10px] uppercase font-bold text-[#002D62] dark:text-blue-400 tracking-wider px-3 mb-1">
-                Tours & Bookings
+                Plan & Book
               </div>
               {toursMenuItems.map((item) => {
                 const Icon = item.icon;
@@ -853,7 +875,7 @@ export default function TouristLayout() {
                     : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
               >
-                Research & Support
+                Help & Support
               </Link>
             </div>
           </div>
@@ -861,7 +883,7 @@ export default function TouristLayout() {
       </header>
 
       {/* Main Outlet */}
-      <main className="flex-1 w-full">
+      <main className="flex-1 w-full min-h-[calc(100vh-88px)]">
         <div key={location.pathname} className="page-transition">
           <Outlet />
         </div>

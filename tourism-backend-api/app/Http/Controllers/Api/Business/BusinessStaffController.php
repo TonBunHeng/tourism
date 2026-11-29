@@ -41,19 +41,7 @@ class BusinessStaffController extends Controller
         $members = $query->latest()->get();
 
         return $this->successResponse([
-            'members' => $members->map(fn ($m) => [
-                'id' => $m->id,
-                'business_id' => $m->business_id,
-                'business_name' => $m->business?->name,
-                'user_id' => $m->user_id,
-                'name' => $m->user?->name,
-                'email' => $m->user?->email,
-                'phone' => $m->user?->phone,
-                'role' => $m->role,
-                'permissions' => $m->permissions,
-                'is_active' => $m->is_active,
-                'joined_at' => $m->created_at?->toIso8601String(),
-            ]),
+            'members' => $members->map(fn (BusinessMember $m) => $this->formatMember($m)),
         ], 'Business staff members retrieved.');
     }
 
@@ -65,7 +53,12 @@ class BusinessStaffController extends Controller
         $user = $request->user();
         $businessId = $request->input('business_id');
 
-        $business = Business::find($businessId);
+        if ($businessId !== null && $businessId !== '') {
+            $business = Business::find($businessId);
+        } else {
+            $business = Business::where('owner_id', $user->id)->first();
+        }
+
         if (!$business) {
             return $this->errorResponse('Business not found.', 404);
         }
@@ -74,7 +67,7 @@ class BusinessStaffController extends Controller
             return $this->errorResponse('Unauthorized to manage staff for this business.', 403);
         }
 
-        $email = strtolower(trim($request->input('email', '')));
+        $email = strtolower(trim((string) $request->input('email', '')));
         if (!$email) {
             return $this->errorResponse('Employee email is required.', 422);
         }
@@ -82,7 +75,7 @@ class BusinessStaffController extends Controller
         $targetUser = User::where('email', $email)->first();
         if (!$targetUser) {
             // Create user account if not yet registered
-            $name = $request->input('name') ?: explode('@', $email)[0];
+            $name = trim((string) $request->input('name')) ?: explode('@', $email)[0];
             $targetUser = User::create([
                 'name' => $name,
                 'email' => $email,
@@ -94,17 +87,20 @@ class BusinessStaffController extends Controller
             ]);
         }
 
-        $role = $request->input('role', BusinessMember::ROLE_HOTEL_STAFF);
+        $rawRole = $request->input('role') ?? $request->input('business_role');
+        $role = $this->normalizeStaffRole($rawRole);
         $permissions = $request->input('permissions', ['manage_bookings', 'scan_tickets']);
 
         $member = BusinessMember::updateOrCreate(
             ['business_id' => $business->id, 'user_id' => $targetUser->id],
             [
                 'role' => $role,
-                'permissions' => $permissions,
+                'permissions' => is_array($permissions) ? $permissions : ['manage_bookings', 'scan_tickets'],
                 'is_active' => true,
             ]
         );
+
+        $member->load(['user', 'business']);
 
         AuditLogger::log(
             action: 'staff_added',
@@ -116,17 +112,7 @@ class BusinessStaffController extends Controller
         );
 
         return $this->createdResponse([
-            'member' => [
-                'id' => $member->id,
-                'business_id' => $member->business_id,
-                'user_id' => $targetUser->id,
-                'name' => $targetUser->name,
-                'email' => $targetUser->email,
-                'phone' => $targetUser->phone,
-                'role' => $member->role,
-                'permissions' => $member->permissions,
-                'is_active' => $member->is_active,
-            ],
+            'member' => $this->formatMember($member),
         ], "Employee '{$targetUser->name}' assigned as {$role} successfully.");
     }
 
@@ -136,7 +122,7 @@ class BusinessStaffController extends Controller
     public function update(Request $request, int|string $id): JsonResponse
     {
         $user = $request->user();
-        $member = BusinessMember::with('business')->find($id);
+        $member = BusinessMember::with(['business', 'user'])->find($id);
 
         if (!$member) {
             return $this->errorResponse('Staff member not found.', 404);
@@ -147,14 +133,21 @@ class BusinessStaffController extends Controller
         }
 
         $updates = [];
-        if ($request->has('role')) $updates['role'] = $request->input('role');
-        if ($request->has('permissions')) $updates['permissions'] = $request->input('permissions');
-        if ($request->has('is_active')) $updates['is_active'] = (bool) $request->input('is_active');
+        if ($request->has('role') || $request->has('business_role')) {
+            $updates['role'] = $this->normalizeStaffRole($request->input('role') ?? $request->input('business_role'));
+        }
+        if ($request->has('permissions')) {
+            $updates['permissions'] = $request->input('permissions');
+        }
+        if ($request->has('is_active')) {
+            $updates['is_active'] = (bool) $request->input('is_active');
+        }
 
         $member->update($updates);
+        $member->refresh()->load(['user', 'business']);
 
         return $this->successResponse([
-            'member' => $member,
+            'member' => $this->formatMember($member),
         ], 'Staff member updated successfully.');
     }
 
@@ -177,5 +170,42 @@ class BusinessStaffController extends Controller
         $member->delete();
 
         return $this->successResponse(null, 'Employee removed from business staff.');
+    }
+
+    /**
+     * Normalize incoming staff role aliases into BusinessMember constants.
+     */
+    protected function normalizeStaffRole(?string $role): string
+    {
+        $cleaned = strtolower(trim((string) $role));
+        if ($cleaned === '' || $cleaned === 'hotel_staff') {
+            return BusinessMember::ROLE_HOTEL_STAFF;
+        }
+
+        return match ($cleaned) {
+            'manager', 'business_manager' => BusinessMember::ROLE_BUSINESS_MANAGER,
+            default => $cleaned,
+        };
+    }
+
+    /**
+     * Format a BusinessMember record consistently for API responses.
+     */
+    protected function formatMember(BusinessMember $member): array
+    {
+        return [
+            'id' => $member->id,
+            'business_id' => $member->business_id,
+            'business_name' => $member->business?->name,
+            'user_id' => $member->user_id,
+            'name' => $member->user?->name,
+            'email' => $member->user?->email,
+            'phone' => $member->user?->phone,
+            'role' => $member->role,
+            'business_role' => $member->role,
+            'permissions' => $member->permissions,
+            'is_active' => $member->is_active,
+            'joined_at' => $member->created_at?->toIso8601String(),
+        ];
     }
 }

@@ -73,7 +73,7 @@ export default function LoadingSpinner({
   };
 
   return (
-    <div className={`flex flex-col items-center justify-center p-8 text-center ${className}`}>
+    <div className={`flex flex-col items-center justify-center p-8 text-center animate-fade-in ${className}`}>
       <CircularSpinner 
         size={sizeClasses[size] ? size : 'md'} 
         className={`${sizeClasses[size] || 'w-8 h-8'} ${spinnerClassName} mb-3`} 

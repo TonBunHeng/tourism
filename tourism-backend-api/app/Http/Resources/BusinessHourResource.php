@@ -12,6 +12,7 @@ class BusinessHourResource extends JsonResource
         return [
             'id' => $this->id,
             'business_id' => $this->business_id,
+            'day' => $this->day_of_week ? ucfirst($this->day_of_week) : null,
             'day_of_week' => $this->day_of_week,
             'open_time' => $this->open_time,
             'close_time' => $this->close_time,

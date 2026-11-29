@@ -14,7 +14,8 @@ import {
   MessageSquare,
   Sparkles,
   Compass,
-  ChevronDown
+  ChevronDown,
+  X
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAuth } from '../../context/AuthContext';
@@ -117,8 +118,7 @@ export default function DestinationDetails() {
     try {
       const res = await travelService.toggleFavorite(id);
       if (res?.success) {
-        setIsFavorite(!isFavorite);
-        showSuccess(isFavorite ? 'Removed from favorites' : 'Saved to favorites!');
+        setIsFavorite((prev) => !prev);
       }
     } catch {
       showError('Failed to update favorite status.');
@@ -467,14 +467,7 @@ export default function DestinationDetails() {
           <div className="p-8 text-center rounded-md border border-dashed border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50">
             <Star size={28} className="mx-auto mb-2 text-slate-400" />
             <h4 className="text-sm font-semibold text-slate-800 dark:text-white">No reviews yet</h4>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 mb-4">Be the first traveler to review {place.name}!</p>
-            <button
-              type="button"
-              onClick={() => setIsReviewModalOpen(true)}
-              className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-semibold"
-            >
-              Share Your Experience
-            </button>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Be the first traveler to review {place.name}!</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -658,86 +651,109 @@ export default function DestinationDetails() {
       {isAddToTripModalOpen && (
         <ModalPortal onClose={() => setIsAddToTripModalOpen(false)}>
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-md rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <div>
-                <span className="text-[11px] font-bold text-[#002D62] dark:text-blue-400 uppercase tracking-wider">
-                  Itinerary Planner
-                </span>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  Add {place.name} to Trip
-                </h3>
+            <div className="w-full max-w-md rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl animate-alert-popup overflow-hidden">
+              <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100 dark:border-zinc-800">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-md bg-[#002D62]/10 dark:bg-blue-500/15 text-[#002D62] dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <Compass size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-bold text-[#002D62] dark:text-blue-400 uppercase tracking-wider">
+                      Itinerary Planner
+                    </span>
+                    <h3 className="text-base font-black text-slate-900 dark:text-white truncate">
+                      Add {place.name} to Trip
+                    </h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAddToTripModalOpen(false)}
+                  aria-label="Close modal"
+                  className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-6">
+                {userTrips.length === 0 ? (
+                  <div className="text-center py-4 space-y-3">
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      You don&apos;t have any planned trips yet.
+                    </p>
+                    <Link
+                      to="/trips"
+                      className="inline-block px-4 py-2.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition-colors shadow-xs"
+                    >
+                      Create a Trip First
+                    </Link>
+                  </div>
+                ) : (
+                  <form onSubmit={handleAddToTripSubmit} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+                        Select Planned Trip <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={selectedTripId}
+                          onChange={(e) => setSelectedTripId(e.target.value)}
+                          required
+                          className="w-full pl-3.5 pr-9 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62] appearance-none cursor-pointer transition-colors"
+                        >
+                          {userTrips.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.title} ({t.destination || 'Cambodia'})
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          size={15}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+                        Day Number <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        required
+                        value={tripDayNumber}
+                        onChange={(e) => setTripDayNumber(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        className="w-full px-3.5 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62] transition-colors"
+                      />
+                      <span className="text-[11px] text-slate-400 dark:text-zinc-500 mt-1.5 block">
+                        e.g. Day 1, Day 2 of your trip itinerary
+                      </span>
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setIsAddToTripModalOpen(false)}
+                        className="flex-1 py-2.5 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer shadow-2xs"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isAddingToTrip}
+                        className="flex-1 py-2.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                      >
+                        {isAddingToTrip ? 'Adding to Trip...' : 'Add to Day Itinerary'}
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
             </div>
-
-            {userTrips.length === 0 ? (
-              <div className="text-center py-4 space-y-3">
-                <p className="text-xs text-slate-500">You don't have any planned trips yet.</p>
-                <Link
-                  to="/trips"
-                  className="inline-block px-4 py-2 rounded-md bg-[#002D62] text-white text-xs font-bold"
-                >
-                  Create a Trip First
-                </Link>
-              </div>
-            ) : (
-              <form onSubmit={handleAddToTripSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Select Planned Trip <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={selectedTripId}
-                    onChange={(e) => setSelectedTripId(e.target.value)}
-                    required
-                    className="w-full px-3 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  >
-                    {userTrips.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title} ({t.destination || 'Cambodia'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                    Day Number <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="30"
-                    required
-                    value={tripDayNumber}
-                    onChange={(e) => setTripDayNumber(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">
-                    e.g. Day 1, Day 2 of your trip itinerary
-                  </span>
-                </div>
-
-                <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddToTripModalOpen(false)}
-                    className="px-4 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer shadow-2xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isAddingToTrip}
-                    className="px-5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
-                  >
-                    {isAddingToTrip ? 'Adding to Trip...' : 'Add to Day Itinerary'}
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
-        </div>
         </ModalPortal>
       )}
     </div>

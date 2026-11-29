@@ -372,7 +372,11 @@ export default function BusinessDetails() {
   };
 
   if (isLoading) {
-    return <LoadingSpinner text="Loading business details..." />;
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <LoadingSpinner text="Loading business details..." />
+      </div>
+    );
   }
 
   if (!business) {
@@ -652,7 +656,7 @@ export default function BusinessDetails() {
 
         {/* 2. Hours Tab */}
         {activeTab === 'hours' && (
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-md p-6 sm:p-8 space-y-4 max-w-2xl">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-md p-6 sm:p-8 space-y-4">
             <h3 className="text-lg font-black text-slate-900 dark:text-white">
               Weekly Operating Schedule
             </h3>
@@ -661,22 +665,35 @@ export default function BusinessDetails() {
               <p className="text-xs text-slate-500">Contact the business directly for daily operating hours.</p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-zinc-800 text-xs sm:text-sm">
-                {hours.map((h, i) => (
-                  <div key={i} className="py-3 flex items-center justify-between">
-                    <span className="font-bold text-slate-800 dark:text-zinc-200">{h.day}</span>
-                    <div>
-                      {h.is_closed ? (
-                        <span className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-bold text-xs">
-                          Closed
-                        </span>
-                      ) : (
-                        <span className="font-mono text-slate-600 dark:text-zinc-300 font-semibold">
-                          {h.open_time || '08:00'} – {h.close_time || '21:00'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                {[...hours]
+                  .sort((a, b) => {
+                    const order = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+                    const aKey = String(a.day_of_week || a.day || '').toLowerCase();
+                    const bKey = String(b.day_of_week || b.day || '').toLowerCase();
+                    return (order.indexOf(aKey) === -1 ? 99 : order.indexOf(aKey)) - (order.indexOf(bKey) === -1 ? 99 : order.indexOf(bKey));
+                  })
+                  .map((h, i) => {
+                    const rawDay = String(h.day || h.day_of_week || '').trim();
+                    const dayLabel = rawDay ? rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase() : `Day ${i + 1}`;
+                    const formatTime = (t, fallback) => (t ? String(t).slice(0, 5) : fallback);
+
+                    return (
+                      <div key={h.id || rawDay || i} className="py-3 flex items-center justify-between gap-4">
+                        <span className="font-bold text-slate-800 dark:text-zinc-200">{dayLabel}</span>
+                        <div>
+                          {h.is_closed ? (
+                            <span className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-bold text-xs">
+                              Closed
+                            </span>
+                          ) : (
+                            <span className="font-mono text-slate-600 dark:text-zinc-300 font-semibold">
+                              {formatTime(h.open_time, '08:00')} – {formatTime(h.close_time, '21:00')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
           </div>
@@ -807,28 +824,17 @@ export default function BusinessDetails() {
         {/* 6. Reviews Tab */}
         {activeTab === 'reviews' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                  Customer Ratings & Reviews
-                </h3>
-                <div className="flex items-center gap-2 mt-1">
-                  <div className="flex items-center gap-1 text-amber-500 font-bold text-base">
-                    <Star size={18} className="fill-amber-400 text-amber-400" />
-                    <span>{Number(business.rating || 5).toFixed(1)}</span>
-                  </div>
-                  <span className="text-xs text-slate-500">Based on {reviews.length} reviews</span>
+            <div>
+              <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                Customer Ratings & Reviews
+              </h3>
+              <div className="flex items-center gap-2 mt-1">
+                <div className="flex items-center gap-1 text-amber-500 font-bold text-base">
+                  <Star size={18} className="fill-amber-400 text-amber-400" />
+                  <span>{Number(business.rating || 5).toFixed(1)}</span>
                 </div>
+                <span className="text-xs text-slate-500">Based on {reviews.length} reviews</span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsReviewModalOpen(true)}
-                className="px-5 py-2.5 rounded-md bg-[#002D62] text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-              >
-                <MessageSquare size={14} />
-                <span>Submit Your Review</span>
-              </button>
             </div>
 
             {reviews.length === 0 ? (

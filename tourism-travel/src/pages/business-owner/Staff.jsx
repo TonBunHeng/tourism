@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { 
   Users, 
   UserPlus, 
@@ -28,7 +29,7 @@ import { setPageTitle } from '../../utils/PagesTitle';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ROLE_OPTIONS = [
-  { value: 'manager', label: 'Business Manager', icon: ShieldCheck, color: 'text-indigo-600 dark:text-indigo-400' },
+  { value: 'business_manager', label: 'Business Manager', icon: ShieldCheck, color: 'text-indigo-600 dark:text-indigo-400' },
   { value: 'tour_guide', label: 'Tour Guide', icon: Compass, color: 'text-emerald-600 dark:text-emerald-400' },
   { value: 'driver', label: 'Driver / Chauffeur', icon: Car, color: 'text-amber-600 dark:text-amber-400' },
   { value: 'hotel_staff', label: 'Hotel / Front Desk', icon: Hotel, color: 'text-blue-600 dark:text-blue-400' },
@@ -36,6 +37,11 @@ const ROLE_OPTIONS = [
   { value: 'booking_manager', label: 'Booking Coordinator', icon: UserCheck, color: 'text-cyan-600 dark:text-cyan-400' },
   { value: 'finance_staff', label: 'Finance & Payouts', icon: DollarSign, color: 'text-purple-600 dark:text-purple-400' },
 ];
+
+const getStaffRole = (staff) => {
+  const role = staff?.business_role || staff?.role || 'tour_guide';
+  return role === 'manager' ? 'business_manager' : role;
+};
 
 const PERMISSION_OPTIONS = [
   { key: 'manage_bookings', label: 'Manage & Confirm Bookings' },
@@ -46,6 +52,7 @@ const PERMISSION_OPTIONS = [
 ];
 
 export default function Staff() {
+  const { selectedBusiness } = useOutletContext() || {};
   const { showSuccess, showError, showConfirm } = useAlert();
 
   const [staffList, setStaffList] = useState([]);
@@ -72,7 +79,8 @@ export default function Staff() {
     if (isManual) setIsRefreshing(true);
     else if (!isSilent) setIsLoading(true);
     try {
-      const res = await businessOwnerService.getStaff();
+      const params = selectedBusiness?.id ? { business_id: selectedBusiness.id } : {};
+      const res = await businessOwnerService.getStaff(params);
       if (res?.success) {
         const members = res.data?.members ?? res.data?.staff ?? res.members ?? res.staff ?? res.data;
         setStaffList(Array.isArray(members) ? members : []);
@@ -86,7 +94,7 @@ export default function Staff() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [selectedBusiness?.id]);
 
   useEffect(() => {
     fetchStaff();
@@ -113,7 +121,7 @@ export default function Staff() {
     setName(staff.user?.name || staff.name || '');
     setEmail(staff.user?.email || staff.email || '');
     setPhone(staff.user?.phone || staff.phone || '');
-    setBusinessRole(staff.business_role || 'tour_guide');
+    setBusinessRole(getStaffRole(staff));
     setSelectedPermissions(Array.isArray(staff.permissions) ? staff.permissions : ['check_in_guests']);
     setIsModalOpen(true);
   };
@@ -130,6 +138,14 @@ export default function Staff() {
       showError('Please enter the employee name.');
       return;
     }
+    if (!editingStaff && !email.trim()) {
+      showError('Please enter the employee email address.');
+      return;
+    }
+    if (!editingStaff && !selectedBusiness?.id) {
+      showError('Please select or create a business first.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -137,8 +153,10 @@ export default function Staff() {
         name: name.trim(),
         email: email.trim() || undefined,
         phone: phone.trim() || undefined,
+        role: businessRole,
         business_role: businessRole,
         permissions: selectedPermissions,
+        ...(!editingStaff && selectedBusiness?.id ? { business_id: selectedBusiness.id } : {}),
       };
 
       if (editingStaff) {
@@ -194,10 +212,11 @@ export default function Staff() {
     return staffList.filter((s) => {
       const sName = (s.user?.name || s.name || '').toLowerCase();
       const sEmail = (s.user?.email || s.email || '').toLowerCase();
-      const sRole = (s.business_role || '').toLowerCase();
+      const role = getStaffRole(s);
+      const sRole = role.toLowerCase();
       const term = searchTerm.toLowerCase();
       const matchesSearch = !term || sName.includes(term) || sEmail.includes(term) || sRole.includes(term);
-      const matchesRole = !roleFilter || s.business_role === roleFilter;
+      const matchesRole = !roleFilter || role === roleFilter;
       return matchesSearch && matchesRole;
     });
   }, [staffList, searchTerm, roleFilter]);
@@ -214,7 +233,10 @@ export default function Staff() {
       },
       {
         title: 'Guides & Drivers',
-        value: staffList.filter((s) => s.business_role === 'tour_guide' || s.business_role === 'driver').length,
+        value: staffList.filter((s) => {
+          const role = getStaffRole(s);
+          return role === 'tour_guide' || role === 'driver';
+        }).length,
         subtext: 'Field operations & tour transfers',
         icon: Compass,
         color: 'text-emerald-600 dark:text-emerald-400',
@@ -222,7 +244,10 @@ export default function Staff() {
       },
       {
         title: 'Venue & Front Desk',
-        value: staffList.filter((s) => s.business_role === 'hotel_staff' || s.business_role === 'restaurant_staff' || s.business_role === 'manager').length,
+        value: staffList.filter((s) => {
+          const role = getStaffRole(s);
+          return role === 'hotel_staff' || role === 'restaurant_staff' || role === 'business_manager';
+        }).length,
         subtext: 'Hospitality, reception & dining',
         icon: Hotel,
         color: 'text-purple-600 dark:text-purple-400',
@@ -384,7 +409,8 @@ export default function Staff() {
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-300">
                 {filteredStaff.map((staff) => {
-                  const roleObj = ROLE_OPTIONS.find((r) => r.value === staff.business_role) || ROLE_OPTIONS[0];
+                  const staffRole = getStaffRole(staff);
+                  const roleObj = ROLE_OPTIONS.find((r) => r.value === staffRole) || ROLE_OPTIONS[0];
                   const Icon = roleObj.icon;
                   const staffName = staff.user?.name || staff.name || 'Staff Member';
                   const staffEmail = staff.user?.email || staff.email || 'N/A';
@@ -497,14 +523,16 @@ export default function Staff() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
-                      Email Address
+                      Email Address {!editingStaff && <span className="text-red-500">*</span>}
                     </label>
                     <input
                       type="email"
+                      required={!editingStaff}
+                      disabled={Boolean(editingStaff)}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="staff@example.com"
-                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62] disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                   <div>

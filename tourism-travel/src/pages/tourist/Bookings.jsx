@@ -13,7 +13,6 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  Eye,
   RotateCcw,
   XCircle
 } from 'lucide-react';
@@ -401,9 +400,8 @@ export default function Bookings() {
                     <button
                       type="button"
                       onClick={() => setActiveBookingDetails(b)}
-                      className="flex-1 min-w-0 py-2 px-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold flex items-center justify-center gap-1.5 transition text-xs cursor-pointer shadow-2xs"
+                      className="flex-1 min-w-0 py-2 px-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold flex items-center justify-center transition text-xs cursor-pointer shadow-2xs"
                     >
-                      <Eye size={13} className="shrink-0 text-slate-500 dark:text-zinc-400" />
                       <span className="truncate">Details</span>
                     </button>
                   </div>

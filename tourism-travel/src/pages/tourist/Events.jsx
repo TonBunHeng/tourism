@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Calendar, 
-  MapPin, 
-  Eye
+  MapPin
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -147,9 +146,8 @@ export default function Events() {
                   <button
                     type="button"
                     onClick={() => setActiveEventDetails(ev)}
-                    className="px-4 py-2 rounded-md border border-slate-300 dark:border-zinc-700 hover:border-[#002D62] text-[#002D62] dark:text-blue-400 bg-white dark:bg-zinc-800 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                    className="px-4 py-2 rounded-md border border-slate-300 dark:border-zinc-700 hover:border-[#002D62] text-[#002D62] dark:text-blue-400 bg-white dark:bg-zinc-800 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-bold flex items-center transition cursor-pointer shadow-2xs"
                   >
-                    <Eye size={13} />
                     <span>Event Details</span>
                   </button>
                 </div>
