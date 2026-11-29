@@ -23,7 +23,8 @@ import {
   ArrowRight,
   Compass,
   Award,
-  Store
+  Store,
+  Map
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { toggleTheme, isDarkTheme, getInitialTheme } from '../utils/Theme';
@@ -119,6 +120,7 @@ export default function TouristLayout() {
       '/provinces': '25 Provinces',
       '/galleries': 'Photo Gallery',
       '/events': 'Events & Festivals',
+      '/smart-map': 'Smart Map',
       '/businesses': 'Hotels & Services',
       '/tours': 'Tour Packages',
       '/tour-packages': 'Tour Packages',
@@ -191,7 +193,7 @@ export default function TouristLayout() {
   // Active route helpers
   const isExploreActive = location.pathname === '/';
 
-  const isDestinationsActive = ['/destinations', '/places', '/categories', '/provinces', '/galleries', '/events'].some(
+  const isDestinationsActive = ['/destinations', '/places', '/categories', '/provinces', '/galleries', '/events', '/smart-map'].some(
     (p) => location.pathname === p || (p !== '/' && location.pathname.startsWith(p))
   );
 
@@ -242,6 +244,13 @@ export default function TouristLayout() {
       description: 'Cultural festivals & celebrations',
       icon: CalendarDays,
       iconClass: 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400',
+    },
+    {
+      to: '/smart-map',
+      title: 'Smart Map',
+      description: 'Live GPS map & route planner',
+      icon: Map,
+      iconClass: 'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400',
     },
   ];
 

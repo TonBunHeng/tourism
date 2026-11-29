@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\BlockedIp;
 use App\Models\Category;
-use App\Models\Notification;
+// use App\Models\Notification;
 use App\Models\Place;
 use App\Models\Province;
 use App\Models\Review;

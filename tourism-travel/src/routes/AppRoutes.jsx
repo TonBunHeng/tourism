@@ -31,6 +31,7 @@ import Categories from '../pages/tourist/Categories';
 import Provinces from '../pages/tourist/Provinces';
 import Galleries from '../pages/tourist/Galleries';
 import Events from '../pages/tourist/Events';
+import SmartMap from '../pages/tourist/SmartMap';
 import AIChat from '../pages/tourist/AIChat';
 import Bookings from '../pages/tourist/Bookings';
 import Favorites from '../pages/tourist/Favorites';
@@ -94,6 +95,7 @@ export default function AppRoutes() {
               <Route path="/provinces" element={<Provinces />} />
               <Route path="/galleries" element={<Galleries />} />
               <Route path="/events" element={<Events />} />
+              <Route path="/smart-map" element={<SmartMap />} />
 
               {/* Tours & Bookings Section */}
               <Route path="/businesses" element={<Businesses />} />

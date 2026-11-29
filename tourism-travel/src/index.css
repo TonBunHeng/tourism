@@ -172,6 +172,11 @@
   transition: d 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
 }
 
+/* Dark mode styling for OpenStreetMap tiles inside Smart Map */
+.smart-map-dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+}
+
 /* Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
