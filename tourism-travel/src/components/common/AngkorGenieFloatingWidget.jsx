@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   X,
-  MoreHorizontal,
   Maximize2,
   RotateCcw,
   Copy,
@@ -68,9 +67,8 @@ export default function AngkorGenieFloatingWidget() {
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionId, setSessionId] = useState(generateSessionId);
+  const [sessionId] = useState(generateSessionId);
   const [copiedIndex, setCopiedIndex] = useState(null);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showToolsModal, setShowToolsModal] = useState(false);
 
   // Align language & suggested topics with AIChat (Picture 2)
@@ -175,7 +173,6 @@ export default function AngkorGenieFloatingWidget() {
   }, [weatherSearchQuery]);
 
   const messagesEndRef = useRef(null);
-  const menuRef = useRef(null);
   const chatScrollContainerRef = useRef(null);
   const abortControllerRef = useRef(null);
   const inputRef = useRef(null);
@@ -198,19 +195,6 @@ export default function AngkorGenieFloatingWidget() {
       }
     }
   }, [isOpen, messages.length]);
-
-  // Close options menu on outside click
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setIsMenuOpen(false);
-      }
-    };
-    if (isMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isMenuOpen]);
 
   // Refresh dynamic suggestions for a specific assistant message
   const handleRefreshMessageSuggestions = async (msgIndex, msg) => {
@@ -474,15 +458,7 @@ export default function AngkorGenieFloatingWidget() {
     }
   };
 
-  const handleResetSession = () => {
-    setSessionId(generateSessionId());
-    setMessages([]);
-    setIsMenuOpen(false);
-    setFeedbackMap({});
-  };
-
   const handleOpenFullScreen = () => {
-    setIsMenuOpen(false);
     if (!token || !user) {
       if (showWarning) {
         showWarning('Please sign in or register to access the full-screen AI chat.');
@@ -705,51 +681,6 @@ export default function AngkorGenieFloatingWidget() {
               >
                 <Maximize2 size={16} />
               </button>
-
-              {/* More options menu */}
-              <div className="relative" ref={menuRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  className="p-2 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                  title="More Options"
-                >
-                  <MoreHorizontal size={18} />
-                </button>
-
-                {isMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-xl py-1.5 z-20 text-xs">
-                    <button
-                      type="button"
-                      onClick={handleResetSession}
-                      className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-zinc-700/60 flex items-center gap-2 text-slate-700 dark:text-zinc-200 font-semibold cursor-pointer"
-                    >
-                      <RotateCcw size={14} />
-                      <span>Start New Chat</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowToolsModal(true);
-                        setIsMenuOpen(false);
-                        if (!weatherInfo) fetchWeather('Siem Reap');
-                      }}
-                      className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-zinc-700/60 flex items-center gap-2 text-slate-700 dark:text-zinc-200 font-semibold cursor-pointer"
-                    >
-                      <CloudSun size={14} />
-                      <span>Weather & Currency</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleOpenFullScreen}
-                      className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-zinc-700/60 flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold cursor-pointer"
-                    >
-                      <Maximize2 size={14} />
-                      <span>Open Full Screen</span>
-                    </button>
-                  </div>
-                )}
-              </div>
 
               {/* Close Button */}
               <button
@@ -1317,15 +1248,6 @@ export default function AngkorGenieFloatingWidget() {
                         <span className="font-bold text-blue-600 dark:text-blue-400">
                           {weatherInfo.current?.rain_probability ?? 15}%
                         </span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-2xl sm:text-3xl font-black text-amber-500 tracking-tight text-right">
-                        {weatherInfo.current?.temperature_c ?? weatherInfo.temp ?? 31}°C
-                      </div>
-                      <div className="text-[11px] text-slate-400 font-medium -mt-0.5 text-right">
-                        {weatherInfo.current?.temperature_f ?? Math.round(((weatherInfo.temp || 31) * 9) / 5 + 32)}°F
                       </div>
                     </div>
                   </div>

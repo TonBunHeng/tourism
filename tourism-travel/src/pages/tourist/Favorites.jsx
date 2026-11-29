@@ -157,14 +157,6 @@ export default function Favorites() {
           icon={Heart}
           title="No saved places yet"
           description="Browse destinations across Cambodia and tap the heart icon to save places to your wishlist."
-          action={
-            <Link
-              to="/destinations"
-              className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold shadow-sm"
-            >
-              Browse Destinations
-            </Link>
-          }
         />
       ) : (
         <div className="space-y-8">
