@@ -18,6 +18,7 @@ const Sidebar = {
   ratingsReviews: "ការវាយតម្លៃ និងការពិនិត្យ",
   favorites: "ចំណូលចិត្ត",
   notifications: "ការជូនដំណឹង",
+  helpSupport: "មជ្ឈមណ្ឌលជំនួយ និងការគាំទ្រ",
   administration: "រដ្ឋបាលប្រព័ន្ធ",
   users: "អ្នកប្រើប្រាស់",
   userTracking: "តាមដានអ្នកប្រើប្រាស់",

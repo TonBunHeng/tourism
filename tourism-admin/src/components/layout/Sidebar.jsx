@@ -7,7 +7,7 @@ import {
   Star, Heart, Trash2, Settings, LogOut,
   Users, User, X, FileText, ShieldCheck, Bell, Globe, Building2,
   CalendarCheck, Sparkles, UserCheck, ChevronDown, Compass, Activity,
-  CreditCard, DollarSign, ArrowUpRight, RotateCcw, Percent
+  CreditCard, DollarSign, ArrowUpRight, RotateCcw, Percent, LifeBuoy
 } from "lucide-react";
 import LogoutAlert from './LogoutAlert';
 import { isFullAdminRole, normalizeRole } from '../../services/authService';
@@ -82,6 +82,7 @@ const NAV_SECTIONS = [
         ],
       },
       { name: 'Notifications', key: 'sidebar.notifications', icon: Bell, path: '/notifications' },
+      { name: 'Help Center & Support', key: 'sidebar.helpSupport', icon: LifeBuoy, path: '/support', requires: 'privileged' },
     ],
   },
   {

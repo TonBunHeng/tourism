@@ -7,6 +7,14 @@ import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
+const DEFAULT_CATEGORY_COLOR = '#002D62';
+
+function resolveCategoryColor(color) {
+  return typeof color === 'string' && /^#[0-9A-Fa-f]{3,8}$/.test(color.trim())
+    ? color.trim()
+    : DEFAULT_CATEGORY_COLOR;
+}
+
 export default function Categories() {
   const [categories, setCategories] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -77,53 +85,77 @@ export default function Categories() {
       ) : (
         <div className="space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {paginatedCategories.map((c) => (
-              <Link
-                key={c.id}
-                to={`/destinations?category_id=${encodeURIComponent(c.id)}`}
-                className="group rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-2xl transition-all duration-300 overflow-hidden flex flex-col justify-between"
-              >
-                <div>
-                  <div className="relative h-52 w-full overflow-hidden bg-slate-100 dark:bg-zinc-800">
-                    {c.image || c.image_url ? (
-                      <img
-                        src={c.image || c.image_url}
-                        alt={c.name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-gradient-to-br from-[#002D62]/10 to-indigo-500/10">
-                        <Tags size={36} className="text-[#002D62] dark:text-blue-400" />
+            {paginatedCategories.map((c) => {
+              const themeColor = resolveCategoryColor(c.color);
+              return (
+                <Link
+                  key={c.id}
+                  to={`/destinations?category_id=${encodeURIComponent(c.id)}`}
+                  className="group rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-2xl transition-all duration-300 overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="h-1.5 w-full" style={{ backgroundColor: themeColor }} />
+                    <div className="relative h-52 w-full overflow-hidden bg-slate-100 dark:bg-zinc-800">
+                      {c.image || c.image_url ? (
+                        <img
+                          src={c.image || c.image_url}
+                          alt={c.name}
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div
+                          className="w-full h-full flex flex-col items-center justify-center"
+                          style={{
+                            background: `linear-gradient(135deg, ${themeColor}2E 0%, ${themeColor}12 100%)`,
+                          }}
+                        >
+                          <div
+                            className="w-14 h-14 rounded-xl flex items-center justify-center text-white shadow-md group-hover:scale-110 transition-transform duration-300"
+                            style={{ backgroundColor: themeColor }}
+                          >
+                            <Tags size={28} />
+                          </div>
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+
+                      <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md text-slate-800 dark:text-zinc-100 font-bold text-[11px] shadow-sm inline-flex items-center gap-1.5">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: themeColor }}
+                        />
+                        <span>{c.places_count ?? 0} Places</span>
                       </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                    
-                    <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md text-[#002D62] dark:text-blue-400 font-bold text-[11px] shadow-sm">
-                      {c.places_count ?? 0} Places
+
+                      <div className="absolute bottom-3 left-3 right-3">
+                        <h3 className="font-extrabold text-white text-base leading-tight drop-shadow-sm">
+                          {c.name}
+                        </h3>
+                      </div>
                     </div>
 
-                    <div className="absolute bottom-3 left-3 right-3">
-                      <h3 className="font-extrabold text-white text-base leading-tight drop-shadow-sm">
-                        {c.name}
-                      </h3>
+                    <div className="p-6">
+                      <p className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-3 leading-relaxed">
+                        {c.description || 'No description recorded in database.'}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="p-6">
-                    <p className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-3 leading-relaxed">
-                      {c.description || 'No description recorded in database.'}
-                    </p>
+                  <div className="px-6 py-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300 font-medium">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: themeColor }}
+                      />
+                      <span>Explore Category</span>
+                    </span>
+                    <span className="px-4 py-2 rounded-md bg-[#002D62] group-hover:bg-[#001f44] text-white font-bold transition shadow-xs text-xs">
+                      View Places
+                    </span>
                   </div>
-                </div>
-
-                <div className="px-6 py-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-medium">Explore Category</span>
-                  <span className="px-4 py-2 rounded-md bg-[#002D62] group-hover:bg-[#001f44] text-white font-bold transition shadow-xs text-xs">
-                    View Places
-                  </span>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
 
           {/* Pagination */}

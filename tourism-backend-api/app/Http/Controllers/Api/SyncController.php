@@ -120,6 +120,10 @@ class SyncController extends Controller
                 $this->tableStamp('business_members'),
             ])),
             'settings' => $this->tableStamp('system_settings', 'updated_at'),
+            'support' => implode('|', array_filter([
+                $this->tableStamp('support_items'),
+                $this->tableStamp('support_inquiries'),
+            ])),
         ];
 
         // Authenticated user-scoped stamps

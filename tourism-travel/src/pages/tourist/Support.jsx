@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Search, 
   PhoneCall, 
@@ -14,11 +14,46 @@ import {
   ChevronUp, 
   Headphones,
   X,
-  Film
+  Film,
+  Info
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
 import { CircularSpinner } from '../../components/common/LoadingSpinner';
+import useRealtimeSync from '../../hooks/useRealtimeSync';
+
+const DEFAULT_ABOUT_DATA = [
+  {
+    id: 'about-1',
+    title: 'About AngkorVerse Help Center',
+    subtitle: 'Ministry of Tourism Digital Desk',
+    category: 'About Support',
+    description: 'AngkorVerse Help Center connects international and domestic travelers with verified Cambodian heritage information, licensed tour guides, official ticketing rules, and 24/7 rapid-response emergency contacts.',
+    tag: 'Official Platform',
+    hours: '24/7 Online Support',
+    location: 'Phnom Penh & Siem Reap'
+  },
+  {
+    id: 'about-2',
+    title: 'Ministry Verified Safety Standards',
+    subtitle: 'Safe & Sustainable Travel',
+    category: 'About Support',
+    description: 'All featured guides, accommodations, and local tour operators adhere to official hospitality standards. For dispute mediation, lost passport reporting, or medical dispatch, contact the Tourist Police or inquiry desk.',
+    tag: 'Safety Guarantee',
+    hours: 'Mon - Sun: 07:00 - 20:00',
+    location: 'All 25 Provinces'
+  },
+  {
+    id: 'about-3',
+    title: 'Siem Reap Visitor Information Center',
+    subtitle: 'On-Ground Traveler Assistance',
+    category: 'Visitor Centers',
+    description: 'Need in-person itinerary advice, Angkor Archaeological Park map guidance, or accredited guide matching? Visit our Siem Reap reception office near the Old Market and Royal Residence precinct.',
+    tag: 'Visitor Center',
+    hours: 'Daily: 07:00 - 18:00',
+    location: 'Mondul 3, Sangkat Slor Kram, Siem Reap'
+  }
+];
 
 const FAQS_DATA = [
   {
@@ -68,8 +103,9 @@ const FAQS_DATA = [
 export default function Support() {
   const { showSuccess, showError } = useAlert();
 
-  // Settings & Contacts from Database/API
+  // Settings & Dynamic Support Content from Database/API
   const [settings, setSettings] = useState(null);
+  const [supportData, setSupportData] = useState(null);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -98,6 +134,17 @@ export default function Support() {
     }
   });
   const videoPlayerRef = useRef(null);
+
+  const refreshSupportContent = useCallback(async () => {
+    try {
+      const res = await travelService.getSupportContent();
+      if (res?.success && res.data) setSupportData(res.data);
+    } catch (err) {
+      console.error('Failed to refresh dynamic support content:', err);
+    }
+  }, []);
+
+  useRealtimeSync(refreshSupportContent, 0, ['support_updated']);
 
   useEffect(() => {
     const handleLangEvent = (e) => {
@@ -132,16 +179,24 @@ export default function Support() {
   };
 
   useEffect(() => {
+    let active = true;
+
     travelService.getSettings()
       .then((res) => {
-        if (res?.success) {
+        if (active && res?.success) {
           setSettings(res.data);
         }
       })
       .catch((err) => {
         console.error('Failed to load system settings from backend:', err);
       });
-  }, []);
+
+    refreshSupportContent();
+
+    return () => {
+      active = false;
+    };
+  }, [refreshSupportContent]);
 
   const handleCopyNumber = (num, key) => {
     navigator.clipboard.writeText(num);
@@ -191,8 +246,8 @@ export default function Support() {
     }
   };
 
-  // Hotline Cards Data
-  const emergencyHotlines = [
+  // Fallback Hotline Cards Data
+  const fallbackHotlines = [
     {
       id: 'police',
       badge: '24/7 Rapid Response',
@@ -234,32 +289,105 @@ export default function Support() {
     }
   ];
 
+  const aboutItems = supportData
+    ? (supportData.about || []).map((item) => ({
+        id: item.id,
+        title: item.title,
+        subtitle: item.subtitle || 'Help Center Information',
+        category: item.category || 'About Support',
+        description: item.content || '',
+        tag: item.tag || 'Official Info',
+        hours: item.hours || '24/7 Support',
+        location: item.location || 'Cambodia',
+        image: item.image_url || '',
+      }))
+    : DEFAULT_ABOUT_DATA;
+
+  const emergencyHotlines = supportData
+    ? (supportData.hotlines || []).map((item) => ({
+        id: item.id,
+        badge: item.tag || '24/7 Hotline',
+        image: item.image_url || 'https://images.unsplash.com/photo-1544644181-1484b3fdfc62?q=80&w=800',
+        title: item.title,
+        subtitle: item.subtitle || 'Official Emergency Desk',
+        dialNumber: item.dial_number || item.full_number || '117',
+        fullNumber: item.full_number || item.dial_number || '117',
+        category: item.category || 'Emergency',
+        description: item.content || '',
+        hours: item.hours || '24/7 Nationwide',
+        location: item.location || 'All 25 Provinces',
+      }))
+    : fallbackHotlines;
+
+  const faqsList = supportData
+    ? (supportData.faqs || []).map((item) => ({
+        id: item.id,
+        category: item.category || 'General',
+        q: item.title,
+        a: item.content,
+        tag: item.tag || item.category || 'FAQ',
+      }))
+    : FAQS_DATA;
+
+  const dynamicCategories = Array.from(
+    new Set([
+      'About Support',
+      'Visitor Centers',
+      'Emergency',
+      'Passes & Tickets',
+      'Culture & Customs',
+      'Currency & Payments',
+      'Safety & Guides',
+      ...aboutItems.map((i) => i.category),
+      ...emergencyHotlines.map((i) => i.category),
+      ...faqsList.map((i) => i.category),
+    ].filter(Boolean))
+  );
+
   // Filtering Logic
+  const queryLower = search.toLowerCase();
+
+  const filteredAbout = aboutItems.filter((item) => {
+    const matchesSearch =
+      item.title.toLowerCase().includes(queryLower) ||
+      item.description.toLowerCase().includes(queryLower) ||
+      (item.subtitle || '').toLowerCase().includes(queryLower) ||
+      (item.tag || '').toLowerCase().includes(queryLower);
+    const matchesCat = selectedCategory === 'All' || selectedCategory === item.category;
+    return matchesSearch && matchesCat;
+  });
+
   const filteredHotlines = emergencyHotlines.filter((item) => {
-    const matchesSearch = 
-      item.title.toLowerCase().includes(search.toLowerCase()) ||
-      item.description.toLowerCase().includes(search.toLowerCase()) ||
-      item.dialNumber.includes(search) ||
-      item.fullNumber.includes(search);
+    const matchesSearch =
+      item.title.toLowerCase().includes(queryLower) ||
+      item.description.toLowerCase().includes(queryLower) ||
+      String(item.dialNumber).includes(search) ||
+      String(item.fullNumber).includes(search);
     const matchesCat = selectedCategory === 'All' || selectedCategory === item.category;
     return matchesSearch && matchesCat;
   });
 
-  const filteredFaqs = FAQS_DATA.filter((item) => {
-    const matchesSearch = 
-      item.q.toLowerCase().includes(search.toLowerCase()) ||
-      item.a.toLowerCase().includes(search.toLowerCase()) ||
-      item.tag.toLowerCase().includes(search.toLowerCase());
+  const filteredFaqs = faqsList.filter((item) => {
+    const matchesSearch =
+      item.q.toLowerCase().includes(queryLower) ||
+      item.a.toLowerCase().includes(queryLower) ||
+      (item.tag || '').toLowerCase().includes(queryLower);
     const matchesCat = selectedCategory === 'All' || selectedCategory === item.category;
     return matchesSearch && matchesCat;
   });
 
+  const showAbout = (selectedSection === 'All' || selectedSection === 'about') && filteredAbout.length > 0;
   const showHotlines = selectedSection === 'All' || selectedSection === 'hotlines';
   const showFaqs = selectedSection === 'All' || selectedSection === 'faqs';
   const showInquiry = selectedSection === 'All' || selectedSection === 'inquiry';
   const showDemo = selectedSection === 'All' || selectedSection === 'demo';
 
-  const totalCount = (showHotlines ? filteredHotlines.length : 0) + (showFaqs ? filteredFaqs.length : 0) + (showInquiry ? 1 : 0) + (showDemo ? 1 : 0);
+  const totalCount =
+    (showAbout ? filteredAbout.length : 0) +
+    (showHotlines ? filteredHotlines.length : 0) +
+    (showFaqs ? filteredFaqs.length : 0) +
+    (showInquiry ? 1 : 0) +
+    (showDemo ? 1 : 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -308,11 +436,9 @@ export default function Support() {
               className="w-full pl-3.5 pr-9 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62] appearance-none cursor-pointer transition-colors"
             >
               <option value="All">All Support Categories</option>
-              <option value="Emergency">Emergency & Police Hotlines</option>
-              <option value="Passes & Tickets">Angkor Passes & Tickets</option>
-              <option value="Culture & Customs">Temple Etiquette & Dress Code</option>
-              <option value="Currency & Payments">Currency & Payments</option>
-              <option value="Safety & Guides">Licensed Guides & Safety</option>
+              {dynamicCategories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
             </select>
             <ChevronDown size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
@@ -324,6 +450,7 @@ export default function Support() {
               className="w-full pl-3.5 pr-9 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62] appearance-none cursor-pointer transition-colors"
             >
               <option value="All">All Resources</option>
+              <option value="about">About Support & Visitor Centers</option>
               <option value="hotlines">Emergency Hotlines (24/7)</option>
               <option value="faqs">Knowledge Base (FAQs)</option>
               <option value="inquiry">Direct Ministry Inquiry</option>
@@ -343,6 +470,74 @@ export default function Support() {
           </div>
         </div>
       </div>
+
+      {/* SECTION 0: About Help Center & Support */}
+      {showAbout && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <Info size={20} className="text-[#002D62] dark:text-blue-400" />
+                <span>About Help Center &amp; Visitor Services</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Official platform guidance, visitor assistance centers, and service standards across Cambodia.
+              </p>
+            </div>
+            <span className="text-xs text-slate-500 font-medium">
+              {filteredAbout.length} overview cards
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {filteredAbout.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden flex flex-col justify-between p-5 space-y-4"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-[#002D62] dark:text-blue-300 text-[11px] font-semibold">
+                      {item.tag || item.category}
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-400 dark:text-zinc-500">
+                      {item.category}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white leading-snug">
+                    {item.title}
+                  </h3>
+                  {item.subtitle && (
+                    <div className="text-xs font-semibold text-[#002D62] dark:text-blue-400">
+                      {item.subtitle}
+                    </div>
+                  )}
+                  <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+
+                {(item.hours || item.location) && (
+                  <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-zinc-400">
+                    {item.hours && (
+                      <span className="flex items-center gap-1">
+                        <Clock size={12} className="text-[#002D62] dark:text-blue-400" />
+                        <span>{item.hours}</span>
+                      </span>
+                    )}
+                    {item.location && (
+                      <span className="flex items-center gap-1">
+                        <MapPin size={12} className="text-rose-500" />
+                        <span>{item.location}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* SECTION 1: 24/7 Emergency Hotlines (Styled like Tour Cards in screenshot) */}
       {showHotlines && (

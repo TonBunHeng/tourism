@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\Travel;
 
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
+use App\Models\SupportInquiry;
+use App\Models\SupportItem;
 use App\Models\User;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -22,11 +24,24 @@ class TravelContactController extends Controller
             'name' => 'required|string|max:100',
             'email' => 'required|email|max:150',
             'phone' => 'nullable|string|max:30',
-            'subject' => 'nullable|string|max:100',
+            'subject' => 'nullable|string|max:150',
             'message' => 'required|string|min:5|max:2000',
         ]);
 
-        $ticketCode = 'INQ-' . strtoupper(substr(md5(uniqid()), 0, 8));
+        $ticketCode = 'INQ-' . strtoupper(substr(md5(uniqid('', true)), 0, 8));
+        $authUser = auth('sanctum')->user() ?? $request->user();
+
+        SupportItem::ensureTablesExist();
+        $inquiry = SupportInquiry::create([
+            'ticket_code' => $ticketCode,
+            'user_id' => $authUser?->id,
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'subject' => $validated['subject'] ?? 'Tourist Support Inquiry',
+            'message' => $validated['message'],
+            'status' => SupportInquiry::STATUS_OPEN,
+        ]);
 
         // Notify Admins
         $adminUsers = User::whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN])->get();
@@ -37,9 +52,10 @@ class TravelContactController extends Controller
                 'category' => 'General Inquiry',
                 'title' => "Support Inquiry: {$validated['name']} ({$ticketCode})",
                 'description' => "Subject: " . ($validated['subject'] ?: 'General') . " - " . substr($validated['message'], 0, 120),
-                'link' => '/notifications',
+                'link' => '/support',
                 'data' => [
                     'ticket_code' => $ticketCode,
+                    'inquiry_id' => $inquiry?->id,
                     'sender_name' => $validated['name'],
                     'sender_email' => $validated['email'],
                     'sender_phone' => $validated['phone'] ?? null,
@@ -48,9 +64,11 @@ class TravelContactController extends Controller
         }
 
         return $this->successResponse([
+            'id' => $inquiry?->id,
             'ticket_code' => $ticketCode,
             'name' => $validated['name'],
             'email' => $validated['email'],
+            'status' => $inquiry?->status ?? SupportInquiry::STATUS_OPEN,
             'message' => 'Thank you for contacting AngkorVerses. Your message has been received by our support team.',
         ], 'Your inquiry has been submitted successfully.');
     }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\AdminCommissionController;
 use App\Http\Controllers\Api\Admin\AdminPaymentController;
 use App\Http\Controllers\Api\Admin\AdminPayoutController;
 use App\Http\Controllers\Api\Admin\AdminRefundController;
+use App\Http\Controllers\Api\Admin\AdminSupportController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Business\BusinessBookingController;
 use App\Http\Controllers\Api\Business\BusinessFinanceController;
@@ -47,6 +48,7 @@ use App\Http\Controllers\Api\Travel\TravelPlaceController;
 use App\Http\Controllers\Api\Travel\TravelProvinceController;
 use App\Http\Controllers\Api\Travel\TravelReviewController;
 use App\Http\Controllers\Api\Travel\TravelSettingController;
+use App\Http\Controllers\Api\Travel\TravelSupportController;
 use App\Http\Controllers\Api\Travel\TravelTourController;
 use App\Http\Controllers\Api\Travel\TravelTripController;
 use App\Http\Controllers\Api\UploadController;
@@ -245,8 +247,9 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         Route::get('/tours', [TravelTourController::class, 'index']);
         Route::get('/tours/{id}', [TravelTourController::class, 'show']);
 
-        // Safe System Settings
+        // Safe System Settings & Help Center Content
         Route::get('/settings', [TravelSettingController::class, 'index']);
+        Route::get('/support', [TravelSupportController::class, 'index']);
 
         // Low-cost AI / Utility Read Endpoints
         Route::get('/ai/weather', [TravelAiChatController::class, 'weather']);
@@ -693,6 +696,18 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::put('/guides/{id}', [AdminGuideController::class, 'update']);
         Route::delete('/guides/{id}', [AdminGuideController::class, 'destroy']);
 
+        // Help Center & Support Management (About, FAQs, Hotlines & Traveler Inquiries)
+        Route::prefix('support')->group(function () {
+            Route::get('/items', [AdminSupportController::class, 'index']);
+            Route::post('/items', [AdminSupportController::class, 'store']);
+            Route::get('/items/{id}', [AdminSupportController::class, 'show']);
+            Route::put('/items/{id}', [AdminSupportController::class, 'update']);
+            Route::delete('/items/{id}', [AdminSupportController::class, 'destroy']);
+            Route::get('/inquiries', [AdminSupportController::class, 'inquiries']);
+            Route::put('/inquiries/{id}', [AdminSupportController::class, 'updateInquiry']);
+            Route::delete('/inquiries/{id}', [AdminSupportController::class, 'destroyInquiry']);
+        });
+
         // Admin explicit alias (/api/admin/*)
         Route::prefix('admin')->group(function () {
             Route::get('/businesses', [AdminBusinessController::class, 'index']);
@@ -733,6 +748,17 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
             Route::get('/commissions', [AdminCommissionController::class, 'index']);
             Route::post('/commissions', [AdminCommissionController::class, 'store']);
             Route::put('/commissions/{id}', [AdminCommissionController::class, 'update']);
+
+            Route::prefix('support')->group(function () {
+                Route::get('/items', [AdminSupportController::class, 'index']);
+                Route::post('/items', [AdminSupportController::class, 'store']);
+                Route::get('/items/{id}', [AdminSupportController::class, 'show']);
+                Route::put('/items/{id}', [AdminSupportController::class, 'update']);
+                Route::delete('/items/{id}', [AdminSupportController::class, 'destroy']);
+                Route::get('/inquiries', [AdminSupportController::class, 'inquiries']);
+                Route::put('/inquiries/{id}', [AdminSupportController::class, 'updateInquiry']);
+                Route::delete('/inquiries/{id}', [AdminSupportController::class, 'destroyInquiry']);
+            });
         });
 
         // User Management & Activity Tracking (Strictly Admin / Super Admin)

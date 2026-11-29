@@ -25,6 +25,7 @@ const STAMP_TO_EVENTS = {
   security_alerts: ['security_updated'],
   audit_logs: ['tracking_updated'],
   settings: ['settings_updated'],
+  support: ['support_updated'],
   notifications: ['notification_received'],
   achievements: ['achievement_updated'],
 };
@@ -65,6 +66,7 @@ function inferEventsFromUrl(url = '') {
   if (path.includes('security') || path.includes('block')) events.add('security_updated');
   if (path.includes('tracking') || path.includes('audit')) events.add('tracking_updated');
   if (path.includes('setting')) events.add('settings_updated');
+  if (path.includes('support')) events.add('support_updated');
   if (path.includes('notification')) events.add('notification_received');
 
   return Array.from(events);

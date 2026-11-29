@@ -13,6 +13,7 @@ class TravelCategoryResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'icon' => $this->icon,
+            'color' => $this->color,
             'description' => $this->description,
             'status' => $this->status,
             'places_count' => $this->whenCounted('places'),

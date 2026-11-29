@@ -31,7 +31,8 @@ class DatabaseSeeder extends Seeder
         $this->call(TourSeeder::class);
         $this->call(BookingSeeder::class);
 
-        // 5. Default System Settings
+        // 5. Default System Settings & Help Center Content
         $this->call(SystemSettingSeeder::class);
+        $this->call(SupportSeeder::class);
     }
 }

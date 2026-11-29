@@ -18,6 +18,7 @@ const Sidebar = {
   ratingsReviews: "Ratings & Reviews",
   favorites: "Favorites",
   notifications: "Notifications",
+  helpSupport: "Help Center & Support",
   administration: "Administration",
   users: "Users",
   userTracking: "Users Tracking",

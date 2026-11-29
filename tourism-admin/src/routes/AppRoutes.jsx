@@ -40,6 +40,7 @@ import Payments from '../pages/payments/Payments';
 import Payouts from '../pages/payouts/Payouts';
 import Refunds from '../pages/refunds/Refunds';
 import Commissions from '../pages/commissions/Commissions';
+import HelpSupport from '../pages/support/HelpSupport';
 
 import { SearchProvider } from '../context/SearchContext';
 
@@ -100,6 +101,7 @@ const AppRoutes = () => {
               <Route path="/payouts" element={<Payouts />} />
               <Route path="/refunds" element={<Refunds />} />
               <Route path="/commissions" element={<Commissions />} />
+              <Route path="/support" element={<HelpSupport />} />
             </Route>
 
             {/* Restricted Pages: Super Admin Only */}

@@ -282,6 +282,11 @@ export const travelService = {
     return await api.get('/settings');
   },
 
+  // Help Center & Support Content (About, Hotlines, FAQs)
+  async getSupportContent(params = {}) {
+    return await api.get('/support', { params });
+  },
+
   // Support / Inquiries
   async sendContact(data) {
     return await api.post('/contact', data);

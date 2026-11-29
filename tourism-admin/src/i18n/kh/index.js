@@ -25,6 +25,7 @@ import Deletion from './Deletion.js';
 import Reports from './Reports.js';
 import Profile from './Profile.js';
 import Settings from './Settings.js';
+import Support from './Support.js';
 
 const kh = {
   common: Common,
@@ -54,6 +55,7 @@ const kh = {
   reports: Reports,
   profile: Profile,
   settings: Settings,
+  support: Support,
 };
 
 export default kh;

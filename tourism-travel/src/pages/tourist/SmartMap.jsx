@@ -27,6 +27,7 @@ import {
   Info,
   ChevronDown,
   Clock,
+  RotateCcw,
 } from 'lucide-react';
 import SmartMapCanvas from '../../components/map/SmartMapCanvas';
 import LoadingSpinner, { CircularSpinner } from '../../components/common/LoadingSpinner';
@@ -113,6 +114,8 @@ const AI_RECOMMENDATION_POOL = [
 ];
 
 const RECENT_STORAGE_KEY = 'smart_map_recent_places';
+const RECENT_BACKUP_STORAGE_KEY = 'smart_map_recent_places_backup';
+const RECENT_RESTORE_WINDOW_MS = 60 * 1000;
 
 function loadRecentPlaces() {
   try {
@@ -127,6 +130,34 @@ function loadRecentPlaces() {
 function saveRecentPlaces(list) {
   try {
     localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadClearedBackup() {
+  try {
+    const raw = localStorage.getItem(RECENT_BACKUP_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) return null;
+    if (typeof parsed.expiresAt !== 'number' || parsed.expiresAt <= Date.now()) {
+      localStorage.removeItem(RECENT_BACKUP_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveClearedBackup(backup) {
+  try {
+    if (!backup) {
+      localStorage.removeItem(RECENT_BACKUP_STORAGE_KEY);
+    } else {
+      localStorage.setItem(RECENT_BACKUP_STORAGE_KEY, JSON.stringify(backup));
+    }
   } catch {
     // Ignore storage errors
   }
@@ -185,6 +216,28 @@ export default function SmartMap() {
 
   // Recent viewed / navigated places
   const [recentPlaces, setRecentPlaces] = useState(() => loadRecentPlaces());
+  const [clearedBackup, setClearedBackup] = useState(() => loadClearedBackup());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!clearedBackup) return undefined;
+    const interval = window.setInterval(() => {
+      const current = Date.now();
+      if (current >= clearedBackup.expiresAt) {
+        setClearedBackup(null);
+        saveClearedBackup(null);
+        window.clearInterval(interval);
+      } else {
+        setNowMs(current);
+      }
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [clearedBackup]);
+
+  const restoreSecondsLeft =
+    clearedBackup && clearedBackup.expiresAt > nowMs
+      ? Math.max(1, Math.ceil((clearedBackup.expiresAt - nowMs) / 1000))
+      : 0;
 
   const recordRecentPlace = useCallback((place, actionType = 'viewed') => {
     if (!place || !place.id) return;
@@ -362,13 +415,40 @@ export default function SmartMap() {
       setNavigationTarget(place);
       setMobileView('map');
       recordRecentPlace(place, 'navigated');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [recordRecentPlace]
   );
 
   const handleClearRecent = () => {
+    if (recentPlaces.length === 0) return;
+    const now = Date.now();
+    const backup = {
+      items: recentPlaces,
+      expiresAt: now + RECENT_RESTORE_WINDOW_MS,
+    };
+    setNowMs(now);
+    setClearedBackup(backup);
+    saveClearedBackup(backup);
     setRecentPlaces([]);
     saveRecentPlaces([]);
+  };
+
+  const handleRestoreRecent = () => {
+    if (!clearedBackup || clearedBackup.expiresAt <= Date.now()) {
+      setClearedBackup(null);
+      saveClearedBackup(null);
+      return;
+    }
+    setRecentPlaces((prev) => {
+      const existingIds = new Set(prev.map((item) => item.id));
+      const restored = clearedBackup.items.filter((item) => !existingIds.has(item.id));
+      const next = [...prev, ...restored].slice(0, 6);
+      saveRecentPlaces(next);
+      return next;
+    });
+    setClearedBackup(null);
+    saveClearedBackup(null);
   };
 
   const handleClearNavigation = () => {
@@ -1259,22 +1339,43 @@ export default function SmartMap() {
             </h2>
           </div>
 
-          {recentPlaces.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearRecent}
-              className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
-            >
-              <X size={13} />
-              <span>Clear Recent</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {restoreSecondsLeft > 0 && (
+              <button
+                type="button"
+                onClick={handleRestoreRecent}
+                className="py-2 px-3 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-[#002D62] dark:text-blue-400 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <RotateCcw size={13} />
+                <span>Restore ({restoreSecondsLeft}s)</span>
+              </button>
+            )}
+
+            {recentPlaces.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearRecent}
+                className="py-2 px-3 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <X size={13} />
+                <span>Clear Recent</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {recentPlaces.length === 0 ? (
           <div className="p-6 rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs text-center">
             <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              No recent places yet. Tap any location on the map or click <strong>Go</strong> in Nearby Places to save it here.
+              {restoreSecondsLeft > 0 ? (
+                <>
+                  Recent places cleared. You can restore them within <strong>{restoreSecondsLeft}s</strong> using the <strong>Restore</strong> button above.
+                </>
+              ) : (
+                <>
+                  No recent places yet. Tap any location on the map or click <strong>Go</strong> in Nearby Places to save it here.
+                </>
+              )}
             </p>
           </div>
         ) : (

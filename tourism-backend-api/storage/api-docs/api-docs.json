@@ -495,6 +495,105 @@
                 ]
             }
         },
+        "/admin/commissions": {
+            "get": {
+                "tags": [
+                    "Admin / Commissions"
+                ],
+                "summary": "GET api/admin/commissions (AdminCommissionController index)",
+                "operationId": "get_admin_commissions",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin / Commissions"
+                ],
+                "summary": "POST api/admin/commissions (AdminCommissionController store)",
+                "operationId": "post_admin_commissions",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/commissions/{id}": {
+            "put": {
+                "tags": [
+                    "Admin / Commissions"
+                ],
+                "summary": "PUT api/admin/commissions/{id} (AdminCommissionController update)",
+                "operationId": "put_admin_commissions_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/financial-overview": {
+            "get": {
+                "tags": [
+                    "Admin / Financial-overview"
+                ],
+                "summary": "GET api/admin/financial-overview (AdminPaymentController financialOverview)",
+                "operationId": "get_admin_financial_overview",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/admin/guides": {
             "get": {
                 "tags": [
@@ -606,6 +705,424 @@
                 ],
                 "summary": "DELETE api/admin/guides/{id} (AdminGuideController destroy)",
                 "operationId": "delete_admin_guides_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/payments": {
+            "get": {
+                "tags": [
+                    "Admin / Payments"
+                ],
+                "summary": "GET api/admin/payments (AdminPaymentController index)",
+                "operationId": "get_admin_payments",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/payouts": {
+            "get": {
+                "tags": [
+                    "Admin / Payouts"
+                ],
+                "summary": "GET api/admin/payouts (AdminPayoutController index)",
+                "operationId": "get_admin_payouts",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/payouts/{id}/approve": {
+            "post": {
+                "tags": [
+                    "Admin / Payouts"
+                ],
+                "summary": "POST api/admin/payouts/{id}/approve (AdminPayoutController approve)",
+                "operationId": "post_admin_payouts_id_approve",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/payouts/{id}/reject": {
+            "post": {
+                "tags": [
+                    "Admin / Payouts"
+                ],
+                "summary": "POST api/admin/payouts/{id}/reject (AdminPayoutController reject)",
+                "operationId": "post_admin_payouts_id_reject",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/refunds": {
+            "get": {
+                "tags": [
+                    "Admin / Refunds"
+                ],
+                "summary": "GET api/admin/refunds (AdminRefundController index)",
+                "operationId": "get_admin_refunds",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/refunds/{id}/approve": {
+            "post": {
+                "tags": [
+                    "Admin / Refunds"
+                ],
+                "summary": "POST api/admin/refunds/{id}/approve (AdminRefundController approve)",
+                "operationId": "post_admin_refunds_id_approve",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/refunds/{id}/reject": {
+            "post": {
+                "tags": [
+                    "Admin / Refunds"
+                ],
+                "summary": "POST api/admin/refunds/{id}/reject (AdminRefundController reject)",
+                "operationId": "post_admin_refunds_id_reject",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/support/inquiries": {
+            "get": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "GET api/admin/support/inquiries (AdminSupportController inquiries)",
+                "operationId": "get_admin_support_inquiries",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/support/inquiries/{id}": {
+            "put": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "PUT api/admin/support/inquiries/{id} (AdminSupportController updateInquiry)",
+                "operationId": "put_admin_support_inquiries_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "DELETE api/admin/support/inquiries/{id} (AdminSupportController destroyInquiry)",
+                "operationId": "delete_admin_support_inquiries_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/support/items": {
+            "get": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "GET api/admin/support/items (AdminSupportController index)",
+                "operationId": "get_admin_support_items",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "POST api/admin/support/items (AdminSupportController store)",
+                "operationId": "post_admin_support_items",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/admin/support/items/{id}": {
+            "get": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "GET api/admin/support/items/{id} (AdminSupportController show)",
+                "operationId": "get_admin_support_items_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "PUT api/admin/support/items/{id} (AdminSupportController update)",
+                "operationId": "put_admin_support_items_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Admin / Support"
+                ],
+                "summary": "DELETE api/admin/support/items/{id} (AdminSupportController destroy)",
+                "operationId": "delete_admin_support_items_id",
                 "parameters": [
                     {
                         "name": "id",
@@ -967,6 +1484,24 @@
                 }
             }
         },
+        "/auth/login-status": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "GET api/auth/login-status (AuthController loginStatus)",
+                "operationId": "get_auth_login_status",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
         "/auth/logout": {
             "post": {
                 "tags": [
@@ -1075,6 +1610,61 @@
                         "description": "Error response"
                     }
                 }
+            }
+        },
+        "/auth/sessions": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "GET api/auth/sessions (AuthController sessions)",
+                "operationId": "get_auth_sessions",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/auth/sessions/{id}": {
+            "delete": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "DELETE api/auth/sessions/{id} (AuthController revokeSession)",
+                "operationId": "delete_auth_sessions_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
         "/bookings": {
@@ -1270,6 +1860,29 @@
                 ]
             }
         },
+        "/business/bookings/verify-qr": {
+            "post": {
+                "tags": [
+                    "Business / Bookings"
+                ],
+                "summary": "POST api/business/bookings/verify-qr (BusinessBookingController verifyQr)",
+                "operationId": "post_business_bookings_verify_qr",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/business/bookings/{id}": {
             "get": {
                 "tags": [
@@ -1277,6 +1890,38 @@
                 ],
                 "summary": "GET api/business/bookings/{id} (BusinessBookingController show)",
                 "operationId": "get_business_bookings_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/business/bookings/{id}/assign": {
+            "post": {
+                "tags": [
+                    "Business / Bookings"
+                ],
+                "summary": "POST api/business/bookings/{id}/assign (BusinessBookingController assign)",
+                "operationId": "post_business_bookings_id_assign",
                 "parameters": [
                     {
                         "name": "id",
@@ -1401,6 +2046,70 @@
                 ],
                 "summary": "PUT api/business/bookings/{id}/confirm (BusinessBookingController confirm)",
                 "operationId": "put_business_bookings_id_confirm",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/business/bookings/{id}/operational-status": {
+            "put": {
+                "tags": [
+                    "Business / Bookings"
+                ],
+                "summary": "PUT api/business/bookings/{id}/operational-status (BusinessBookingController updateOperationalStatus)",
+                "operationId": "put_business_bookings_id_operational_status",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/business/bookings/{id}/refund-review": {
+            "post": {
+                "tags": [
+                    "Business / Bookings"
+                ],
+                "summary": "POST api/business/bookings/{id}/refund-review (BusinessBookingController reviewRefund)",
+                "operationId": "post_business_bookings_id_refund_review",
                 "parameters": [
                     {
                         "name": "id",
@@ -2392,6 +3101,73 @@
                 ]
             }
         },
+        "/business/finances": {
+            "get": {
+                "tags": [
+                    "Business / Finances"
+                ],
+                "summary": "GET api/business/finances (BusinessFinanceController overview)",
+                "operationId": "get_business_finances",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/business/payouts": {
+            "get": {
+                "tags": [
+                    "Business / Payouts"
+                ],
+                "summary": "GET api/business/payouts (BusinessFinanceController payouts)",
+                "operationId": "get_business_payouts",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Business / Payouts"
+                ],
+                "summary": "POST api/business/payouts (BusinessFinanceController requestPayout)",
+                "operationId": "post_business_payouts",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/business/profile": {
             "get": {
                 "tags": [
@@ -2445,6 +3221,135 @@
                 ],
                 "summary": "GET api/business/reports/export (BusinessReportController export)",
                 "operationId": "get_business_reports_export",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/business/staff": {
+            "get": {
+                "tags": [
+                    "Business / Staff"
+                ],
+                "summary": "GET api/business/staff (BusinessStaffController index)",
+                "operationId": "get_business_staff",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Business / Staff"
+                ],
+                "summary": "POST api/business/staff (BusinessStaffController store)",
+                "operationId": "post_business_staff",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/business/staff/{id}": {
+            "put": {
+                "tags": [
+                    "Business / Staff"
+                ],
+                "summary": "PUT api/business/staff/{id} (BusinessStaffController update)",
+                "operationId": "put_business_staff_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Business / Staff"
+                ],
+                "summary": "DELETE api/business/staff/{id} (BusinessStaffController destroy)",
+                "operationId": "delete_business_staff_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/business/sync/pulse": {
+            "get": {
+                "tags": [
+                    "Business / Sync"
+                ],
+                "summary": "GET api/business/sync/pulse (SyncController pulse)",
+                "operationId": "get_business_sync_pulse",
                 "parameters": [],
                 "responses": {
                     "200": {
@@ -2879,6 +3784,82 @@
                 }
             }
         },
+        "/commissions": {
+            "get": {
+                "tags": [
+                    "Commissions"
+                ],
+                "summary": "GET api/commissions (AdminCommissionController index)",
+                "operationId": "get_commissions",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Commissions"
+                ],
+                "summary": "POST api/commissions (AdminCommissionController store)",
+                "operationId": "post_commissions",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/commissions/{id}": {
+            "put": {
+                "tags": [
+                    "Commissions"
+                ],
+                "summary": "PUT api/commissions/{id} (AdminCommissionController update)",
+                "operationId": "put_commissions_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/dashboard": {
             "get": {
                 "tags": [
@@ -3308,6 +4289,29 @@
                         }
                     }
                 ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/financial-overview": {
+            "get": {
+                "tags": [
+                    "Financial-overview"
+                ],
+                "summary": "GET api/financial-overview (AdminPaymentController financialOverview)",
+                "operationId": "get_financial_overview",
+                "parameters": [],
                 "responses": {
                     "200": {
                         "description": "Successful response"
@@ -4357,6 +5361,251 @@
                 ]
             }
         },
+        "/payments": {
+            "get": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "GET api/payments (AdminPaymentController index)",
+                "operationId": "get_payments",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/payments/config": {
+            "get": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "GET api/payments/config (Closure)",
+                "operationId": "get_payments_config",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/payments/create": {
+            "post": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "POST api/payments/create (Closure)",
+                "operationId": "post_payments_create",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/payments/webhook": {
+            "post": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "POST api/payments/webhook (Closure)",
+                "operationId": "post_payments_webhook",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/payments/{id}": {
+            "get": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "GET api/payments/{id} (Closure)",
+                "operationId": "get_payments_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/payments/{id}/retry": {
+            "post": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "POST api/payments/{id}/retry (Closure)",
+                "operationId": "post_payments_id_retry",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/payments/{id}/status": {
+            "get": {
+                "tags": [
+                    "Payments"
+                ],
+                "summary": "GET api/payments/{id}/status (Closure)",
+                "operationId": "get_payments_id_status",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/payouts": {
+            "get": {
+                "tags": [
+                    "Payouts"
+                ],
+                "summary": "GET api/payouts (AdminPayoutController index)",
+                "operationId": "get_payouts",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/payouts/{id}/approve": {
+            "post": {
+                "tags": [
+                    "Payouts"
+                ],
+                "summary": "POST api/payouts/{id}/approve (AdminPayoutController approve)",
+                "operationId": "post_payouts_id_approve",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/payouts/{id}/reject": {
+            "post": {
+                "tags": [
+                    "Payouts"
+                ],
+                "summary": "POST api/payouts/{id}/reject (AdminPayoutController reject)",
+                "operationId": "post_payouts_id_reject",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/places": {
             "get": {
                 "tags": [
@@ -4693,6 +5942,93 @@
                 ]
             }
         },
+        "/refunds": {
+            "get": {
+                "tags": [
+                    "Refunds"
+                ],
+                "summary": "GET api/refunds (AdminRefundController index)",
+                "operationId": "get_refunds",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/refunds/{id}/approve": {
+            "post": {
+                "tags": [
+                    "Refunds"
+                ],
+                "summary": "POST api/refunds/{id}/approve (AdminRefundController approve)",
+                "operationId": "post_refunds_id_approve",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/refunds/{id}/reject": {
+            "post": {
+                "tags": [
+                    "Refunds"
+                ],
+                "summary": "POST api/refunds/{id}/reject (AdminRefundController reject)",
+                "operationId": "post_refunds_id_reject",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/reports/analytics": {
             "get": {
                 "tags": [
@@ -4967,6 +6303,29 @@
                 ],
                 "summary": "DELETE api/security-alerts (SecurityAlertController clearAll)",
                 "operationId": "delete_security_alerts",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/security-alerts/analytics": {
+            "get": {
+                "tags": [
+                    "Security-alerts"
+                ],
+                "summary": "GET api/security-alerts/analytics (SecurityAlertController analytics)",
+                "operationId": "get_security_alerts_analytics",
                 "parameters": [],
                 "responses": {
                     "200": {
@@ -5266,6 +6625,468 @@
                 ],
                 "summary": "PUT api/settings (SystemSettingController update)",
                 "operationId": "put_settings",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/settings/appearance": {
+            "get": {
+                "tags": [
+                    "Settings"
+                ],
+                "summary": "GET api/settings/appearance (SystemSettingController appearance)",
+                "operationId": "get_settings_appearance",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/support/inquiries": {
+            "get": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "GET api/support/inquiries (AdminSupportController inquiries)",
+                "operationId": "get_support_inquiries",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/support/inquiries/{id}": {
+            "put": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "PUT api/support/inquiries/{id} (AdminSupportController updateInquiry)",
+                "operationId": "put_support_inquiries_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "DELETE api/support/inquiries/{id} (AdminSupportController destroyInquiry)",
+                "operationId": "delete_support_inquiries_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/support/items": {
+            "get": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "GET api/support/items (AdminSupportController index)",
+                "operationId": "get_support_items",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "POST api/support/items (AdminSupportController store)",
+                "operationId": "post_support_items",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/support/items/{id}": {
+            "get": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "GET api/support/items/{id} (AdminSupportController show)",
+                "operationId": "get_support_items_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "PUT api/support/items/{id} (AdminSupportController update)",
+                "operationId": "put_support_items_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Support"
+                ],
+                "summary": "DELETE api/support/items/{id} (AdminSupportController destroy)",
+                "operationId": "delete_support_items_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/sync/pulse": {
+            "get": {
+                "tags": [
+                    "Sync"
+                ],
+                "summary": "GET api/sync/pulse (SyncController pulse)",
+                "operationId": "get_sync_pulse",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/system/backups": {
+            "get": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "GET api/system/backups (SystemMaintenanceController listBackups)",
+                "operationId": "get_system_backups",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "POST api/system/backups (SystemMaintenanceController createBackup)",
+                "operationId": "post_system_backups",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/system/backups/restore": {
+            "post": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "POST api/system/backups/restore (SystemMaintenanceController restoreBackup)",
+                "operationId": "post_system_backups_restore",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/system/backups/{filename}": {
+            "delete": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "DELETE api/system/backups/{filename} (SystemMaintenanceController deleteBackup)",
+                "operationId": "delete_system_backups_filename",
+                "parameters": [
+                    {
+                        "name": "filename",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/system/backups/{filename}/download": {
+            "get": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "GET api/system/backups/{filename}/download (SystemMaintenanceController downloadBackup)",
+                "operationId": "get_system_backups_filename_download",
+                "parameters": [
+                    {
+                        "name": "filename",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/system/maintenance/clear-cache": {
+            "post": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "POST api/system/maintenance/clear-cache (SystemMaintenanceController clearCache)",
+                "operationId": "post_system_maintenance_clear_cache",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/system/maintenance/optimize-db": {
+            "post": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "POST api/system/maintenance/optimize-db (SystemMaintenanceController optimizeDb)",
+                "operationId": "post_system_maintenance_optimize_db",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/system/maintenance/purge-temp": {
+            "post": {
+                "tags": [
+                    "System"
+                ],
+                "summary": "POST api/system/maintenance/purge-temp (SystemMaintenanceController purgeTemp)",
+                "operationId": "post_system_maintenance_purge_temp",
                 "parameters": [],
                 "responses": {
                     "200": {
@@ -6256,6 +8077,102 @@
                 ]
             }
         },
+        "/travel/bookings/{id}/payments": {
+            "post": {
+                "tags": [
+                    "Travel / Bookings"
+                ],
+                "summary": "POST api/travel/bookings/{id}/payments (TravelPaymentController initiate)",
+                "operationId": "post_travel_bookings_id_payments",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/bookings/{id}/refund-request": {
+            "post": {
+                "tags": [
+                    "Travel / Bookings"
+                ],
+                "summary": "POST api/travel/bookings/{id}/refund-request (TravelBookingController refundRequest)",
+                "operationId": "post_travel_bookings_id_refund_request",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/bookings/{id}/voucher": {
+            "get": {
+                "tags": [
+                    "Travel / Bookings"
+                ],
+                "summary": "GET api/travel/bookings/{id}/voucher (TravelBookingController voucher)",
+                "operationId": "get_travel_bookings_id_voucher",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/travel/businesses": {
             "get": {
                 "tags": [
@@ -6394,6 +8311,33 @@
                 ],
                 "summary": "GET api/travel/businesses/{id}/hours (TravelBusinessController hours)",
                 "operationId": "get_travel_businesses_id_hours",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/travel/businesses/{id}/inventory": {
+            "get": {
+                "tags": [
+                    "Travel / Businesses"
+                ],
+                "summary": "GET api/travel/businesses/{id}/inventory (TravelBookingController inventory)",
+                "operationId": "get_travel_businesses_id_inventory",
                 "parameters": [
                     {
                         "name": "id",
@@ -7608,6 +9552,221 @@
                 ]
             }
         },
+        "/travel/payments": {
+            "get": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "GET api/travel/payments (TravelPaymentController index)",
+                "operationId": "get_travel_payments",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/payments/config": {
+            "get": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "GET api/travel/payments/config (Closure)",
+                "operationId": "get_travel_payments_config",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/payments/create": {
+            "post": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "POST api/travel/payments/create (Closure)",
+                "operationId": "post_travel_payments_create",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/payments/webhook": {
+            "post": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "POST api/travel/payments/webhook (TravelPaymentController webhook)",
+                "operationId": "post_travel_payments_webhook",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/travel/payments/{id}": {
+            "get": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "GET api/travel/payments/{id} (TravelPaymentController show)",
+                "operationId": "get_travel_payments_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/payments/{id}/retry": {
+            "post": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "POST api/travel/payments/{id}/retry (Closure)",
+                "operationId": "post_travel_payments_id_retry",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/payments/{id}/status": {
+            "get": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "GET api/travel/payments/{id}/status (TravelPaymentController verify)",
+                "operationId": "get_travel_payments_id_status",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/travel/payments/{id}/verify": {
+            "post": {
+                "tags": [
+                    "Travel / Payments"
+                ],
+                "summary": "POST api/travel/payments/{id}/verify (TravelPaymentController verify)",
+                "operationId": "post_travel_payments_id_verify",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/travel/places": {
             "get": {
                 "tags": [
@@ -7883,6 +10042,42 @@
                 ],
                 "summary": "POST api/travel/suggestions (TravelAiChatController suggestions)",
                 "operationId": "post_travel_suggestions",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/travel/support": {
+            "get": {
+                "tags": [
+                    "Travel / Support"
+                ],
+                "summary": "GET api/travel/support (TravelSupportController index)",
+                "operationId": "get_travel_support",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
+            }
+        },
+        "/travel/sync/pulse": {
+            "get": {
+                "tags": [
+                    "Travel / Sync"
+                ],
+                "summary": "GET api/travel/sync/pulse (SyncController pulse)",
+                "operationId": "get_travel_sync_pulse",
                 "parameters": [],
                 "responses": {
                     "200": {
