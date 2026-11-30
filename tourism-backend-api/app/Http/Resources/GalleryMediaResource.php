@@ -16,6 +16,9 @@ class GalleryMediaResource extends JsonResource
         $placeName = $this->relationLoaded('place') ? $this->place?->name : null;
         $uploaderName = $this->relationLoaded('uploader') ? $this->uploader?->name : null;
         $resolvedUrl = $this->normalizeUrl($this->url);
+        $commentsCount = $this->relationLoaded('allComments')
+            ? $this->allComments->count()
+            : (int) ($this->all_comments_count ?? $this->allComments()->count());
 
         return [
             'id' => $this->id,
@@ -36,6 +39,7 @@ class GalleryMediaResource extends JsonResource
             'views' => (int) ($this->views_count ?? 0),
             'likes_count' => (int) ($this->likes_count ?? 0),
             'likes' => (int) ($this->likes_count ?? 0),
+            'comments_count' => $commentsCount,
             'status' => $this->status ?? 'Published',
             'tags' => $this->relationLoaded('tags') ? $this->tags->pluck('tag_name')->toArray() : ['Angkor', 'Cambodia'],
             'uploadDate' => $this->created_at ? $this->created_at->format('M d, Y') : 'Aug 18, 2026',

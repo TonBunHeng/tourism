@@ -1,14 +1,7 @@
 import api, { clearApiCache } from './api';
+import { normalizeRole, canUserAccessAdminPortal } from '../utils/permissions';
 
-export const normalizeRole = (role) => {
-  if (!role) return 'user';
-  const cleaned = String(role).toLowerCase().trim().replace(/[\s/-]+/g, '_');
-  if (['super_admin', 'superadmin'].includes(cleaned)) return 'super_admin';
-  if (['admin', 'administrator'].includes(cleaned)) return 'admin';
-  if (['guide_editor', 'guide', 'editor', 'tourism_content_editor', 'content_editor'].includes(cleaned)) return 'guide_editor';
-  if (['business_owner', 'business', 'owner'].includes(cleaned)) return 'business_owner';
-  return cleaned;
-};
+export { normalizeRole };
 
 export const isAdminRole = (role) => {
   const norm = normalizeRole(role);
@@ -35,8 +28,8 @@ export const authService = {
     if (res.success && res.data?.token) {
       const user = res.data.user;
       
-      // Verify user has admin permissions
-      if (user && !isAdminRole(user.role)) {
+      // Verify user has admin portal permissions
+      if (user && !canUserAccessAdminPortal(user)) {
         this.clearSession();
         return {
           success: false,
@@ -144,8 +137,7 @@ export const authService = {
 
   hasAdminRole() {
     const user = this.getCurrentUser();
-    if (!user || !user.role) return false;
-    return isAdminRole(user.role);
+    return canUserAccessAdminPortal(user);
   },
 
   getCurrentUser() {

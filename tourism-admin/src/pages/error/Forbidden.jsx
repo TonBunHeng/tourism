@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import authService from '../../services/authService';
+import { hasUserPermission } from '../../utils/permissions';
 import { formatRoleLabel } from '../../utils/StatusUtils';
 
 export default function Forbidden() {
@@ -12,10 +13,13 @@ export default function Forbidden() {
   const currentUser = authService.getCurrentUser();
   const rawRole = currentUser?.role || 'Unknown Role';
   const roleName = formatRoleLabel(rawRole);
+  const canViewDashboard = hasUserPermission(currentUser, 'dashboard');
 
   const handleBackToDashboard = () => {
-    if (authService.hasAdminRole()) {
+    if (canViewDashboard) {
       navigate('/dashboard', { replace: true });
+    } else if (authService.hasAdminRole()) {
+      navigate('/profile', { replace: true });
     } else {
       handleLogout();
     }

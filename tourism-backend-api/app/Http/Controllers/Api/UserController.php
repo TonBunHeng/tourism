@@ -33,7 +33,7 @@ class UserController extends Controller
     public function index(Request $request): JsonResponse
     {
         $currentUser = $request->user();
-        if (!$currentUser || !$currentUser->isAdmin()) {
+        if (!$currentUser || !$currentUser->hasPermission('users')) {
             return $this->errorResponse('Access denied. Administrator privileges required.', 403);
         }
 
@@ -80,7 +80,7 @@ class UserController extends Controller
     public function store(Request $request): JsonResponse
     {
         $currentUser = $request->user();
-        if (!$currentUser || !$currentUser->isAdmin()) {
+        if (!$currentUser || !$currentUser->hasPermission('users')) {
             return $this->errorResponse('Access denied. Administrator privileges required.', 403);
         }
 
@@ -91,6 +91,8 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:30',
             'avatar' => 'nullable|string',
             'role' => ['required', Rule::in(self::$allowedRoleInputs)],
+            'permissions' => 'nullable|array',
+            'permissions.*' => ['string', Rule::in(User::ALL_PERMISSIONS)],
             'status' => ['required', Rule::in(['Active', 'Inactive', 'Suspended'])],
             'location' => 'nullable|string|max:100',
             'subscription' => ['nullable', Rule::in(['Free', 'Basic', 'Premium'])],
@@ -99,11 +101,27 @@ class UserController extends Controller
 
         $normalizedRole = User::normalizeRole($validated['role']);
 
-        if ($normalizedRole === User::ROLE_SUPER_ADMIN && (!$currentUser || !$currentUser->isSuperAdmin())) {
-            return $this->errorResponse('Only Super Administrators can create Super Admin accounts.', 403);
+        if (!$currentUser->isSuperAdmin() && in_array($normalizedRole, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN], true)) {
+            return $this->errorResponse('Only Super Administrators can create Administrator or Super Admin accounts.', 403);
+        }
+
+        if ($normalizedRole === User::ROLE_SUPER_ADMIN) {
+            $permissions = User::ALL_PERMISSIONS;
+        } elseif ($request->has('permissions')) {
+            $requestedPerms = User::normalizePermissions($validated['permissions'] ?? []);
+            if (!$currentUser->isSuperAdmin()) {
+                $allowedForAdmin = array_intersect(User::STANDARD_PERMISSIONS, $currentUser->getEffectivePermissions());
+                if (!empty(array_diff($requestedPerms, $allowedForAdmin))) {
+                    return $this->errorResponse('Only Super Administrators can assign privileged permissions.', 403);
+                }
+            }
+            $permissions = $requestedPerms;
+        } else {
+            $permissions = User::defaultPermissionsForRole($normalizedRole);
         }
 
         $validated['role'] = $normalizedRole;
+        $validated['permissions'] = $permissions;
         $validated['password_hash'] = Hash::make($validated['password']);
         unset($validated['password']);
 
@@ -122,7 +140,7 @@ class UserController extends Controller
     public function show(Request $request, string $id): JsonResponse
     {
         $currentUser = $request->user();
-        if (!$currentUser || (!$currentUser->isAdmin() && (int)$currentUser->id !== (int)$id)) {
+        if (!$currentUser || (!$currentUser->hasPermission('users') && (int)$currentUser->id !== (int)$id)) {
             return $this->errorResponse('Access denied.', 403);
         }
 
@@ -144,7 +162,7 @@ class UserController extends Controller
             return $this->errorResponse('User not found.', 404);
         }
 
-        if (!$currentUser || (!$currentUser->isAdmin() && (int)$currentUser->id !== (int)$user->id)) {
+        if (!$currentUser || (!$currentUser->hasPermission('users') && (int)$currentUser->id !== (int)$user->id)) {
             return $this->errorResponse('Access denied.', 403);
         }
 
@@ -163,6 +181,8 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:30',
             'avatar' => 'nullable|string',
             'role' => ['sometimes', Rule::in(self::$allowedRoleInputs)],
+            'permissions' => 'sometimes|nullable|array',
+            'permissions.*' => ['string', Rule::in(User::ALL_PERMISSIONS)],
             'status' => ['sometimes', Rule::in(['Active', 'Inactive', 'Suspended'])],
             'location' => 'nullable|string|max:100',
             'verified' => 'sometimes|boolean',
@@ -173,10 +193,41 @@ class UserController extends Controller
 
         if (isset($validated['role'])) {
             $normalizedRole = User::normalizeRole($validated['role']);
-            if ($normalizedRole === User::ROLE_SUPER_ADMIN && (!$currentUser || !$currentUser->isSuperAdmin())) {
-                return $this->errorResponse('Only Super Administrators can assign the Super Admin role.', 403);
+            $currentTargetRole = User::normalizeRole($user->role);
+            if (!$currentUser->isSuperAdmin()) {
+                if ($normalizedRole === User::ROLE_SUPER_ADMIN) {
+                    return $this->errorResponse('Only Super Administrators can assign the Super Admin role.', 403);
+                }
+                if ($normalizedRole === User::ROLE_ADMIN && $currentTargetRole !== User::ROLE_ADMIN) {
+                    return $this->errorResponse('Only Super Administrators can assign the Administrator role.', 403);
+                }
             }
             $validated['role'] = $normalizedRole;
+        }
+
+        if (array_key_exists('permissions', $validated)) {
+            $targetRole = $validated['role'] ?? User::normalizeRole($user->role);
+            if ($targetRole === User::ROLE_SUPER_ADMIN) {
+                $validated['permissions'] = User::ALL_PERMISSIONS;
+            } else {
+                $requestedPerms = User::normalizePermissions($validated['permissions'] ?? []);
+                if (!$currentUser->isSuperAdmin()) {
+                    $existingPerms = $user->getEffectivePermissions();
+                    $allowedForAdmin = array_intersect(User::STANDARD_PERMISSIONS, $currentUser->getEffectivePermissions());
+                    $newlyAdded = array_diff($requestedPerms, $existingPerms);
+                    $forbiddenAdded = array_diff($newlyAdded, $allowedForAdmin);
+
+                    $existingPrivileged = array_values(array_intersect($existingPerms, User::PRIVILEGED_PERMISSIONS));
+                    $requestedPrivileged = array_values(array_intersect($requestedPerms, User::PRIVILEGED_PERMISSIONS));
+                    sort($existingPrivileged);
+                    sort($requestedPrivileged);
+
+                    if (!empty($forbiddenAdded) || $existingPrivileged !== $requestedPrivileged) {
+                        return $this->errorResponse('Only Super Administrators can modify privileged permissions.', 403);
+                    }
+                }
+                $validated['permissions'] = $requestedPerms;
+            }
         }
 
         if (!empty($validated['password'])) {
@@ -207,7 +258,7 @@ class UserController extends Controller
             return $this->errorResponse('User not found.', 404);
         }
 
-        if (!$currentUser || !$currentUser->isAdmin()) {
+        if (!$currentUser || !$currentUser->hasPermission('users')) {
             return $this->errorResponse('Access denied. Administrator privileges required.', 403);
         }
 
@@ -249,7 +300,7 @@ class UserController extends Controller
             return $this->errorResponse('User not found.', 404);
         }
 
-        if (!$currentUser || !$currentUser->isAdmin()) {
+        if (!$currentUser || !$currentUser->hasPermission('users')) {
             return $this->errorResponse('Access denied. Administrator privileges required.', 403);
         }
 
@@ -284,7 +335,7 @@ class UserController extends Controller
     public function activeStatus(Request $request): JsonResponse
     {
         $currentUser = $request->user();
-        if (!$currentUser || !$currentUser->isAdmin()) {
+        if (!$currentUser || !$currentUser->hasPermission('users')) {
             return $this->errorResponse('Access denied. Administrator privileges required.', 403);
         }
 

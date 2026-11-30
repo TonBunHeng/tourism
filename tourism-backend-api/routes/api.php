@@ -560,103 +560,178 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
     Route::get('/auth/sessions', [AuthController::class, 'sessions']);
     Route::delete('/auth/sessions/{id}', [AuthController::class, 'revokeSession']);
 
-    // Analytics & Dashboard (Accessible to Admin, Super Admin, and Content Editors)
-    Route::get('/dashboard', [DashboardController::class, 'index']);
-    Route::get('/dashboard/stats', [DashboardController::class, 'index']);
-    Route::get('/reports/analytics', [ReportController::class, 'analytics']);
-    Route::get('/reviews/analytics', [ReviewController::class, 'analytics']);
-    Route::get('/favorites/analytics', [FavoriteController::class, 'analytics']);
+    // Analytics & Dashboard
+    Route::middleware('permission:dashboard')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/dashboard/stats', [DashboardController::class, 'index']);
+    });
+    Route::get('/reports/analytics', [ReportController::class, 'analytics'])->middleware('permission:reports');
+    Route::get('/reviews/analytics', [ReviewController::class, 'analytics'])->middleware('permission:ratings');
+    Route::get('/favorites/analytics', [FavoriteController::class, 'analytics'])->middleware('permission:favorites');
 
     // File Upload (Throttled to prevent storage exhaustion)
     Route::post('/upload', [UploadController::class, 'upload'])->middleware('throttle:20,1');
 
     // Places Management (Create/Update; Approve/Reject restricted to Admin+ below)
-    Route::get('/places', [PlaceController::class, 'index']);
-    Route::get('/places/{id}', [PlaceController::class, 'show']);
-    Route::post('/places', [PlaceController::class, 'store']);
-    Route::put('/places/{id}', [PlaceController::class, 'update']);
+    Route::middleware('permission:places')->group(function () {
+        Route::get('/places', [PlaceController::class, 'index']);
+        Route::get('/places/{id}', [PlaceController::class, 'show']);
+        Route::post('/places', [PlaceController::class, 'store']);
+        Route::put('/places/{id}', [PlaceController::class, 'update']);
+    });
 
     // Categories Management
-    Route::get('/categories', [CategoryController::class, 'index']);
-    Route::get('/categories/{id}', [CategoryController::class, 'show']);
-    Route::post('/categories', [CategoryController::class, 'store']);
-    Route::put('/categories/{id}', [CategoryController::class, 'update']);
+    Route::middleware('permission:categories')->group(function () {
+        Route::get('/categories', [CategoryController::class, 'index']);
+        Route::get('/categories/{id}', [CategoryController::class, 'show']);
+        Route::post('/categories', [CategoryController::class, 'store']);
+        Route::put('/categories/{id}', [CategoryController::class, 'update']);
+    });
 
     // Provinces Management
-    Route::get('/provinces', [ProvinceController::class, 'index']);
-    Route::get('/provinces/{id}', [ProvinceController::class, 'show']);
-    Route::post('/provinces', [ProvinceController::class, 'store']);
-    Route::put('/provinces/{id}', [ProvinceController::class, 'update']);
+    Route::middleware('permission:provinces')->group(function () {
+        Route::get('/provinces', [ProvinceController::class, 'index']);
+        Route::get('/provinces/{id}', [ProvinceController::class, 'show']);
+        Route::post('/provinces', [ProvinceController::class, 'store']);
+        Route::put('/provinces/{id}', [ProvinceController::class, 'update']);
+    });
 
     // Events Management
-    Route::get('/events', [EventController::class, 'index']);
-    Route::get('/events/{id}', [EventController::class, 'show']);
-    Route::post('/events', [EventController::class, 'store']);
-    Route::put('/events/{id}', [EventController::class, 'update']);
+    Route::middleware('permission:events')->group(function () {
+        Route::get('/events', [EventController::class, 'index']);
+        Route::get('/events/{id}', [EventController::class, 'show']);
+        Route::post('/events', [EventController::class, 'store']);
+        Route::put('/events/{id}', [EventController::class, 'update']);
+    });
 
     // Galleries Management
-    Route::get('/galleries', [GalleryController::class, 'index']);
-    Route::get('/galleries/{id}', [GalleryController::class, 'show']);
-    Route::post('/galleries', [GalleryController::class, 'store']);
-    Route::put('/galleries/{id}', [GalleryController::class, 'update']);
+    Route::middleware('permission:galleries')->group(function () {
+        Route::get('/galleries', [GalleryController::class, 'index']);
+        Route::get('/galleries/{id}', [GalleryController::class, 'show']);
+        Route::post('/galleries', [GalleryController::class, 'store']);
+        Route::put('/galleries/{id}', [GalleryController::class, 'update']);
+        Route::get('/galleries/{id}/comments', [GalleryController::class, 'comments']);
+        Route::post('/galleries/{id}/comments', [GalleryController::class, 'storeComment']);
+        Route::post('/galleries/comments/{commentId}/react', [GalleryController::class, 'reactComment']);
+        Route::delete('/galleries/comments/{commentId}', [GalleryController::class, 'deleteComment']);
+    });
 
-    // Tours Management (Accessible across all staff roles)
-    Route::get('/tours', [AdminTourController::class, 'index']);
-    Route::get('/tours/{id}', [AdminTourController::class, 'show']);
-    Route::post('/tours', [AdminTourController::class, 'store']);
-    Route::put('/tours/{id}', [AdminTourController::class, 'update']);
-    Route::post('/tours/{id}/toggle-status', [AdminTourController::class, 'toggleStatus']);
+    // Bookings Management
+    Route::middleware('permission:bookings')->group(function () {
+        Route::get('/bookings', [AdminBookingController::class, 'index']);
+        Route::get('/bookings/{id}', [AdminBookingController::class, 'show']);
+        Route::put('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
+        Route::patch('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
+        Route::get('/admin/bookings', [AdminBookingController::class, 'index']);
+        Route::get('/admin/bookings/{id}', [AdminBookingController::class, 'show']);
+        Route::put('/admin/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
+        Route::patch('/admin/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
+    });
+
+    // Accredited Tour Guides Management
+    Route::middleware('permission:guides')->group(function () {
+        Route::get('/guides', [AdminGuideController::class, 'index']);
+        Route::get('/guides/{id}', [AdminGuideController::class, 'show']);
+        Route::post('/guides', [AdminGuideController::class, 'store']);
+        Route::put('/guides/{id}', [AdminGuideController::class, 'update']);
+        Route::get('/admin/guides', [AdminGuideController::class, 'index']);
+        Route::get('/admin/guides/{id}', [AdminGuideController::class, 'show']);
+        Route::post('/admin/guides', [AdminGuideController::class, 'store']);
+        Route::put('/admin/guides/{id}', [AdminGuideController::class, 'update']);
+    });
+
+    // Tours Management
+    Route::middleware('permission:tours')->group(function () {
+        Route::get('/tours', [AdminTourController::class, 'index']);
+        Route::get('/tours/{id}', [AdminTourController::class, 'show']);
+        Route::post('/tours', [AdminTourController::class, 'store']);
+        Route::put('/tours/{id}', [AdminTourController::class, 'update']);
+        Route::post('/tours/{id}/toggle-status', [AdminTourController::class, 'toggleStatus']);
+    });
 
     // Reviews Viewing & Replies
-    Route::get('/reviews', [ReviewController::class, 'index']);
-    Route::get('/reviews/{id}', [ReviewController::class, 'show']);
-    Route::post('/reviews', [ReviewController::class, 'store']);
-    Route::put('/reviews/{id}', [ReviewController::class, 'update']);
-    Route::post('/reviews/{id}/replies', [ReviewController::class, 'reply']);
+    Route::middleware('permission:ratings')->group(function () {
+        Route::get('/reviews', [ReviewController::class, 'index']);
+        Route::get('/reviews/{id}', [ReviewController::class, 'show']);
+        Route::post('/reviews', [ReviewController::class, 'store']);
+        Route::put('/reviews/{id}', [ReviewController::class, 'update']);
+        Route::post('/reviews/{id}/replies', [ReviewController::class, 'reply']);
+    });
 
-    // Favorites Admin Inspection (Accessible across all staff roles)
-    Route::get('/favorites', [FavoriteController::class, 'index']);
-    Route::post('/favorites', [FavoriteController::class, 'store']);
-    Route::delete('/favorites/{placeId}', [FavoriteController::class, 'destroy']);
-    Route::patch('/favorites/{id}/toggle-visited', [FavoriteController::class, 'toggleVisited']);
+    // Favorites Admin Inspection
+    Route::middleware('permission:favorites')->group(function () {
+        Route::get('/favorites', [FavoriteController::class, 'index']);
+        Route::post('/favorites', [FavoriteController::class, 'store']);
+        Route::delete('/favorites/{placeId}', [FavoriteController::class, 'destroy']);
+        Route::patch('/favorites/{id}/toggle-visited', [FavoriteController::class, 'toggleVisited']);
+    });
 
     // Shared UI Appearance & Branding Settings (Accessible to all authenticated Admin/Staff roles)
     Route::get('/settings/appearance', [SystemSettingController::class, 'appearance']);
+
+    // Help Center & Support Management
+    Route::middleware('permission:support')->group(function () {
+        Route::prefix('support')->group(function () {
+            Route::get('/items', [AdminSupportController::class, 'index']);
+            Route::post('/items', [AdminSupportController::class, 'store']);
+            Route::get('/items/{id}', [AdminSupportController::class, 'show']);
+            Route::put('/items/{id}', [AdminSupportController::class, 'update']);
+            Route::get('/inquiries', [AdminSupportController::class, 'inquiries']);
+            Route::put('/inquiries/{id}', [AdminSupportController::class, 'updateInquiry']);
+        });
+        Route::prefix('admin/support')->group(function () {
+            Route::get('/items', [AdminSupportController::class, 'index']);
+            Route::post('/items', [AdminSupportController::class, 'store']);
+            Route::get('/items/{id}', [AdminSupportController::class, 'show']);
+            Route::put('/items/{id}', [AdminSupportController::class, 'update']);
+            Route::get('/inquiries', [AdminSupportController::class, 'inquiries']);
+            Route::put('/inquiries/{id}', [AdminSupportController::class, 'updateInquiry']);
+        });
+    });
 
     // Deletion Requests Submission (Super Admin, Admin, and Content Editor can submit)
     Route::post('/deletion-requests', [DeletionRequestController::class, 'store']);
 
     // Notifications Admin APIs & Web Push
-    Route::get('/notifications', [NotificationController::class, 'index']);
-    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
-    Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
-    Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
-    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead']);
-    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
-    Route::post('/notifications/subscribe', [NotificationController::class, 'subscribePush']);
-    Route::delete('/notifications/subscribe', [NotificationController::class, 'unsubscribePush']);
-    Route::get('/notifications/settings', [NotificationController::class, 'getSettings']);
-    Route::put('/notifications/settings', [NotificationController::class, 'updateSettings']);
-    Route::get('/notifications/vapid-key', [NotificationController::class, 'vapidPublicKey']);
-    Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
-    Route::delete('/notifications', [NotificationController::class, 'clearAll']);
+    Route::middleware('permission:notifications')->group(function () {
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+        Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead']);
+        Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+        Route::post('/notifications/subscribe', [NotificationController::class, 'subscribePush']);
+        Route::delete('/notifications/subscribe', [NotificationController::class, 'unsubscribePush']);
+        Route::get('/notifications/settings', [NotificationController::class, 'getSettings']);
+        Route::put('/notifications/settings', [NotificationController::class, 'updateSettings']);
+        Route::get('/notifications/vapid-key', [NotificationController::class, 'vapidPublicKey']);
+        Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
+        Route::delete('/notifications', [NotificationController::class, 'clearAll']);
+    });
 
     /*
     |--------------------------------------------------------------------------
-    | 3.1 PRIVILEGED ADMIN OPERATIONS (Restricted to Admin & Super Admin Only)
-    | Prevents Content Editors from managing users, approving businesses, or altering settings
+    | 3.1 PRIVILEGED ADMIN OPERATIONS (Permission-gated + Super Admin full access)
     |--------------------------------------------------------------------------
     */
-    Route::middleware('role:admin,super_admin')->group(function () {
+    // Place Approval & Review Moderation (Admin / Super Admin with module permission)
+    Route::middleware(['role:admin,super_admin'])->group(function () {
+        Route::post('/places/{id}/approve', [PlaceController::class, 'approve'])->middleware('permission:places');
+        Route::post('/places/{id}/reject', [PlaceController::class, 'reject'])->middleware('permission:places');
+        Route::put('/reviews/{id}/status', [ReviewController::class, 'updateStatus'])->middleware('permission:ratings');
 
-        // Place Approval Workflow
-        Route::post('/places/{id}/approve', [PlaceController::class, 'approve']);
-        Route::post('/places/{id}/reject', [PlaceController::class, 'reject']);
+        Route::prefix('support')->middleware('permission:support')->group(function () {
+            Route::delete('/items/{id}', [AdminSupportController::class, 'destroy']);
+            Route::delete('/inquiries/{id}', [AdminSupportController::class, 'destroyInquiry']);
+        });
+        Route::prefix('admin/support')->middleware('permission:support')->group(function () {
+            Route::delete('/items/{id}', [AdminSupportController::class, 'destroy']);
+            Route::delete('/inquiries/{id}', [AdminSupportController::class, 'destroyInquiry']);
+        });
+    });
 
-        // Review Status Moderation
-        Route::put('/reviews/{id}/status', [ReviewController::class, 'updateStatus']);
-
-        // Businesses Management & Verification Workflow
+    // Businesses Management & Verification Workflow
+    Route::middleware('permission:businesses')->group(function () {
         Route::get('/businesses', [AdminBusinessController::class, 'index']);
         Route::post('/businesses', [AdminBusinessController::class, 'store']);
         Route::get('/businesses/{id}', [AdminBusinessController::class, 'show']);
@@ -666,51 +741,6 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::post('/businesses/{id}/suspend', [AdminBusinessController::class, 'suspend']);
         Route::post('/businesses/{id}/activate', [AdminBusinessController::class, 'activate']);
 
-        // Bookings Management
-        Route::get('/bookings', [AdminBookingController::class, 'index']);
-        Route::get('/bookings/{id}', [AdminBookingController::class, 'show']);
-        Route::put('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
-        Route::patch('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
-
-        // Payments & Finance Monitoring
-        Route::get('/payments', [AdminPaymentController::class, 'index']);
-        Route::get('/financial-overview', [AdminPaymentController::class, 'financialOverview']);
-
-        // Payout Settlement Workflow
-        Route::get('/payouts', [AdminPayoutController::class, 'index']);
-        Route::post('/payouts/{id}/approve', [AdminPayoutController::class, 'approve']);
-        Route::post('/payouts/{id}/reject', [AdminPayoutController::class, 'reject']);
-
-        // Refund Moderation & Disputes
-        Route::get('/refunds', [AdminRefundController::class, 'index']);
-        Route::post('/refunds/{id}/approve', [AdminRefundController::class, 'approve']);
-        Route::post('/refunds/{id}/reject', [AdminRefundController::class, 'reject']);
-
-        // Commission Configurations
-        Route::get('/commissions', [AdminCommissionController::class, 'index']);
-        Route::post('/commissions', [AdminCommissionController::class, 'store']);
-        Route::put('/commissions/{id}', [AdminCommissionController::class, 'update']);
-
-        // Accredited Tour Guides Management (Admin / Super Admin)
-        Route::get('/guides', [AdminGuideController::class, 'index']);
-        Route::get('/guides/{id}', [AdminGuideController::class, 'show']);
-        Route::post('/guides', [AdminGuideController::class, 'store']);
-        Route::put('/guides/{id}', [AdminGuideController::class, 'update']);
-        Route::delete('/guides/{id}', [AdminGuideController::class, 'destroy']);
-
-        // Help Center & Support Management (About, FAQs, Hotlines & Traveler Inquiries)
-        Route::prefix('support')->group(function () {
-            Route::get('/items', [AdminSupportController::class, 'index']);
-            Route::post('/items', [AdminSupportController::class, 'store']);
-            Route::get('/items/{id}', [AdminSupportController::class, 'show']);
-            Route::put('/items/{id}', [AdminSupportController::class, 'update']);
-            Route::delete('/items/{id}', [AdminSupportController::class, 'destroy']);
-            Route::get('/inquiries', [AdminSupportController::class, 'inquiries']);
-            Route::put('/inquiries/{id}', [AdminSupportController::class, 'updateInquiry']);
-            Route::delete('/inquiries/{id}', [AdminSupportController::class, 'destroyInquiry']);
-        });
-
-        // Admin explicit alias (/api/admin/*)
         Route::prefix('admin')->group(function () {
             Route::get('/businesses', [AdminBusinessController::class, 'index']);
             Route::post('/businesses', [AdminBusinessController::class, 'store']);
@@ -720,25 +750,24 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
             Route::post('/businesses/{id}/reject', [AdminBusinessController::class, 'reject']);
             Route::post('/businesses/{id}/suspend', [AdminBusinessController::class, 'suspend']);
             Route::post('/businesses/{id}/activate', [AdminBusinessController::class, 'activate']);
+        });
+    });
 
-            Route::get('/bookings', [AdminBookingController::class, 'index']);
-            Route::get('/bookings/{id}', [AdminBookingController::class, 'show']);
-            Route::put('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
-            Route::patch('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
+    // Finance & Payments (Payments, Payouts, Refunds, Commissions)
+    Route::middleware('permission:finance')->group(function () {
+        Route::get('/payments', [AdminPaymentController::class, 'index']);
+        Route::get('/financial-overview', [AdminPaymentController::class, 'financialOverview']);
+        Route::get('/payouts', [AdminPayoutController::class, 'index']);
+        Route::post('/payouts/{id}/approve', [AdminPayoutController::class, 'approve']);
+        Route::post('/payouts/{id}/reject', [AdminPayoutController::class, 'reject']);
+        Route::get('/refunds', [AdminRefundController::class, 'index']);
+        Route::post('/refunds/{id}/approve', [AdminRefundController::class, 'approve']);
+        Route::post('/refunds/{id}/reject', [AdminRefundController::class, 'reject']);
+        Route::get('/commissions', [AdminCommissionController::class, 'index']);
+        Route::post('/commissions', [AdminCommissionController::class, 'store']);
+        Route::put('/commissions/{id}', [AdminCommissionController::class, 'update']);
 
-            Route::get('/tours', [AdminTourController::class, 'index']);
-            Route::get('/tours/{id}', [AdminTourController::class, 'show']);
-            Route::post('/tours', [AdminTourController::class, 'store']);
-            Route::put('/tours/{id}', [AdminTourController::class, 'update']);
-            Route::post('/tours/{id}/toggle-status', [AdminTourController::class, 'toggleStatus']);
-            Route::delete('/tours/{id}', [AdminTourController::class, 'destroy']);
-
-            Route::get('/guides', [AdminGuideController::class, 'index']);
-            Route::get('/guides/{id}', [AdminGuideController::class, 'show']);
-            Route::post('/guides', [AdminGuideController::class, 'store']);
-            Route::put('/guides/{id}', [AdminGuideController::class, 'update']);
-            Route::delete('/guides/{id}', [AdminGuideController::class, 'destroy']);
-
+        Route::prefix('admin')->group(function () {
             Route::get('/payments', [AdminPaymentController::class, 'index']);
             Route::get('/financial-overview', [AdminPaymentController::class, 'financialOverview']);
             Route::get('/payouts', [AdminPayoutController::class, 'index']);
@@ -750,20 +779,21 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
             Route::get('/commissions', [AdminCommissionController::class, 'index']);
             Route::post('/commissions', [AdminCommissionController::class, 'store']);
             Route::put('/commissions/{id}', [AdminCommissionController::class, 'update']);
-
-            Route::prefix('support')->group(function () {
-                Route::get('/items', [AdminSupportController::class, 'index']);
-                Route::post('/items', [AdminSupportController::class, 'store']);
-                Route::get('/items/{id}', [AdminSupportController::class, 'show']);
-                Route::put('/items/{id}', [AdminSupportController::class, 'update']);
-                Route::delete('/items/{id}', [AdminSupportController::class, 'destroy']);
-                Route::get('/inquiries', [AdminSupportController::class, 'inquiries']);
-                Route::put('/inquiries/{id}', [AdminSupportController::class, 'updateInquiry']);
-                Route::delete('/inquiries/{id}', [AdminSupportController::class, 'destroyInquiry']);
-            });
         });
+    });
 
-        // User Management & Activity Tracking (Strictly Admin / Super Admin)
+    // Admin Tours Alias
+    Route::prefix('admin')->middleware('permission:tours')->group(function () {
+        Route::get('/tours', [AdminTourController::class, 'index']);
+        Route::get('/tours/{id}', [AdminTourController::class, 'show']);
+        Route::post('/tours', [AdminTourController::class, 'store']);
+        Route::put('/tours/{id}', [AdminTourController::class, 'update']);
+        Route::post('/tours/{id}/toggle-status', [AdminTourController::class, 'toggleStatus']);
+        Route::delete('/tours/{id}', [AdminTourController::class, 'destroy'])->middleware('role:super_admin');
+    });
+
+    // User Management & Achievements
+    Route::middleware('permission:users')->group(function () {
         Route::get('/users', [UserController::class, 'index']);
         Route::get('/users/active-status', [UserController::class, 'activeStatus']);
         Route::post('/users', [UserController::class, 'store']);
@@ -771,16 +801,16 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::put('/users/{id}', [UserController::class, 'update']);
         Route::put('/users/{id}/status', [UserController::class, 'updateStatus']);
 
-        // Achievements Admin Management
         Route::get('/achievements', [UserAchievementController::class, 'index']);
         Route::get('/users/{userId}/achievements', [UserAchievementController::class, 'userAchievements']);
         Route::put('/achievements/{id}/toggle', [UserAchievementController::class, 'toggleUnlocked']);
+    });
 
-        // System Settings Management
+    // System Settings & Maintenance Tools
+    Route::middleware('permission:settings')->group(function () {
         Route::get('/settings', [SystemSettingController::class, 'index']);
         Route::put('/settings', [SystemSettingController::class, 'update']);
 
-        // System Backups & Maintenance Tools
         Route::get('/system/backups', [SystemMaintenanceController::class, 'listBackups']);
         Route::post('/system/backups', [SystemMaintenanceController::class, 'createBackup']);
         Route::get('/system/backups/{filename}/download', [SystemMaintenanceController::class, 'downloadBackup']);
@@ -789,8 +819,10 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::post('/system/maintenance/clear-cache', [SystemMaintenanceController::class, 'clearCache']);
         Route::post('/system/maintenance/purge-temp', [SystemMaintenanceController::class, 'purgeTemp']);
         Route::post('/system/maintenance/optimize-db', [SystemMaintenanceController::class, 'optimizeDb']);
+    });
 
-        // Security Alerts Management
+    // Security Alerts Management
+    Route::middleware('permission:security')->group(function () {
         Route::get('/security-alerts', [SecurityAlertController::class, 'index']);
         Route::get('/security-alerts/analytics', [SecurityAlertController::class, 'analytics']);
         Route::get('/security-alerts/export', [SecurityAlertController::class, 'exportData']);
@@ -804,12 +836,22 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::post('/security-alerts/mark-all-read', [SecurityAlertController::class, 'markAllRead']);
         Route::delete('/security-alerts/{id}', [SecurityAlertController::class, 'destroy']);
         Route::delete('/security-alerts', [SecurityAlertController::class, 'clearAll']);
+    });
 
-        // User Activity & Action Tracking (Admin & Super Admin: View, Filter, Stats & Export)
+    // User Activity & Action Tracking (Read)
+    Route::middleware('permission:tracking')->group(function () {
         Route::get('/user-tracking', [UserTrackingController::class, 'index']);
         Route::get('/user-tracking/stats', [UserTrackingController::class, 'statistics']);
         Route::get('/user-tracking/export', [UserTrackingController::class, 'exportData']);
         Route::get('/user-tracking/{id}', [UserTrackingController::class, 'show']);
+    });
+
+    // Deletion Requests Moderation & Inspection
+    Route::middleware('permission:deletion_requests')->group(function () {
+        Route::get('/deletion-requests/analytics', [DeletionRequestController::class, 'analytics']);
+        Route::get('/deletion-requests', [DeletionRequestController::class, 'index']);
+        Route::get('/deletion-requests/{id}', [DeletionRequestController::class, 'show']);
+        Route::put('/deletion-requests/{id}/status', [DeletionRequestController::class, 'updateStatus']);
     });
 
     /*
@@ -834,12 +876,6 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::delete('/admin/guides/{id}', [AdminGuideController::class, 'destroy']);
         Route::delete('/reviews/{id}', [ReviewController::class, 'destroy']);
         Route::delete('/users/{id}', [UserController::class, 'destroy']);
-
-        // Deletion requests moderation, inspection & status approval/rejection
-        Route::get('/deletion-requests/analytics', [DeletionRequestController::class, 'analytics']);
-        Route::get('/deletion-requests', [DeletionRequestController::class, 'index']);
-        Route::get('/deletion-requests/{id}', [DeletionRequestController::class, 'show']);
-        Route::put('/deletion-requests/{id}/status', [DeletionRequestController::class, 'updateStatus']);
 
         // User Tracking Management & CRUD (Super Admin Only: Create, Update, Delete, Clear)
         Route::post('/user-tracking', [UserTrackingController::class, 'store']);

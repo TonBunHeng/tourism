@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import SimplePagination from "../../components/common/SimplePagination";
 import RatingsHeader from "./RatingsHeader";
 import RatingsStats from "./RatingsStats";
-import RatingsSentiment from "./RatingsSentiment";
 import RatingsToolbar from "./RatingsToolbar";
 import RatingsTable from "./RatingsTable";
 import ReviewDetailsModal from "./ReviewDetailsModal";
@@ -271,7 +270,7 @@ export default function Ratings() {
       <RatingsStats reviews={reviews} stats={analyticsData?.overview} />
 
       {/* Main Reviews Container */}
-      <div className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-sm border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] overflow-hidden flex-1 mb-6 sm:mb-8">
+      <div className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-sm border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] overflow-hidden flex-1">
         <RatingsToolbar
           selectedStatus={selectedStatus}
           onStatusChange={(val) => { setSelectedStatus(val); setCurrentPage(1); }}
@@ -303,13 +302,6 @@ export default function Ratings() {
           label={t('ratings.paginationLabel', 'reviews')}
         />
       </div>
-
-      {/* Sentiment & Star Distribution Cards */}
-      <RatingsSentiment
-        reviews={reviews}
-        ratingDistribution={analyticsData?.rating_distribution}
-        stats={analyticsData?.overview}
-      />
 
       {/* Review Details Modal */}
       <ReviewDetailsModal

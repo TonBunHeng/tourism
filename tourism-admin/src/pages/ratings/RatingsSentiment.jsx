@@ -6,13 +6,18 @@ export default function RatingsSentiment({ reviews = [], ratingDistribution, sta
   const safeReviews = Array.isArray(reviews) ? reviews : [];
   const total = statsOverview?.total_ratings ?? safeReviews.length;
 
-  const distribution = ratingDistribution || [5, 4, 3, 2, 1].map(r => ({
+  const distribution = (ratingDistribution || [5, 4, 3, 2, 1].map(r => ({
     rating: r,
     count: safeReviews.filter(rev => Number(rev.rating) === r).length
+  }))).map((item) => ({
+    ...item,
+    rating: item.rating ?? item.stars ?? 0,
+    count: Number(item.count ?? item.total ?? 0),
   }));
 
+  const neutralFromDist = distribution.find(d => Number(d.rating) === 3)?.count;
   const positiveCount = statsOverview?.positive_count ?? safeReviews.filter(r => Number(r.rating) >= 4).length;
-  const neutralCount = safeReviews.filter(r => Number(r.rating) === 3).length;
+  const neutralCount = statsOverview?.neutral_count ?? neutralFromDist ?? safeReviews.filter(r => Number(r.rating) === 3).length;
   const negativeCount = statsOverview?.critical_count ?? safeReviews.filter(r => Number(r.rating) > 0 && Number(r.rating) <= 2).length;
 
   const positivePct = statsOverview?.positive_sentiment_pct !== undefined ? Math.round(statsOverview.positive_sentiment_pct) : (total > 0 ? Math.round((positiveCount / total) * 100) : 0);

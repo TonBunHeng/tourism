@@ -63,6 +63,14 @@ export const notificationService = {
    */
   async clearAll() {
     return await api.delete('/notifications');
+  },
+
+  async getSettings() {
+    return await api.get('/notifications/settings');
+  },
+
+  async updateSettings(data) {
+    return await api.put('/notifications/settings', data);
   }
 };
 

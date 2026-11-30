@@ -27,6 +27,22 @@ export const galleryService = {
 
   async deleteMedia(id) {
     return await api.delete(`/galleries/${id}`);
+  },
+
+  async getComments(id) {
+    return await api.get(`/galleries/${id}/comments`);
+  },
+
+  async postComment(id, data) {
+    return await api.post(`/galleries/${id}/comments`, data);
+  },
+
+  async reactComment(commentId, reaction) {
+    return await api.post(`/galleries/comments/${commentId}/react`, { reaction });
+  },
+
+  async deleteComment(commentId) {
+    return await api.delete(`/galleries/comments/${commentId}`);
   }
 };
 

@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   UserPlus,
   Shield,
+  ShieldCheck,
   CheckCircle2,
   Plus,
   Check
@@ -19,6 +20,14 @@ import {
 import uploadService from "../../services/uploadService";
 import { validateImageFile } from "../../utils/fileValidation";
 import authService, { normalizeRole } from "../../services/authService";
+import {
+  PERMISSION_MODULES,
+  ALL_PERMISSION_KEYS,
+  STANDARD_PERMISSION_KEYS,
+  getDefaultPermissionsForRole,
+  getEffectiveUserPermissions,
+  normalizePermissionList
+} from "../../utils/permissions";
 import { useLanguage } from "../../i18n";
 
 export default function UserModal({
@@ -54,16 +63,92 @@ export default function UserModal({
 
   const currentUser = authService.getCurrentUser();
   const isSuperAdmin = normalizeRole(currentUser?.role) === 'super_admin';
+  const currentUserPerms = getEffectiveUserPermissions(currentUser);
 
   const data = editingUser ? userData : newUserData;
+  const targetRole = normalizeRole(data.role);
   const isEditingSuperAdmin = editingUser && normalizeRole(editingUser.role) === 'super_admin';
-  const isBlockedFromEditing = isEditingSuperAdmin && !isSuperAdmin;
+  const isEditingOtherAdmin = editingUser && normalizeRole(editingUser.role) === 'admin' && Number(editingUser.id) !== Number(currentUser?.id);
+  const isEditingSelfAdmin = editingUser && normalizeRole(editingUser.role) === 'admin' && Number(editingUser.id) === Number(currentUser?.id);
+  const isBlockedFromEditing = (isEditingSuperAdmin || isEditingOtherAdmin) && !isSuperAdmin;
+
+  const updateData = (patch) => {
+    const next = { ...data, ...patch };
+    if (editingUser && onUserChange) {
+      onUserChange(next);
+    } else if (onNewUserChange) {
+      onNewUserChange(next);
+    }
+  };
 
   const handleChange = (field, value) => {
-    if (editingUser && onUserChange) {
-      onUserChange({ ...data, [field]: value });
-    } else if (onNewUserChange) {
-      onNewUserChange({ ...data, [field]: value });
+    updateData({ [field]: value });
+  };
+
+  const filterAssignableDefaults = (role) => {
+    const defaults = getDefaultPermissionsForRole(role);
+    if (isSuperAdmin) return defaults;
+    return defaults.filter((key) => STANDARD_PERMISSION_KEYS.includes(key) && currentUserPerms.includes(key));
+  };
+
+  const handleRoleChange = (nextRole) => {
+    const norm = normalizeRole(nextRole);
+    updateData({
+      role: norm,
+      permissions: filterAssignableDefaults(norm),
+    });
+  };
+
+  const currentPermissions = targetRole === 'super_admin'
+    ? ALL_PERMISSION_KEYS
+    : (Array.isArray(data.permissions)
+      ? normalizePermissionList(data.permissions)
+      : getDefaultPermissionsForRole(targetRole));
+
+  const canToggleModule = (mod) => {
+    if (isBlockedFromEditing || targetRole === 'super_admin') return false;
+    if (isSuperAdmin) return true;
+    return !mod.privileged && currentUserPerms.includes(mod.key);
+  };
+
+  const handleTogglePermission = (mod) => {
+    if (!canToggleModule(mod)) return;
+    const exists = currentPermissions.includes(mod.key);
+    const nextPerms = exists
+      ? currentPermissions.filter((k) => k !== mod.key)
+      : [...currentPermissions, mod.key];
+    handleChange("permissions", normalizePermissionList(nextPerms));
+  };
+
+  const handleSelectAllPermissions = () => {
+    if (isBlockedFromEditing || targetRole === 'super_admin') return;
+    if (isSuperAdmin) {
+      handleChange("permissions", [...ALL_PERMISSION_KEYS]);
+    } else {
+      const preservedPrivileged = currentPermissions.filter((k) => !STANDARD_PERMISSION_KEYS.includes(k));
+      const assignableStandard = STANDARD_PERMISSION_KEYS.filter((k) => currentUserPerms.includes(k));
+      handleChange("permissions", normalizePermissionList([...preservedPrivileged, ...assignableStandard]));
+    }
+  };
+
+  const handleClearPermissions = () => {
+    if (isBlockedFromEditing || targetRole === 'super_admin') return;
+    if (isSuperAdmin) {
+      handleChange("permissions", []);
+    } else {
+      const preservedPrivileged = currentPermissions.filter((k) => !STANDARD_PERMISSION_KEYS.includes(k));
+      handleChange("permissions", preservedPrivileged);
+    }
+  };
+
+  const handleResetRoleDefaults = () => {
+    if (isBlockedFromEditing || targetRole === 'super_admin') return;
+    if (isSuperAdmin) {
+      handleChange("permissions", getDefaultPermissionsForRole(targetRole));
+    } else {
+      const preservedPrivileged = currentPermissions.filter((k) => !STANDARD_PERMISSION_KEYS.includes(k));
+      const defaultStd = filterAssignableDefaults(targetRole);
+      handleChange("permissions", normalizePermissionList([...preservedPrivileged, ...defaultStd]));
     }
   };
 
@@ -107,9 +192,12 @@ export default function UserModal({
     { value: "user", label: t('users.roleUser', 'User') },
     { value: "guide_editor", label: t('users.roleGuideEditor', 'Tourism Content Editor') },
     { value: "business_owner", label: t('users.roleBusinessOwner', 'Business Owner') },
-    { value: "admin", label: t('users.roleAdmin', 'Admin') },
+    ...((isSuperAdmin || isEditingSelfAdmin) ? [{ value: "admin", label: t('users.roleAdmin', 'Admin') }] : []),
     ...(isSuperAdmin ? [{ value: "super_admin", label: t('users.roleSuperAdmin', 'Super Admin') }] : [])
   ];
+
+  const standardModules = PERMISSION_MODULES.filter((m) => !m.privileged);
+  const privilegedModules = PERMISSION_MODULES.filter((m) => m.privileged);
 
   return (
     <div
@@ -119,7 +207,7 @@ export default function UserModal({
       aria-modal="true"
     >
       <div
-        className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] rounded-md shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] animate-alert-popup"
+        className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] rounded-md shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-alert-popup"
         onClick={(e) => e.stopPropagation()}
       >
         
@@ -153,7 +241,9 @@ export default function UserModal({
               <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-800 dark:text-amber-300">
                 <span className="font-bold block mb-0.5">{t('users.superAdminProtected', 'Super Admin Protected')}</span>
-                {t('users.superAdminProtectedMsg', 'Only Super Administrators can modify Super Admin accounts.')}
+                {isEditingOtherAdmin
+                  ? t('users.adminEditOtherAdminDenied', 'Administrators cannot modify other Administrator accounts.')
+                  : t('users.superAdminProtectedMsg', 'Only Super Administrators can modify Super Admin accounts.')}
               </div>
             </div>
           )}
@@ -319,8 +409,8 @@ export default function UserModal({
                 <Shield className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <select
                   value={normalizeRole(data.role) || "user"}
-                  onChange={(e) => handleChange("role", e.target.value)}
-                  disabled={isBlockedFromEditing}
+                  onChange={(e) => handleRoleChange(e.target.value)}
+                  disabled={isBlockedFromEditing || (isEditingSelfAdmin && !isSuperAdmin)}
                   className="appearance-none w-full bg-[var(--color-bg-light)] dark:bg-[var(--color-input-dark-bg)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)]/70 rounded-md pl-9 pr-9 py-2.5 text-sm text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] cursor-pointer disabled:opacity-50"
                 >
                   {availableRoles.map(role => (
@@ -329,6 +419,11 @@ export default function UserModal({
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               </div>
+              {!isSuperAdmin && (
+                <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                  {t('users.adminRoleLimitHint', 'Admin limit: Only Super Admin can assign Admin or Super Admin roles.')}
+                </p>
+              )}
             </div>
 
             <div>
@@ -348,6 +443,144 @@ export default function UserModal({
                   <option value="Suspended">{t('users.statusSuspended', 'Suspended')}</option>
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+
+          {/* Role Authorization & Permissions Checkboxes */}
+          <div className="rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-surface-hover-light)]/40 dark:bg-[var(--color-input-dark-bg)]/40 p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#003E83] dark:text-blue-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
+                      {t('users.roleAuthTitle', 'Role Authorization & Permissions')}
+                    </h4>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-[#003E83] dark:bg-blue-950/50 dark:text-blue-300 border border-blue-100 dark:border-blue-900/40">
+                      {t('users.permsSelectedCount', '{count} of {total} allowed', {
+                        count: currentPermissions.length,
+                        total: ALL_PERMISSION_KEYS.length,
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mt-0.5">
+                    {t('users.roleAuthDesc', 'Tick the modules this account is authorized to access.')}
+                  </p>
+                </div>
+              </div>
+
+              {!isBlockedFromEditing && targetRole !== 'super_admin' && (
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={handleSelectAllPermissions}
+                    className="px-2 py-1 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-medium cursor-pointer transition-colors"
+                  >
+                    {t('users.btnSelectAll', 'Select All')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetRoleDefaults}
+                    className="px-2 py-1 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-gray-100 dark:hover:bg-zinc-800 font-medium cursor-pointer transition-colors"
+                  >
+                    {t('users.btnRoleDefaults', 'Role Defaults')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearPermissions}
+                    className="px-2 py-1 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium cursor-pointer transition-colors"
+                  >
+                    {t('users.btnClearAll', 'Clear')}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {targetRole === 'super_admin' && (
+              <div className="px-3 py-2 rounded-md bg-purple-50 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/50 text-[11px] text-purple-800 dark:text-purple-300">
+                {t('users.roleAuthSuperAdminNote', 'Super Admin accounts automatically have unrestricted access to all modules.')}
+              </div>
+            )}
+
+            {!isSuperAdmin && targetRole !== 'super_admin' && (
+              <div className="px-3 py-2 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-300">
+                {t('users.roleAuthAdminLimitNote', 'Admin Limit: You can assign standard modules only. Privileged modules require Super Admin.')}
+              </div>
+            )}
+
+            {/* Standard Modules */}
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+                {t('users.standardModulesTitle', 'Standard Modules')}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {standardModules.map((mod) => {
+                  const checked = currentPermissions.includes(mod.key);
+                  const editable = canToggleModule(mod);
+                  return (
+                    <label
+                      key={mod.key}
+                      className={`flex items-center gap-2.5 px-2.5 py-2 rounded-md border text-xs transition-colors select-none ${
+                        checked
+                          ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/60 text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] font-medium'
+                          : 'bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]'
+                      } ${editable ? 'cursor-pointer hover:border-[#003E83]/50' : 'opacity-65 cursor-not-allowed'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!editable}
+                        onChange={() => handleTogglePermission(mod)}
+                        className="w-4 h-4 rounded border-gray-300 text-[#003E83] focus:ring-[#003E83] accent-[#003E83] cursor-pointer disabled:cursor-not-allowed"
+                      />
+                      <span className="truncate">{t(mod.i18nKey, mod.label)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Privileged Modules */}
+            <div className="space-y-2 pt-2 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+                  {t('users.privilegedModulesTitle', 'Privileged Modules (Super Admin Only)')}
+                </p>
+                {!isSuperAdmin && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                    <Lock className="w-2.5 h-2.5" />
+                    {t('users.superAdminOnlyBadge', 'Super Admin Only')}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {privilegedModules.map((mod) => {
+                  const checked = currentPermissions.includes(mod.key);
+                  const editable = canToggleModule(mod);
+                  return (
+                    <label
+                      key={mod.key}
+                      className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-md border text-xs transition-colors select-none ${
+                        checked
+                          ? 'bg-purple-50/70 dark:bg-purple-950/30 border-purple-200 dark:border-purple-800/60 text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] font-medium'
+                          : 'bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]'
+                      } ${editable ? 'cursor-pointer hover:border-purple-500/50' : 'opacity-60 cursor-not-allowed'}`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!editable}
+                          onChange={() => handleTogglePermission(mod)}
+                          className="w-4 h-4 rounded border-gray-300 text-[#003E83] focus:ring-[#003E83] accent-[#003E83] cursor-pointer disabled:cursor-not-allowed"
+                        />
+                        <span className="truncate">{t(mod.i18nKey, mod.label)}</span>
+                      </span>
+                      {!isSuperAdmin && <Lock className="w-3 h-3 text-gray-400 shrink-0" />}
+                    </label>
+                  );
+                })}
               </div>
             </div>
           </div>

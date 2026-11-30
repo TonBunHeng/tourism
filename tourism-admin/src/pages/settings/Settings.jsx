@@ -34,6 +34,9 @@ import NotificationTab from "./NotificationTab";
 import SecurityTab from "./SecurityTab";
 import BackupTab from "./BackupTab";
 import settingService from "../../services/settingService";
+import notificationService from "../../services/notificationService";
+import authService from "../../services/authService";
+import { hasUserPermission } from "../../utils/permissions";
 import { useAlert } from "../../context/AlertContext";
 import { useSearch } from "../../context/SearchContext";
 import { useLanguage } from "../../i18n";
@@ -187,41 +190,58 @@ const BOOLEAN_KEYS = new Set([
 
 const SETTING_TAB_IDS = ["general", "appearance", "notifications", "security", "backup"];
 
+const LIMITED_TAB_IDS = ["appearance", "notifications"];
+
 export default function Settings() {
   const { t } = useLanguage();
   const { showConfirm, showSuccess, showError } = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
+  const currentUser = authService.getCurrentUser();
+  const isPrivileged = hasUserPermission(currentUser, 'settings');
 
-  const settingTabs = useMemo(() => [
-    { id: "general", label: t('settings.tabGeneral', 'General'), icon: SettingsIcon },
-    { id: "appearance", label: t('settings.tabAppearance', 'Appearance'), icon: Palette },
-    { id: "notifications", label: t('settings.tabNotifications', 'Notifications'), icon: Bell },
-    { id: "security", label: t('settings.tabSecurity', 'Security'), icon: Shield },
-    { id: "backup", label: t('settings.tabBackup', 'Backup & Restore'), icon: Database }
-  ], [t]);
+  const settingTabs = useMemo(() => {
+    const allTabs = [
+      { id: "general", label: t('settings.tabGeneral', 'General'), icon: SettingsIcon },
+      { id: "appearance", label: t('settings.tabAppearance', 'Appearance'), icon: Palette },
+      { id: "notifications", label: t('settings.tabNotifications', 'Notifications'), icon: Bell },
+      { id: "security", label: t('settings.tabSecurity', 'Security'), icon: Shield },
+      { id: "backup", label: t('settings.tabBackup', 'Backup & Restore'), icon: Database }
+    ];
+    return isPrivileged ? allTabs : allTabs.filter((tab) => LIMITED_TAB_IDS.includes(tab.id));
+  }, [t, isPrivileged]);
+
+  const allowedTabIds = useMemo(() => settingTabs.map((tab) => tab.id), [settingTabs]);
 
   // Tab persistence via search param + sessionStorage
   const [activeTab, setActiveTab] = useState(() => {
+    const fallbackTab = isPrivileged ? "general" : "appearance";
     const tabFromUrl = searchParams.get('tab');
-    if (tabFromUrl && SETTING_TAB_IDS.includes(tabFromUrl)) return tabFromUrl;
+    if (tabFromUrl && (isPrivileged ? SETTING_TAB_IDS : LIMITED_TAB_IDS).includes(tabFromUrl)) {
+      return tabFromUrl;
+    }
     const tabFromStorage = sessionStorage.getItem('settings_active_tab');
-    if (tabFromStorage && SETTING_TAB_IDS.includes(tabFromStorage)) return tabFromStorage;
-    return "general";
+    if (tabFromStorage && (isPrivileged ? SETTING_TAB_IDS : LIMITED_TAB_IDS).includes(tabFromStorage)) {
+      return tabFromStorage;
+    }
+    return fallbackTab;
   });
 
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const { searchTerm: searchQuery } = useSearch();
 
-  // Keep activeTab reactive to browser search param changes
+  // Keep activeTab reactive to browser search param changes & role tab limits
   useEffect(() => {
     const tabFromUrl = searchParams.get('tab');
-    if (tabFromUrl && tabFromUrl !== activeTab && SETTING_TAB_IDS.includes(tabFromUrl)) {
+    if (tabFromUrl && allowedTabIds.includes(tabFromUrl) && tabFromUrl !== activeTab) {
       setActiveTab(tabFromUrl);
       sessionStorage.setItem('settings_active_tab', tabFromUrl);
+    } else if (!allowedTabIds.includes(activeTab)) {
+      const fallback = allowedTabIds[0] || "appearance";
+      setActiveTab(fallback);
+      sessionStorage.setItem('settings_active_tab', fallback);
     }
-  }, [searchParams, activeTab]);
+  }, [searchParams, activeTab, allowedTabIds]);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId);
@@ -307,62 +327,105 @@ export default function Settings() {
 
   const loadSettingsData = async (silent = false) => {
     try {
-      const res = await settingService.getSettings();
-      if (res.success && res.data && res.data.length > 0) {
-        const loaded = { ...defaultSettings };
-        res.data.forEach((item) => {
-          const rawKey = item.key || item.setting_key;
-          let val = item.value !== undefined ? item.value : item.setting_value;
-          if (rawKey && val !== undefined && val !== null) {
-            const camelKey = SNAKE_TO_CAMEL[rawKey];
-            const isBool = BOOLEAN_KEYS.has(rawKey) || (camelKey && BOOLEAN_KEYS.has(camelKey));
+      const loaded = { ...defaultSettings };
 
-            if (isBool) {
-              val = val === true || val === "true" || val === 1 || val === "1";
-            }
+      if (!isPrivileged) {
+        const [appRes, notifRes] = await Promise.all([
+          settingService.getAppearanceSettings().catch(() => null),
+          notificationService.getSettings().catch(() => null),
+        ]);
 
-            if (Object.prototype.hasOwnProperty.call(loaded, rawKey)) {
-              loaded[rawKey] = val;
+        if (appRes?.success && Array.isArray(appRes.data)) {
+          appRes.data.forEach((item) => {
+            const rawKey = item.key || item.setting_key;
+            let val = item.value !== undefined ? item.value : item.setting_value;
+            if (rawKey && val !== undefined && val !== null) {
+              const camelKey = SNAKE_TO_CAMEL[rawKey];
+              if (BOOLEAN_KEYS.has(rawKey) || (camelKey && BOOLEAN_KEYS.has(camelKey))) {
+                val = val === true || val === "true" || val === 1 || val === "1";
+              }
+              if (Object.prototype.hasOwnProperty.call(loaded, rawKey)) loaded[rawKey] = val;
+              if (camelKey && Object.prototype.hasOwnProperty.call(loaded, camelKey)) loaded[camelKey] = val;
             }
-            if (camelKey && Object.prototype.hasOwnProperty.call(loaded, camelKey)) {
-              loaded[camelKey] = val;
+          });
+        }
+
+        if (notifRes?.success && notifRes.data) {
+          loaded.pushNotifications = Boolean(notifRes.data.push_enabled);
+          loaded.newEventAlert = Boolean(notifRes.data.events_enabled);
+          loaded.emailNotifications = Boolean(notifRes.data.messages_enabled);
+          loaded.newReviewAlert = Boolean(notifRes.data.messages_enabled);
+          loaded.newUserAlert = Boolean(notifRes.data.system_enabled);
+          loaded.securityAlert = Boolean(notifRes.data.system_enabled);
+          loaded.deletionRequestAlert = Boolean(notifRes.data.system_enabled);
+          loaded.smsNotifications = Boolean(notifRes.data.promotions_enabled);
+        }
+      } else {
+        const res = await settingService.getSettings();
+        if (res.success && res.data && res.data.length > 0) {
+          res.data.forEach((item) => {
+            const rawKey = item.key || item.setting_key;
+            let val = item.value !== undefined ? item.value : item.setting_value;
+            if (rawKey && val !== undefined && val !== null) {
+              const camelKey = SNAKE_TO_CAMEL[rawKey];
+              const isBool = BOOLEAN_KEYS.has(rawKey) || (camelKey && BOOLEAN_KEYS.has(camelKey));
+
+              if (isBool) {
+                val = val === true || val === "true" || val === 1 || val === "1";
+              }
+
+              if (Object.prototype.hasOwnProperty.call(loaded, rawKey)) {
+                loaded[rawKey] = val;
+              }
+              if (camelKey && Object.prototype.hasOwnProperty.call(loaded, camelKey)) {
+                loaded[camelKey] = val;
+              }
             }
+          });
+        }
+      }
+
+      if (localStorage.getItem('theme') !== null) {
+        loaded.theme = getInitialTheme();
+      }
+      if (localStorage.getItem('sidebar_style') !== null) {
+        loaded.sidebarStyle = getInitialSidebarStyle();
+      }
+      if (localStorage.getItem('font_size') !== null) {
+        loaded.fontSize = getInitialFontSize();
+      }
+      if (localStorage.getItem('font_family') !== null) {
+        loaded.fontFamily = getInitialFontFamily();
+      }
+      try {
+        const savedExpanded = localStorage.getItem('sidebar_expanded');
+        if (savedExpanded !== null) {
+          const parsedExpanded = JSON.parse(savedExpanded);
+          if (typeof parsedExpanded === 'boolean') {
+            loaded.compactSidebar = !parsedExpanded;
           }
-        });
-
-        if (localStorage.getItem('theme') !== null) {
-          loaded.theme = getInitialTheme();
+        } else if (localStorage.getItem('compact_sidebar') !== null) {
+          loaded.compactSidebar = getInitialCompactSidebar();
         }
-        try {
-          const savedExpanded = localStorage.getItem('sidebar_expanded');
-          if (savedExpanded !== null) {
-            const parsedExpanded = JSON.parse(savedExpanded);
-            if (typeof parsedExpanded === 'boolean') {
-              loaded.compactSidebar = !parsedExpanded;
-            }
-          } else if (localStorage.getItem('compact_sidebar') !== null) {
-            loaded.compactSidebar = getInitialCompactSidebar();
-          }
-        } catch {
-          // Keep loaded.compactSidebar from backend
-        }
-        applyTheme(loaded.theme);
-        applySidebarStyle(loaded.sidebarStyle);
-        applyCompactSidebar(loaded.compactSidebar);
-        applyFontSize(loaded.fontSize);
-        applyFontFamily(loaded.fontFamily);
-        applyBranding({
-          appName: loaded.appName || loaded.siteName,
-          logoUrl: loaded.logoUrl || '',
-          faviconUrl: loaded.faviconUrl || ''
-        });
-        setSettings(loaded);
-        if (!silent) {
-          showSuccess(
-            t('settings.settingsSyncedMsg', 'Settings reloaded and synchronized with server.'),
-            t('settings.settingsSyncedTitle', 'Settings Synced')
-          );
-        }
+      } catch {
+        // Keep loaded.compactSidebar from backend
+      }
+      applyTheme(loaded.theme);
+      applySidebarStyle(loaded.sidebarStyle);
+      applyCompactSidebar(loaded.compactSidebar);
+      applyFontSize(loaded.fontSize);
+      applyFontFamily(loaded.fontFamily);
+      applyBranding({
+        appName: loaded.appName || loaded.siteName,
+        logoUrl: loaded.logoUrl || '',
+        faviconUrl: loaded.faviconUrl || ''
+      });
+      setSettings(loaded);
+      if (!silent) {
+        showSuccess(
+          t('settings.settingsSyncedMsg', 'Settings reloaded and synchronized with server.'),
+          t('settings.settingsSyncedTitle', 'Settings Synced')
+        );
       }
     } catch (e) {
       console.error("Failed to load settings from API:", e);
@@ -383,22 +446,13 @@ export default function Settings() {
     return () => {
       isMounted = false;
     };
-  }, [defaultSettings]);
+  }, [defaultSettings, isPrivileged]);
 
   useRealtimeSync(
     () => loadSettingsData(true),
     20000,
     ['settings_updated']
   );
-
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    try {
-      await loadSettingsData(false);
-    } finally {
-      setIsRefreshing(false);
-    }
-  };
 
   // Search Match Calculator
   const searchMatchCounts = useMemo(() => {
@@ -428,6 +482,30 @@ export default function Settings() {
   const handleSave = async () => {
     setSaving(true);
     try {
+      if (!isPrivileged) {
+        if (settings.theme) applyTheme(settings.theme);
+        if (settings.sidebarStyle) applySidebarStyle(settings.sidebarStyle);
+        applyCompactSidebar(Boolean(settings.compactSidebar));
+        if (settings.fontSize) applyFontSize(settings.fontSize);
+        if (settings.fontFamily) applyFontFamily(settings.fontFamily);
+
+        await notificationService.updateSettings({
+          push_enabled: Boolean(settings.pushNotifications),
+          events_enabled: Boolean(settings.newEventAlert),
+          messages_enabled: Boolean(settings.emailNotifications || settings.newReviewAlert),
+          system_enabled: Boolean(settings.newUserAlert || settings.securityAlert || settings.deletionRequestAlert),
+          promotions_enabled: Boolean(settings.smsNotifications),
+        });
+
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 3000);
+        showSuccess(
+          t('settings.saveSuccessMsg', 'Preferences have been saved and applied successfully.'),
+          t('settings.saveSuccessTitle', 'Settings Saved')
+        );
+        return;
+      }
+
       // Construct settings payload with proper group assignment
       const settingsArray = [];
 
@@ -526,13 +604,32 @@ export default function Settings() {
       type: "warning"
     });
     if (confirmed) {
-      setSettings(defaultSettings);
+      if (!isPrivileged) {
+        setSettings((prev) => ({
+          ...prev,
+          theme: 'system',
+          sidebarStyle: 'light',
+          compactSidebar: false,
+          fontSize: 'medium',
+          fontFamily: 'inter',
+          pushNotifications: true,
+          emailNotifications: true,
+          smsNotifications: false,
+          newUserAlert: true,
+          newReviewAlert: true,
+          newEventAlert: true,
+          deletionRequestAlert: true,
+          securityAlert: true,
+        }));
+      } else {
+        setSettings(defaultSettings);
+        applyBranding({ appName: defaultSettings.appName, logoUrl: '', faviconUrl: '' });
+      }
       applyTheme('system');
       applySidebarStyle('light');
       applyCompactSidebar(false);
       applyFontSize('medium');
       applyFontFamily('inter');
-      applyBranding({ appName: defaultSettings.appName, logoUrl: '', faviconUrl: '' });
       showSuccess(
         t('settings.resetSuccessMsg', 'Settings restored to system defaults.'),
         t('settings.resetSuccessTitle', 'Settings Reset')
@@ -541,6 +638,9 @@ export default function Settings() {
   };
 
   const renderTabContent = () => {
+    if (!allowedTabIds.includes(activeTab)) {
+      return <AppearanceTab settings={settings} setSettings={setSettings} />;
+    }
     switch (activeTab) {
       case "general":
         return <GeneralTab settings={settings} setSettings={setSettings} />;
@@ -562,8 +662,8 @@ export default function Settings() {
       {/* Settings Header */}
       <SettingsHeader />
 
-      {/* KPI Overview Summary Stats */}
-      <SettingsStats settings={settings} />
+      {/* KPI Overview Summary Stats (Admin / Super Admin only) */}
+      {isPrivileged && <SettingsStats settings={settings} />}
 
       {/* Main Settings Card */}
       <div className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] overflow-hidden flex flex-col min-h-[550px]">

@@ -30,15 +30,24 @@ class EnsureAdminRole
             return $this->errorResponse('Account is ' . strtolower($user->status) . '. Please contact support.', 403);
         }
 
-        // Admin & Super Admin have full admin level access
+        // Admin & Super Admin have full admin level access when not explicitly restricted
+        if ($user->isSuperAdmin()) {
+            return $next($request);
+        }
+
+        if (empty($roles)) {
+            if ($user->canAccessAdminPanel()) {
+                return $next($request);
+            }
+
+            return $this->errorResponse('Access denied. Administrator privileges required.', 403);
+        }
+
         if ($user->isAdmin()) {
             return $next($request);
         }
 
-        $allowedRoles = !empty($roles)
-            ? array_map([User::class, 'normalizeRole'], $roles)
-            : [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_GUIDE_EDITOR];
-
+        $allowedRoles = array_map([User::class, 'normalizeRole'], $roles);
         $userRole = User::normalizeRole($user->role);
 
         if (!in_array($userRole, $allowedRoles, true)) {

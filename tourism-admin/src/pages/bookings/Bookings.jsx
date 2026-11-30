@@ -5,6 +5,8 @@ import {
   ExternalLink
 } from 'lucide-react';
 import bookingService from '../../services/bookingService';
+import deletionRequestService from '../../services/deletionRequestService';
+import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
 import TableActionGroup from '../../components/common/TableActionGroup';
 import BookingDetailsModal from './BookingDetailsModal';
@@ -22,6 +24,8 @@ export default function Bookings() {
   const { t } = useLanguage();
   const { showConfirm, showSuccess, showError } = useAlert();
   const { searchTerm: search } = useSearch();
+  const currentUser = authService.getCurrentUser();
+  const isSuperAdmin = isSuperAdminRole(currentUser?.role);
 
   const cachedData = getPageCache('bookings_data');
   const [bookings, setBookings] = useState(() => cachedData || []);
@@ -180,10 +184,41 @@ export default function Bookings() {
 
   // Delete Booking
   const handleDeleteBooking = async (booking) => {
+    const refLabel = booking.booking_reference || `#${booking.id}`;
+
+    if (isSuperAdmin) {
+      const confirmed = await showConfirm({
+        title: t('bookings.deleteTitle', 'Delete Booking Record'),
+        message: t('bookings.deleteMessage', 'Are you sure you want to delete reservation "{ref}" permanently?\n\nThis action cannot be undone.').replace('{ref}', refLabel),
+        confirmText: t('bookings.deleteConfirmBtn', 'Delete Record'),
+        type: 'danger'
+      });
+
+      if (!confirmed) return;
+
+      setActionLoadingId(booking.id);
+      try {
+        await bookingService.deleteBooking(booking.id);
+        setBookings(prev => prev.filter(b => b.id !== booking.id));
+        if (selectedBooking && selectedBooking.id === booking.id) {
+          setSelectedBooking(null);
+        }
+        showSuccess(
+          t('bookings.deletedSuccess', 'Reservation "{ref}" has been removed.').replace('{ref}', refLabel),
+          t('bookings.deletedTitle', 'Booking Deleted')
+        );
+      } catch (err) {
+        showError(err.message || t('bookings.deleteFailed', 'Failed to delete booking.'), t('bookings.deleteFailedTitle', 'Delete Failed'));
+      } finally {
+        setActionLoadingId(null);
+      }
+      return;
+    }
+
     const confirmed = await showConfirm({
-      title: t('bookings.deleteTitle', 'Delete Booking Record'),
-      message: t('bookings.deleteMessage', 'Are you sure you want to delete reservation "{ref}" permanently?\n\nThis action cannot be undone.').replace('{ref}', booking.booking_reference),
-      confirmText: t('bookings.deleteConfirmBtn', 'Delete Record'),
+      title: t('bookings.deletionRequestTitle', 'Submit Deletion Request'),
+      message: t('bookings.deletionRequestMessage', 'Are you sure you want to submit a deletion request for reservation "{ref}"?\n\nThis will be sent to the Super Administrator for approval.').replace('{ref}', refLabel),
+      confirmText: t('bookings.submitDeletionBtn', 'Submit Deletion'),
       type: 'danger'
     });
 
@@ -191,17 +226,23 @@ export default function Bookings() {
 
     setActionLoadingId(booking.id);
     try {
-      await bookingService.deleteBooking(booking.id);
-      setBookings(prev => prev.filter(b => b.id !== booking.id));
-      if (selectedBooking && selectedBooking.id === booking.id) {
-        setSelectedBooking(null);
-      }
+      await deletionRequestService.createRequest({
+        request_type: 'item',
+        reason: t('bookings.deletionRequestReason', 'Request to delete booking record: {ref}').replace('{ref}', refLabel),
+        urgency: 'low',
+        items: [{
+          item_type: 'booking',
+          item_id: booking.id,
+          item_name: refLabel,
+          category: 'Bookings'
+        }]
+      });
       showSuccess(
-        t('bookings.deletedSuccess', 'Reservation "{ref}" has been removed.').replace('{ref}', booking.booking_reference),
-        t('bookings.deletedTitle', 'Booking Deleted')
+        t('bookings.deletionRequestSuccessMsg', 'Deletion request for "{ref}" has been submitted to Super Admin for approval.').replace('{ref}', refLabel),
+        t('bookings.requestSubmittedTitle', 'Request Submitted')
       );
     } catch (err) {
-      showError(err.message || t('bookings.deleteFailed', 'Failed to delete booking.'), t('bookings.deleteFailedTitle', 'Delete Failed'));
+      showError(err.message || t('bookings.submissionFailedMsg', 'Failed to submit deletion request.'), t('bookings.submissionFailedTitle', 'Submission Failed'));
     } finally {
       setActionLoadingId(null);
     }

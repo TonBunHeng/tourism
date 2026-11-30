@@ -9,17 +9,18 @@ use App\Models\GalleryMedia;
 use App\Models\GalleryMediaTag;
 use App\Models\Place;
 use App\Traits\ApiResponse;
+use App\Traits\HandlesGalleryComments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class GalleryController extends Controller
 {
-    use ApiResponse;
+    use ApiResponse, HandlesGalleryComments;
 
     public function index(Request $request): JsonResponse
     {
-        $query = GalleryMedia::with(['category', 'place', 'uploader', 'tags']);
+        $query = GalleryMedia::with(['category', 'place', 'uploader', 'tags', 'allComments', 'likes']);
 
         if ($search = $request->query('search')) {
             $query->where('title', 'like', "%{$search}%");
@@ -123,7 +124,7 @@ class GalleryController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $media = GalleryMedia::with(['category', 'place', 'uploader', 'tags'])->find($id);
+        $media = GalleryMedia::with(['category', 'place', 'uploader', 'tags', 'allComments', 'likes'])->find($id);
 
         if (!$media) {
             return $this->errorResponse('Gallery item not found.', 404);

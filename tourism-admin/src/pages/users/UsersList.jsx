@@ -106,7 +106,9 @@ export default function UsersList({
               const isActive = String(user.status || '').toLowerCase() === 'active';
               const isOnline = isActive && Boolean(user.is_online || user.onlineStatus === 'Online');
               const isRowSuperAdmin = normalizeRole(user.role) === 'super_admin';
-              const canModifyRow = isSuperAdmin || !isRowSuperAdmin;
+              const isRowOtherAdmin = normalizeRole(user.role) === 'admin' && Number(user.id) !== Number(currentUser?.id);
+              const canModifyRow = isSuperAdmin || (!isRowSuperAdmin && !isRowOtherAdmin);
+              const canDeleteRow = isSuperAdmin;
 
               return (
                 <tr
@@ -194,14 +196,14 @@ export default function UsersList({
                       </button>
                       <button
                         type="button"
-                        onClick={() => canModifyRow && handleDeleteItem(user.id)}
-                        disabled={!canModifyRow}
+                        onClick={() => canDeleteRow && handleDeleteItem(user.id)}
+                        disabled={!canDeleteRow}
                         className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                          canModifyRow 
+                          canDeleteRow 
                             ? 'text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] active:scale-90 hover:scale-105' 
                             : 'text-gray-300 dark:text-zinc-600 cursor-not-allowed opacity-50'
                         }`}
-                        title={canModifyRow ? t('users.tooltipDeleteUser', 'Delete User') : t('users.tooltipSuperAdminProtectedDelete', 'Only Super Admin can delete Super Admin accounts')}
+                        title={canDeleteRow ? t('users.tooltipDeleteUser', 'Delete User') : t('users.tooltipSuperAdminProtectedDelete', 'Only Super Admin can delete Super Admin accounts')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

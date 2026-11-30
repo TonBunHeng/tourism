@@ -17,6 +17,57 @@ class User extends Authenticatable
     public const ROLE_BUSINESS_OWNER = 'business_owner';
     public const ROLE_USER = 'user';
 
+    public const STANDARD_PERMISSIONS = [
+        'dashboard',
+        'bookings',
+        'tours',
+        'guides',
+        'places',
+        'categories',
+        'provinces',
+        'galleries',
+        'events',
+        'ratings',
+        'favorites',
+        'notifications',
+        'support',
+    ];
+
+    public const PRIVILEGED_PERMISSIONS = [
+        'businesses',
+        'finance',
+        'reports',
+        'users',
+        'tracking',
+        'security',
+        'settings',
+        'deletion_requests',
+    ];
+
+    public const ALL_PERMISSIONS = [
+        'dashboard',
+        'bookings',
+        'tours',
+        'guides',
+        'places',
+        'categories',
+        'provinces',
+        'galleries',
+        'events',
+        'ratings',
+        'favorites',
+        'notifications',
+        'support',
+        'businesses',
+        'finance',
+        'reports',
+        'users',
+        'tracking',
+        'security',
+        'settings',
+        'deletion_requests',
+    ];
+
     protected $table = 'users';
 
     protected $fillable = [
@@ -30,6 +81,7 @@ class User extends Authenticatable
         'email_verified_at',
         'avatar',
         'role',
+        'permissions',
         'status',
         'location',
         'verified',
@@ -56,6 +108,7 @@ class User extends Authenticatable
         return [
             'verified' => 'boolean',
             'two_factor_auth' => 'boolean',
+            'permissions' => 'array',
             'email_verified_at' => 'datetime',
             'last_active_at' => 'datetime',
             'created_at' => 'datetime',
@@ -240,9 +293,76 @@ class User extends Authenticatable
         return in_array($currentRole, $normalizedList, true);
     }
 
+    public static function defaultPermissionsForRole(?string $role): array
+    {
+        return match (self::normalizeRole($role)) {
+            self::ROLE_SUPER_ADMIN => self::ALL_PERMISSIONS,
+            self::ROLE_ADMIN => array_values(array_diff(self::ALL_PERMISSIONS, ['deletion_requests'])),
+            self::ROLE_GUIDE_EDITOR => self::STANDARD_PERMISSIONS,
+            default => [],
+        };
+    }
+
+    public static function normalizePermissions(?array $permissions): array
+    {
+        if (!is_array($permissions)) {
+            return [];
+        }
+
+        $clean = array_map(fn ($p) => strtolower(trim((string) $p)), $permissions);
+
+        return array_values(array_intersect(self::ALL_PERMISSIONS, array_unique($clean)));
+    }
+
+    public function getEffectivePermissions(): array
+    {
+        if ($this->isSuperAdmin()) {
+            return self::ALL_PERMISSIONS;
+        }
+
+        if ($this->permissions === null) {
+            return self::defaultPermissionsForRole($this->role);
+        }
+
+        return self::normalizePermissions($this->permissions);
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return in_array(strtolower(trim($permission)), $this->getEffectivePermissions(), true);
+    }
+
+    public function hasAnyPermission(array $permissions): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        $effective = $this->getEffectivePermissions();
+        foreach ($permissions as $permission) {
+            if (in_array(strtolower(trim($permission)), $effective, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function canAccessAdminPanel(): bool
     {
-        return in_array(self::normalizeRole($this->role), [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN], true);
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        if (in_array(self::normalizeRole($this->role), [self::ROLE_ADMIN, self::ROLE_GUIDE_EDITOR], true)) {
+            return !empty($this->getEffectivePermissions());
+        }
+
+        return !empty($this->getEffectivePermissions());
     }
 
     public function canModerate(): bool
@@ -251,7 +371,7 @@ class User extends Authenticatable
             self::ROLE_SUPER_ADMIN,
             self::ROLE_ADMIN,
             self::ROLE_GUIDE_EDITOR,
-        ], true);
+        ], true) || !empty($this->getEffectivePermissions());
     }
 
     public function getOnlineStatusAttribute(): string

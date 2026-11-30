@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { X, User, Check, Edit, MapPin } from "lucide-react";
 import { getUserStatusColor as getStatusColor, getRoleColor } from '../../utils/StatusUtils';
 import { normalizeRole } from '../../services/authService';
+import { PERMISSION_MODULES, getEffectiveUserPermissions } from '../../utils/permissions';
 import { useLanguage } from '../../i18n';
 
 export default function UserDetailsModal({ isOpen, user, onClose, onEdit, onEditUser }) {
@@ -55,6 +56,8 @@ export default function UserDetailsModal({ isOpen, user, onClose, onEdit, onEdit
   };
 
   const lastActiveTime = user.lastActive || '—';
+  const effectivePermissions = getEffectiveUserPermissions(user);
+  const permissionBadges = PERMISSION_MODULES.filter((m) => effectivePermissions.includes(m.key));
 
   return (
     <div
@@ -148,6 +151,32 @@ export default function UserDetailsModal({ isOpen, user, onClose, onEdit, onEdit
                 {t('users.lastActiveLabel', 'Last active: {time}', { time: lastActiveTime })}
               </span>
             </p>
+          </div>
+
+          <div className="bg-[var(--color-surface-hover-light)] dark:bg-[var(--color-input-dark-bg)]/50 p-3.5 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+              {t('users.labelPermissions', 'Role Authorization')}
+            </span>
+            {permissionBadges.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {permissionBadges.map((mod) => (
+                  <span
+                    key={mod.key}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                      mod.privileged
+                        ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/50'
+                        : 'bg-blue-50 text-[#003E83] border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/50'
+                    }`}
+                  >
+                    {t(mod.i18nKey, mod.label)}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mt-1.5">
+                {t('users.noPermissionsAssigned', 'No Admin Portal permissions assigned')}
+              </p>
+            )}
           </div>
         </div>
 

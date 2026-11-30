@@ -20,7 +20,7 @@ export default function SupportItemsList({
 
   const buildActions = (item, isDesktop = false) => {
     const motion = isDesktop ? 'active:scale-90 hover:scale-105 ' : '';
-    return [
+    const actions = [
       {
         key: 'edit',
         label: t('support.actionEdit', 'Edit'),
@@ -36,14 +36,17 @@ export default function SupportItemsList({
         icon: item.is_active ? XCircle : CheckCircle2,
         onClick: () => onToggleActive(item),
       },
-      {
+    ];
+    if (onDelete) {
+      actions.push({
         key: 'delete',
         label: t('support.actionDelete', 'Delete'),
         icon: Trash2,
         className: `${DELETE_BASE_CLASS} ${motion}cursor-pointer inline-flex`,
         onClick: () => onDelete(item),
-      },
-    ];
+      });
+    }
+    return actions;
   };
 
   return (

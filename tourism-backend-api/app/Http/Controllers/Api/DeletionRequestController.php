@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DeletionRequestResource;
+use App\Models\Booking;
 use App\Models\Category;
 use App\Models\DeletionRequest;
 use App\Models\DeletionRequestItem;
@@ -280,6 +281,9 @@ class DeletionRequestController extends Controller
                                 break;
                             case 'business':
                                 Business::find($itemId)?->delete();
+                                break;
+                            case 'booking':
+                                Booking::find($itemId)?->delete();
                                 break;
                         }
                     }

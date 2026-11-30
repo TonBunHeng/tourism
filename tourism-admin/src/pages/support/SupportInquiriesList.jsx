@@ -22,22 +22,27 @@ export default function SupportInquiriesList({
     return key ? t(key, fallback) : fallback;
   };
 
-  const buildActions = (inq, isDesktop = false) => [
-    {
-      key: 'view',
-      label: t('support.actionInspectResolve', 'Inspect & Resolve'),
-      icon: Eye,
-      ...(isDesktop ? { className: VIEW_DESKTOP_CLASS } : {}),
-      onClick: () => onInspect(inq),
-    },
-    {
-      key: 'delete',
-      label: t('support.actionDeleteInquiry', 'Delete Inquiry'),
-      icon: Trash2,
-      className: `${DELETE_BASE_CLASS} ${isDesktop ? 'active:scale-90 hover:scale-105 ' : ''}cursor-pointer inline-flex`,
-      onClick: () => onDelete(inq),
-    },
-  ];
+  const buildActions = (inq, isDesktop = false) => {
+    const actions = [
+      {
+        key: 'view',
+        label: t('support.actionInspectResolve', 'Inspect & Resolve'),
+        icon: Eye,
+        ...(isDesktop ? { className: VIEW_DESKTOP_CLASS } : {}),
+        onClick: () => onInspect(inq),
+      },
+    ];
+    if (onDelete) {
+      actions.push({
+        key: 'delete',
+        label: t('support.actionDeleteInquiry', 'Delete Inquiry'),
+        icon: Trash2,
+        className: `${DELETE_BASE_CLASS} ${isDesktop ? 'active:scale-90 hover:scale-105 ' : ''}cursor-pointer inline-flex`,
+        onClick: () => onDelete(inq),
+      });
+    }
+    return actions;
+  };
 
   return (
     <>

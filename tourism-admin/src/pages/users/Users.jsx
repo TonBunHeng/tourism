@@ -8,6 +8,7 @@ import UserModal from './UserModal';
 import UserDetailsModal from './UserDetailsModal';
 import userService from '../../services/userService';
 import authService, { normalizeRole } from '../../services/authService';
+import { getDefaultPermissionsForRole, getEffectiveUserPermissions, normalizePermissionList } from '../../utils/permissions';
 import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import SimplePagination from '../../components/common/SimplePagination';
@@ -46,7 +47,8 @@ export default function Users() {
     email: "",
     phone: "",
     password: "",
-    role: "User",
+    role: "user",
+    permissions: [],
     status: "Active",
     location: "",
     subscription: "Free",
@@ -206,6 +208,7 @@ export default function Users() {
       phone: "",
       password: "",
       role: "user",
+      permissions: getDefaultPermissionsForRole("user"),
       status: "Active",
       location: "",
       subscription: "Free",
@@ -215,10 +218,20 @@ export default function Users() {
   };
 
   const openEditModal = (user) => {
-    const isTargetSuperAdmin = normalizeRole(user.role) === 'super_admin';
+    const targetNormRole = normalizeRole(user.role);
+    const isTargetSuperAdmin = targetNormRole === 'super_admin';
     if (isTargetSuperAdmin && !isSuperAdmin) {
       showError(
         t('users.superAdminEditDenied', 'Only Super Administrators can modify Super Admin accounts.'),
+        t('users.accessDenied', 'Access Denied')
+      );
+      return;
+    }
+
+    const isTargetOtherAdmin = targetNormRole === 'admin' && Number(user.id) !== Number(currentUser?.id);
+    if (isTargetOtherAdmin && !isSuperAdmin) {
+      showError(
+        t('users.adminEditOtherAdminDenied', 'Administrators cannot modify other Administrator accounts.'),
         t('users.accessDenied', 'Access Denied')
       );
       return;
@@ -230,7 +243,8 @@ export default function Users() {
       email: user.email,
       phone: user.phone || "",
       password: "",
-      role: normalizeRole(user.role),
+      role: targetNormRole,
+      permissions: getEffectiveUserPermissions(user),
       status: user.status || "Active",
       location: user.location || "",
       subscription: user.subscription || "Free",
@@ -259,9 +273,13 @@ export default function Users() {
     }
 
     try {
+      const normalizedRole = normalizeRole(formData.role);
       const payload = {
         ...formData,
-        role: normalizeRole(formData.role)
+        role: normalizedRole,
+        permissions: Array.isArray(formData.permissions)
+          ? normalizePermissionList(formData.permissions)
+          : getDefaultPermissionsForRole(normalizedRole)
       };
 
       if (editingUser) {

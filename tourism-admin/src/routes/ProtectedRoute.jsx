@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import authService, { normalizeRole } from '../services/authService';
+import { canUserAccessAdminPortal, hasUserPermission } from '../utils/permissions';
 import Forbidden from '../pages/error/Forbidden';
 
 const DEFAULT_ALLOWED_ROLES = [
@@ -13,15 +14,22 @@ const DEFAULT_ALLOWED_ROLES = [
  * Check if the given role matches any allowed role.
  * Super Admin always has full access to all admin routes.
  */
-const checkRolePermission = (role, allowedRoles) => {
-  if (!role) return false;
-  const userNorm = normalizeRole(role);
+const checkRolePermission = (user, allowedRoles, requiredPermission) => {
+  if (!user || !user.role) return false;
+  const userNorm = normalizeRole(user.role);
   if (userNorm === 'super_admin') return true;
 
-  const targetRoles = allowedRoles || DEFAULT_ALLOWED_ROLES;
-  const normalizedAllowed = (Array.isArray(targetRoles) ? targetRoles : [targetRoles])
-    .map(r => normalizeRole(r));
-  return normalizedAllowed.includes(userNorm);
+  if (requiredPermission) {
+    return hasUserPermission(user, requiredPermission);
+  }
+
+  if (allowedRoles) {
+    const normalizedAllowed = (Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles])
+      .map(r => normalizeRole(r));
+    return normalizedAllowed.includes(userNorm) || canUserAccessAdminPortal(user);
+  }
+
+  return canUserAccessAdminPortal(user);
 };
 
 /**
@@ -31,7 +39,7 @@ const checkRolePermission = (role, allowedRoles) => {
  * so navigation between routes happens instantly with ZERO artificial loading delays.
  * Background verification syncs authoritative state without blocking the user.
  */
-export default function ProtectedRoute({ allowedRoles = DEFAULT_ALLOWED_ROLES }) {
+export default function ProtectedRoute({ allowedRoles, requiredPermission }) {
   const location = useLocation();
 
   // Instant synchronous authentication state from localStorage
@@ -46,8 +54,8 @@ export default function ProtectedRoute({ allowedRoles = DEFAULT_ALLOWED_ROLES })
   const isAuthenticated = Boolean(token && user);
   const isAllowedRole = useMemo(() => {
     if (!isAuthenticated) return false;
-    return checkRolePermission(user?.role, allowedRoles);
-  }, [isAuthenticated, user?.role, allowedRoles]);
+    return checkRolePermission(user, allowedRoles || DEFAULT_ALLOWED_ROLES, requiredPermission);
+  }, [isAuthenticated, user, allowedRoles, requiredPermission]);
 
   useEffect(() => {
     let isMounted = true;

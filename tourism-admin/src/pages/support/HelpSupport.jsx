@@ -8,6 +8,7 @@ import SupportInquiriesList from './SupportInquiriesList';
 import SupportItemModal from './SupportItemModal';
 import SupportInquiryModal from './SupportInquiryModal';
 import supportService from '../../services/supportService';
+import authService, { isFullAdminRole } from '../../services/authService';
 import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import { useLanguage } from '../../i18n';
@@ -25,6 +26,7 @@ export default function HelpSupport() {
   const { showConfirm, showSuccess, showError } = useAlert();
   const { searchTerm } = useSearch();
   const { t } = useLanguage();
+  const canDelete = isFullAdminRole(authService.getCurrentUser()?.role);
 
   const [activeTab, setActiveTab] = useState('all');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -280,7 +282,7 @@ export default function HelpSupport() {
             inquiries={inquiries}
             startIndex={startIndex}
             onInspect={openInquiryModal}
-            onDelete={handleDeleteInquiry}
+            onDelete={canDelete ? handleDeleteInquiry : undefined}
           />
         ) : (
           <SupportItemsList
@@ -288,7 +290,7 @@ export default function HelpSupport() {
             startIndex={startIndex}
             onEdit={openEditModal}
             onToggleActive={handleToggleActive}
-            onDelete={handleDeleteItem}
+            onDelete={canDelete ? handleDeleteItem : undefined}
           />
         )}
 

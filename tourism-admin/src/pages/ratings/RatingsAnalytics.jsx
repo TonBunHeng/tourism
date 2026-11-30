@@ -30,6 +30,7 @@ import {
 } from 'recharts';
 import { Link } from 'react-router-dom';
 import reviewService from '../../services/reviewService';
+import RatingsSentiment from './RatingsSentiment';
 import { useLanguage } from '../../i18n';
 
 const EMPTY_REVIEWS = Object.freeze([]);
@@ -1003,6 +1004,20 @@ export default function RatingsAnalytics({ reviews: initialReviews = EMPTY_REVIE
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* 6. Rating Distribution & Overall Sentiment Breakdown */}
+      <RatingsSentiment
+        reviews={filteredReviews}
+        ratingDistribution={ratingDistribution}
+        stats={{
+          total_ratings: total,
+          positive_count: positiveCount,
+          neutral_count: neutralCount,
+          critical_count: criticalCount,
+          positive_sentiment_pct: positivePct,
+          critical_sentiment_pct: criticalPct,
+        }}
+      />
     </div>
   );
 }

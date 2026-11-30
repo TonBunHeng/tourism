@@ -16,6 +16,7 @@ class UserResource extends JsonResource
             'phone' => $this->phone,
             'avatar' => $this->avatar,
             'role' => $this->role,
+            'permissions' => $this->getEffectivePermissions(),
             'status' => $this->status,
             'location' => $this->location,
             'verified' => (bool) $this->verified,

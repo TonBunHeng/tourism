@@ -180,4 +180,92 @@ class RolePermissionTest extends TestCase
         $this->getJson('/api/dashboard')->assertStatus(403);
         $this->getJson('/api/users')->assertStatus(403);
     }
+
+    /**
+     * 6. Super Admin can assign any role and custom module permissions; permissions are enforced on routes.
+     */
+    public function test_super_admin_can_assign_custom_permissions_and_roles(): void
+    {
+        Sanctum::actingAs($this->superAdmin, ['*']);
+
+        // Super Admin creates a Tourism Content Editor with restricted modules + custom privileged 'reports'
+        $res = $this->postJson('/api/users', [
+            'name' => 'Scoped Editor',
+            'email' => 'scoped.editor@test.com',
+            'password' => 'password123',
+            'role' => 'guide_editor',
+            'permissions' => ['dashboard', 'places', 'reports'],
+            'status' => 'Active',
+        ]);
+        $res->assertStatus(201)
+            ->assertJsonPath('data.role', 'guide_editor')
+            ->assertJsonPath('data.permissions', ['dashboard', 'places', 'reports']);
+
+        $scopedEditor = User::where('email', 'scoped.editor@test.com')->firstOrFail();
+
+        Sanctum::actingAs($scopedEditor, ['*']);
+        $this->getJson('/api/dashboard')->assertStatus(200);
+        $this->getJson('/api/places')->assertStatus(200);
+        $this->getJson('/api/reports/analytics')->assertStatus(200);
+        $this->getJson('/api/events')->assertStatus(403);
+        $this->getJson('/api/users')->assertStatus(403);
+
+        // Super Admin creates an Admin without finance/security access
+        Sanctum::actingAs($this->superAdmin, ['*']);
+        $adminRes = $this->postJson('/api/users', [
+            'name' => 'Limited Admin',
+            'email' => 'limited.admin@test.com',
+            'password' => 'password123',
+            'role' => 'admin',
+            'permissions' => ['dashboard', 'users', 'places'],
+            'status' => 'Active',
+        ]);
+        $adminRes->assertStatus(201);
+
+        $limitedAdmin = User::where('email', 'limited.admin@test.com')->firstOrFail();
+        Sanctum::actingAs($limitedAdmin, ['*']);
+        $this->getJson('/api/users')->assertStatus(200);
+        $this->getJson('/api/payments')->assertStatus(403);
+        $this->getJson('/api/security-alerts')->assertStatus(403);
+    }
+
+    /**
+     * 7. Regular Admin has limits: cannot create Admin/Super Admin or grant privileged permissions.
+     */
+    public function test_admin_is_limited_in_role_and_permission_assignment(): void
+    {
+        Sanctum::actingAs($this->admin, ['*']);
+
+        // Admin CANNOT create another Admin
+        $this->postJson('/api/users', [
+            'name' => 'Blocked Admin',
+            'email' => 'blocked.admin@test.com',
+            'password' => 'password123',
+            'role' => 'admin',
+            'permissions' => ['dashboard', 'places'],
+            'status' => 'Active',
+        ])->assertStatus(403);
+
+        // Admin CANNOT grant privileged permissions to a non-admin role
+        $this->postJson('/api/users', [
+            'name' => 'Escalated Editor',
+            'email' => 'escalated.editor@test.com',
+            'password' => 'password123',
+            'role' => 'guide_editor',
+            'permissions' => ['dashboard', 'users', 'finance'],
+            'status' => 'Active',
+        ])->assertStatus(403);
+
+        // Admin CAN create a non-admin role with standard permissions
+        $okRes = $this->postJson('/api/users', [
+            'name' => 'Allowed Editor',
+            'email' => 'allowed.editor@test.com',
+            'password' => 'password123',
+            'role' => 'guide_editor',
+            'permissions' => ['dashboard', 'places', 'events'],
+            'status' => 'Active',
+        ]);
+        $okRes->assertStatus(201)
+            ->assertJsonPath('data.permissions', ['dashboard', 'places', 'events']);
+    }
 }

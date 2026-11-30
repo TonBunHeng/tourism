@@ -44,11 +44,6 @@ import HelpSupport from '../pages/support/HelpSupport';
 
 import { SearchProvider } from '../context/SearchContext';
 
-// Role Groups
-const ALL_ADMIN_ROLES = ['super_admin', 'admin', 'guide_editor', 'Super Admin', 'Admin', 'Guide / Editor', 'Tourism Content Editor'];
-const PRIVILEGED_ADMIN_ROLES = ['super_admin', 'admin', 'Super Admin', 'Admin'];
-const SUPER_ADMIN_ONLY_ROLES = ['super_admin', 'Super Admin'];
-
 const AppRoutes = () => {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -66,49 +61,82 @@ const AppRoutes = () => {
         <Route path="/forbidden" element={<Forbidden />} />
 
         {/* Protected Routes - General Admin Portal Access */}
-        <Route element={<ProtectedRoute allowedRoles={ALL_ADMIN_ROLES} />}>
+        <Route element={<ProtectedRoute />}>
           <Route element={<Main />}>
-            {/* General Administrative Pages */}
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/bookings" element={<Bookings />} />
-            <Route path="/tours" element={<Tours />} />
-            <Route path="/guides" element={<Guides />} />
-            <Route path="/place" element={<Places />} />
-            <Route path="/places" element={<Places />} />
-            <Route path="/categories" element={<Categories />} />
-            <Route path="/provinces" element={<Provinces />} />
-            <Route path="/galleries" element={<Gallery />} />
-            <Route path="/events" element={<Events />} />
-            <Route path="/reviews" element={<Ratings />} />
-            <Route path="/ratings" element={<Ratings />} />
-            <Route path="/favorites" element={<Favorites />} />
+            <Route element={<ProtectedRoute requiredPermission="dashboard" />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="bookings" />}>
+              <Route path="/bookings" element={<Bookings />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="tours" />}>
+              <Route path="/tours" element={<Tours />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="guides" />}>
+              <Route path="/guides" element={<Guides />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="places" />}>
+              <Route path="/place" element={<Places />} />
+              <Route path="/places" element={<Places />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="categories" />}>
+              <Route path="/categories" element={<Categories />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="provinces" />}>
+              <Route path="/provinces" element={<Provinces />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="galleries" />}>
+              <Route path="/galleries" element={<Gallery />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="events" />}>
+              <Route path="/events" element={<Events />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="ratings" />}>
+              <Route path="/reviews" element={<Ratings />} />
+              <Route path="/ratings" element={<Ratings />} />
+              <Route path="/ratings/analytics" element={<RatingsAnalytics />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="favorites" />}>
+              <Route path="/favorites" element={<Favorites />} />
+              <Route path="/favorites/analytics" element={<FavoritesAnalytics />} />
+            </Route>
             <Route path="/profile" element={<Profile />} />
-            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route element={<ProtectedRoute requiredPermission="notifications" />}>
+              <Route path="/notifications" element={<Notifications />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="support" />}>
+              <Route path="/support" element={<HelpSupport />} />
+            </Route>
 
-            {/* Privileged Pages: Super Admin and Admin Only */}
-            <Route element={<ProtectedRoute allowedRoles={PRIVILEGED_ADMIN_ROLES} />}>
+            {/* Module-Permission Protected Admin Pages */}
+            <Route element={<ProtectedRoute requiredPermission="businesses" />}>
               <Route path="/businesses" element={<Businesses />} />
               <Route path="/business" element={<Navigate to="/businesses" replace />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="users" />}>
               <Route path="/users" element={<Users />} />
               <Route path="/user" element={<Navigate to="/users" replace />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="reports" />}>
               <Route path="/reports" element={<Reports />} />
               <Route path="/reports/analytics" element={<ReportsAnalytics />} />
-              <Route path="/settings" element={<Settings />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="security" />}>
               <Route path="/security" element={<Security />} />
               <Route path="/security/analytics" element={<SecurityAnalytics />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="tracking" />}>
               <Route path="/tracking-users" element={<UsersTracking />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="finance" />}>
               <Route path="/payments" element={<Payments />} />
               <Route path="/payouts" element={<Payouts />} />
               <Route path="/refunds" element={<Refunds />} />
               <Route path="/commissions" element={<Commissions />} />
-              <Route path="/support" element={<HelpSupport />} />
             </Route>
-
-            {/* Restricted Pages: Super Admin Only */}
-            <Route element={<ProtectedRoute allowedRoles={SUPER_ADMIN_ONLY_ROLES} />}>
+            <Route element={<ProtectedRoute requiredPermission="deletion_requests" />}>
               <Route path="/deletion-requests" element={<DeletionRequests />} />
-              <Route path="/ratings/analytics" element={<RatingsAnalytics />} />
-              <Route path="/favorites/analytics" element={<FavoritesAnalytics />} />
             </Route>
           </Route>
         </Route>

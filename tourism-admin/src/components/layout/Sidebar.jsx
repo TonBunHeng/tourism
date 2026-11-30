@@ -10,7 +10,8 @@ import {
   CreditCard, DollarSign, ArrowUpRight, RotateCcw, Percent, LifeBuoy
 } from "lucide-react";
 import LogoutAlert from './LogoutAlert';
-import { isFullAdminRole, normalizeRole } from '../../services/authService';
+import { normalizeRole } from '../../services/authService';
+import { hasUserPermission, canUserAccessAdminPortal } from '../../utils/permissions';
 import { useLanguage } from '../../i18n';
 import {
   SIDEBAR_STYLE_CHANGE_EVENT,
@@ -30,28 +31,28 @@ const NAV_SECTIONS = [
     title: 'Management',
     titleKey: 'sidebar.management',
     items: [
-      { name: 'Dashboard', key: 'sidebar.dashboard', icon: LayoutGrid, path: '/dashboard' },
+      { name: 'Dashboard', key: 'sidebar.dashboard', icon: LayoutGrid, path: '/dashboard', permission: 'dashboard' },
       {
         name: 'Tours & Bookings',
         key: 'sidebar.toursBookings',
         icon: Compass,
         children: [
-          { name: 'Businesses', key: 'sidebar.businesses', icon: Building2, path: '/businesses', match: ['/businesses', '/business'], requires: 'privileged' },
-          { name: 'Bookings', key: 'sidebar.bookings', icon: CalendarCheck, path: '/bookings' },
-          { name: 'Tour Packages', key: 'sidebar.tourPackages', icon: Sparkles, path: '/tours' },
-          { name: 'Tour Guides', key: 'sidebar.tourGuides', icon: UserCheck, path: '/guides' },
+          { name: 'Businesses', key: 'sidebar.businesses', icon: Building2, path: '/businesses', match: ['/businesses', '/business'], permission: 'businesses' },
+          { name: 'Bookings', key: 'sidebar.bookings', icon: CalendarCheck, path: '/bookings', permission: 'bookings' },
+          { name: 'Tour Packages', key: 'sidebar.tourPackages', icon: Sparkles, path: '/tours', permission: 'tours' },
+          { name: 'Tour Guides', key: 'sidebar.tourGuides', icon: UserCheck, path: '/guides', permission: 'guides' },
         ],
       },
       {
         name: 'Finance & Payments',
         key: 'sidebar.financePayments',
         icon: DollarSign,
-        requires: 'privileged',
+        permission: 'finance',
         children: [
-          { name: 'Payments Ledger', key: 'sidebar.payments', icon: CreditCard, path: '/payments' },
-          { name: 'Merchant Payouts', key: 'sidebar.payouts', icon: ArrowUpRight, path: '/payouts' },
-          { name: 'Refund Claims', key: 'sidebar.refunds', icon: RotateCcw, path: '/refunds' },
-          { name: 'Commission Rates', key: 'sidebar.commissions', icon: Percent, path: '/commissions' },
+          { name: 'Payments Ledger', key: 'sidebar.payments', icon: CreditCard, path: '/payments', permission: 'finance' },
+          { name: 'Merchant Payouts', key: 'sidebar.payouts', icon: ArrowUpRight, path: '/payouts', permission: 'finance' },
+          { name: 'Refund Claims', key: 'sidebar.refunds', icon: RotateCcw, path: '/refunds', permission: 'finance' },
+          { name: 'Commission Rates', key: 'sidebar.commissions', icon: Percent, path: '/commissions', permission: 'finance' },
         ],
       },
       {
@@ -59,11 +60,11 @@ const NAV_SECTIONS = [
         key: 'sidebar.destinations',
         icon: MapPinned,
         children: [
-          { name: 'Categories', key: 'sidebar.categories', icon: Tags, path: '/categories' },
-          { name: 'Places', key: 'sidebar.places', icon: MapPinned, path: '/places', match: ['/places', '/place'] },
-          { name: 'Provinces', key: 'sidebar.provinces', icon: Globe, path: '/provinces' },
-          { name: 'Galleries', key: 'sidebar.galleries', icon: Images, path: '/galleries' },
-          { name: 'Events', key: 'sidebar.events', icon: CalendarDays, path: '/events' },
+          { name: 'Categories', key: 'sidebar.categories', icon: Tags, path: '/categories', permission: 'categories' },
+          { name: 'Places', key: 'sidebar.places', icon: MapPinned, path: '/places', match: ['/places', '/place'], permission: 'places' },
+          { name: 'Provinces', key: 'sidebar.provinces', icon: Globe, path: '/provinces', permission: 'provinces' },
+          { name: 'Galleries', key: 'sidebar.galleries', icon: Images, path: '/galleries', permission: 'galleries' },
+          { name: 'Events', key: 'sidebar.events', icon: CalendarDays, path: '/events', permission: 'events' },
         ],
       },
     ],
@@ -77,12 +78,12 @@ const NAV_SECTIONS = [
         key: 'sidebar.reviewsFeedback',
         icon: Star,
         children: [
-          { name: 'Ratings & Reviews', key: 'sidebar.ratingsReviews', icon: Star, path: '/ratings', match: ['/ratings', '/reviews'] },
-          { name: 'Favorites', key: 'sidebar.favorites', icon: Heart, path: '/favorites' },
+          { name: 'Ratings & Reviews', key: 'sidebar.ratingsReviews', icon: Star, path: '/ratings', match: ['/ratings', '/reviews'], permission: 'ratings' },
+          { name: 'Favorites', key: 'sidebar.favorites', icon: Heart, path: '/favorites', permission: 'favorites' },
         ],
       },
-      { name: 'Notifications', key: 'sidebar.notifications', icon: Bell, path: '/notifications' },
-      { name: 'Help Center & Support', key: 'sidebar.helpSupport', icon: LifeBuoy, path: '/support', requires: 'privileged' },
+      { name: 'Notifications', key: 'sidebar.notifications', icon: Bell, path: '/notifications', permission: 'notifications' },
+      { name: 'Help Center & Support', key: 'sidebar.helpSupport', icon: LifeBuoy, path: '/support', permission: 'support' },
     ],
   },
   {
@@ -94,40 +95,40 @@ const NAV_SECTIONS = [
         key: 'sidebar.administration',
         icon: ShieldCheck,
         children: [
-          { name: 'Users', key: 'sidebar.users', icon: Users, path: '/users', match: ['/users', '/user'], requires: 'privileged' },
-          { name: 'Users Tracking', key: 'sidebar.userTracking', icon: Activity, path: '/tracking-users', requires: 'privileged' },
-          { name: 'Security Alerts', key: 'sidebar.securityAlerts', icon: ShieldCheck, path: '/security', requires: 'privileged' },
-          { name: 'Deletion Requests', key: 'sidebar.deletionRequests', icon: Trash2, path: '/deletion-requests', requires: 'super_admin' },
+          { name: 'Users', key: 'sidebar.users', icon: Users, path: '/users', match: ['/users', '/user'], permission: 'users' },
+          { name: 'Users Tracking', key: 'sidebar.userTracking', icon: Activity, path: '/tracking-users', permission: 'tracking' },
+          { name: 'Security Alerts', key: 'sidebar.securityAlerts', icon: ShieldCheck, path: '/security', permission: 'security' },
+          { name: 'Deletion Requests', key: 'sidebar.deletionRequests', icon: Trash2, path: '/deletion-requests', permission: 'deletion_requests' },
         ],
       },
       {
         name: 'Reports & Analytics',
         key: 'sidebar.reportsAnalytics',
         icon: FileText,
-        requires: 'privileged',
+        permission: 'reports',
         children: [
-          { name: 'Reports', key: 'sidebar.reports', icon: FileText, path: '/reports', match: ['/reports'] },
+          { name: 'Reports', key: 'sidebar.reports', icon: FileText, path: '/reports', match: ['/reports'], permission: 'reports' },
         ],
       },
       { name: 'Profile', key: 'sidebar.profile', icon: User, path: '/profile' },
-      { name: 'Settings', key: 'sidebar.settings', icon: Settings, path: '/settings', requires: 'privileged' },
+      { name: 'Settings', key: 'sidebar.settings', icon: Settings, path: '/settings' },
       { name: 'Logout', key: 'sidebar.logout', icon: LogOut, action: 'logout' },
     ],
   },
 ];
 
-const canAccess = (item, perms) => {
-  if (!item.requires) return true;
-  if (item.requires === 'super_admin') return perms.isSuperAdmin;
-  if (item.requires === 'privileged') return perms.isPrivileged;
-  return false;
+const canAccess = (item, user) => {
+  if (item.permission) return hasUserPermission(user, item.permission);
+  if (item.requires === 'super_admin') return normalizeRole(user?.role) === 'super_admin';
+  if (item.requires === 'privileged') return canUserAccessAdminPortal(user);
+  return true;
 };
 
-// Removes items the role can't see, and drops groups that end up empty.
-const filterNav = (items, perms) =>
+// Removes items the role/permissions can't see, and drops groups that end up empty.
+const filterNav = (items, user) =>
   items
-    .filter((item) => canAccess(item, perms))
-    .map((item) => (item.children ? { ...item, children: filterNav(item.children, perms) } : item))
+    .filter((item) => canAccess(item, user))
+    .map((item) => (item.children ? { ...item, children: filterNav(item.children, user) } : item))
     .filter((item) => !item.children || item.children.length > 0);
 
 const isItemActive = (item, pathname) => {
@@ -611,15 +612,13 @@ export default function Sidebar({ isOpen, setIsOpen, isExpanded, setIsExpanded }
   // Least-privilege default: a missing role never shows admin-only items.
   const rawRole = user?.role || 'guest';
   const normRole = normalizeRole(rawRole);
-  const isPrivileged = isFullAdminRole(rawRole);
-  const isSuperAdmin = normRole === 'super_admin';
   const displayRole = getDisplayRole(normRole);
 
   const sections = useMemo(
     () =>
-      NAV_SECTIONS.map((s) => ({ ...s, items: filterNav(s.items, { isPrivileged, isSuperAdmin }) }))
+      NAV_SECTIONS.map((s) => ({ ...s, items: filterNav(s.items, user) }))
         .filter((s) => s.items.length > 0),
-    [isPrivileged, isSuperAdmin]
+    [user]
   );
 
   // Close on outside pointer-down (ignores the portal flyouts).
