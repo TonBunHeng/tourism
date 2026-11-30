@@ -47,7 +47,12 @@ class GalleryComment extends Model
     public function replies()
     {
         return $this->hasMany(GalleryComment::class, 'parent_id')
-            ->with(['user', 'replies'])
+            ->with(['user', 'reactions', 'replies'])
             ->orderBy('created_at', 'asc');
+    }
+
+    public function reactions()
+    {
+        return $this->hasMany(GalleryCommentReaction::class, 'gallery_comment_id');
     }
 }

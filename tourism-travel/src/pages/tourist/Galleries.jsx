@@ -6,9 +6,15 @@ import {
   MapPin, 
   X,
   MessageSquare,
-  Send
+  Send,
+  Play,
+  Video,
+  ThumbsUp,
+  ThumbsDown,
+  CornerDownRight
 } from 'lucide-react';
 import travelService from '../../services/travelService';
+import { resolveBackendHost } from '../../services/api';
 import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
@@ -17,6 +23,45 @@ import ModalPortal from '../../components/common/ModalPortal';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const ITEMS_PER_PAGE = 9;
+const VIDEO_EXT_RE = /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i;
+
+function isVideoItem(item) {
+  if (!item) return false;
+  const mediaType = String(item.type || item.media_type || '').toLowerCase();
+  if (mediaType === 'video') return true;
+  const rawUrl = String(item.media_url || item.url || item.image || '').split('#')[0];
+  return VIDEO_EXT_RE.test(rawUrl);
+}
+
+function getMediaUrl(item) {
+  const raw = item?.media_url || item?.url || item?.image || '';
+  return raw ? resolveBackendHost(raw, '8000') : '';
+}
+
+function countAllComments(comments = []) {
+  return comments.reduce(
+    (sum, item) => sum + 1 + (Array.isArray(item.replies) ? countAllComments(item.replies) : 0),
+    0
+  );
+}
+
+function updateCommentReactionInTree(comments = [], commentId, patch) {
+  return comments.map((item) => {
+    const nextReplies = Array.isArray(item.replies)
+      ? updateCommentReactionInTree(item.replies, commentId, patch)
+      : item.replies;
+
+    if (item.id === commentId) {
+      return {
+        ...item,
+        ...patch,
+        replies: nextReplies,
+      };
+    }
+
+    return nextReplies !== item.replies ? { ...item, replies: nextReplies } : item;
+  });
+}
 
 export default function Galleries() {
   const { showSuccess, showError } = useAlert();
@@ -25,6 +70,9 @@ export default function Galleries() {
   const [photoComments, setPhotoComments] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [replyText, setReplyText] = useState('');
+  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0, per_page: 9 });
   const [isLoading, setIsLoading] = useState(true);
@@ -35,7 +83,13 @@ export default function Galleries() {
       .then((res) => {
         if (res?.success) {
           const raw = res.data?.galleries || res.data?.data || res.data || [];
-          setGalleries(Array.isArray(raw) ? raw : []);
+          const nextList = Array.isArray(raw) ? raw : [];
+          setGalleries(nextList);
+          setActivePhoto((prev) => {
+            if (!prev) return prev;
+            const updated = nextList.find((item) => item.id === prev.id);
+            return updated || prev;
+          });
           setPagination({
             current_page: res.meta?.current_page || currentPage,
             last_page: res.meta?.last_page || 1,
@@ -78,19 +132,24 @@ export default function Galleries() {
   const handleToggleLike = async (photoId, e) => {
     if (e) e.stopPropagation();
     try {
-      await travelService.likeGallery(photoId);
-      showSuccess('Saved your like!');
-      setGalleries((prev) => prev.map((item) => {
-        if (item.id === photoId) {
-          const wasLiked = item.is_liked;
-          return {
-            ...item,
-            is_liked: !wasLiked,
-            likes_count: (item.likes_count || 0) + (wasLiked ? -1 : 1)
-          };
-        }
-        return item;
-      }));
+      const res = await travelService.likeGallery(photoId);
+      const applyLikeUpdate = (item) => {
+        if (!item || item.id !== photoId) return item;
+        const wasLiked = Boolean(item.is_liked);
+        const nextLiked = res?.data?.is_liked ?? !wasLiked;
+        const nextCount =
+          typeof res?.data?.likes_count === 'number'
+            ? res.data.likes_count
+            : Math.max(0, (item.likes_count || 0) + (wasLiked ? -1 : 1));
+        return {
+          ...item,
+          is_liked: nextLiked,
+          likes_count: nextCount,
+        };
+      };
+
+      setGalleries((prev) => prev.map(applyLikeUpdate));
+      setActivePhoto((prev) => applyLikeUpdate(prev));
     } catch {
       showError('Unable to save your like. Please sign in and try again.');
     }
@@ -100,6 +159,8 @@ export default function Galleries() {
     setActivePhoto(photo);
     setPhotoComments([]);
     setNewComment('');
+    setReplyTarget(null);
+    setReplyText('');
 
     // Register real view in database
     travelService.recordGalleryView(photo.id).catch(() => {});
@@ -137,6 +198,155 @@ export default function Galleries() {
     }
   };
 
+  const handlePostReply = async (e) => {
+    e.preventDefault();
+    if (!replyText.trim() || !activePhoto || !replyTarget) return;
+
+    setIsSubmittingReply(true);
+    try {
+      const res = await travelService.postGalleryComment(activePhoto.id, {
+        comment: replyText.trim(),
+        parent_id: replyTarget.id,
+      });
+      if (res?.success) {
+        setReplyText('');
+        setReplyTarget(null);
+        const r = await travelService.getGalleryComments(activePhoto.id);
+        if (r?.success) {
+          const list = r.data?.comments || r.data || [];
+          setPhotoComments(Array.isArray(list) ? list : []);
+        }
+      }
+    } catch {
+      showError('Please sign in to reply to comments.');
+    } finally {
+      setIsSubmittingReply(false);
+    }
+  };
+
+  const handleReactComment = async (commentId, reaction) => {
+    try {
+      const res = await travelService.reactGalleryComment(commentId, reaction);
+      if (res?.success && res.data) {
+        setPhotoComments((prev) =>
+          updateCommentReactionInTree(prev, commentId, {
+            likes_count: res.data.likes_count,
+            dislikes_count: res.data.dislikes_count,
+            user_reaction: res.data.user_reaction,
+            is_liked: res.data.is_liked,
+            is_disliked: res.data.is_disliked,
+          })
+        );
+      }
+    } catch {
+      showError('Please sign in to react to comments.');
+    }
+  };
+
+  const renderCommentItem = (c, depth = 0) => {
+    const authorName = c.user?.name || c.user_name || 'Traveler';
+    const isLiked = c.user_reaction === 'like' || c.is_liked;
+    const isDisliked = c.user_reaction === 'dislike' || c.is_disliked;
+    const isReplyingHere = replyTarget?.id === c.id;
+    const replies = Array.isArray(c.replies) ? c.replies : [];
+
+    return (
+      <div
+        key={c.id}
+        className={`p-2.5 rounded-md border text-[11px] space-y-1.5 ${
+          depth > 0 ? 'bg-zinc-900/70 border-zinc-800/80' : 'bg-zinc-900 border-zinc-800'
+        }`}
+      >
+        <div className="flex items-center justify-between text-zinc-400 font-bold">
+          <span>{authorName}</span>
+          <span className="text-[10px]">
+            {c.created_at ? new Date(c.created_at).toLocaleDateString() : ''}
+          </span>
+        </div>
+
+        <p className="text-zinc-200 leading-relaxed">{c.comment || c.content}</p>
+
+        <div className="flex items-center gap-3 pt-0.5 text-[10px] font-semibold">
+          <button
+            type="button"
+            onClick={() => handleReactComment(c.id, 'like')}
+            className={`inline-flex items-center gap-1 transition cursor-pointer ${
+              isLiked ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="Like comment"
+          >
+            <ThumbsUp size={12} className={isLiked ? 'fill-blue-400/25' : ''} />
+            <span>{c.likes_count || 0}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleReactComment(c.id, 'dislike')}
+            className={`inline-flex items-center gap-1 transition cursor-pointer ${
+              isDisliked ? 'text-rose-400' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="Dislike comment"
+          >
+            <ThumbsDown size={12} className={isDisliked ? 'fill-rose-400/25' : ''} />
+            <span>{c.dislikes_count || 0}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setReplyText('');
+              setReplyTarget(isReplyingHere ? null : { id: c.id, authorName });
+            }}
+            className={`inline-flex items-center gap-1 transition cursor-pointer ${
+              isReplyingHere ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <CornerDownRight size={12} />
+            <span>Reply</span>
+          </button>
+        </div>
+
+        {isReplyingHere && (
+          <form onSubmit={handlePostReply} className="flex items-center gap-1.5 pt-1.5">
+            <input
+              type="text"
+              autoFocus
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              placeholder={`Reply to ${authorName}...`}
+              className="flex-1 px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-700 text-[11px] text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            <button
+              type="submit"
+              disabled={isSubmittingReply || !replyText.trim()}
+              className="p-1.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition cursor-pointer"
+              title="Send reply"
+            >
+              <Send size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReplyTarget(null);
+                setReplyText('');
+              }}
+              className="p-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition cursor-pointer"
+              title="Cancel reply"
+            >
+              <X size={12} />
+            </button>
+          </form>
+        )}
+
+        {replies.length > 0 && (
+          <div className={`${depth < 2 ? 'ml-2.5 pl-2.5 border-l border-zinc-800' : ''} space-y-2 pt-1.5`}>
+            {replies.map((reply) => renderCommentItem(reply, depth + 1))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const totalPages = pagination.last_page;
   const paginatedGalleries = galleries;
 
@@ -170,34 +380,76 @@ export default function Galleries() {
         <div className="space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {paginatedGalleries.map((photo) => {
-              const photoUrl = photo.media_url || photo.url || photo.image;
+              const photoUrl = getMediaUrl(photo);
+              const isVideo = isVideoItem(photo);
               return (
                 <div
                   key={photo.id}
                   onClick={() => handleOpenPhoto(photo)}
+                  onMouseEnter={(e) => {
+                    if (!isVideo) return;
+                    const vid = e.currentTarget.querySelector('video');
+                    vid?.play().catch(() => {});
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isVideo) return;
+                    const vid = e.currentTarget.querySelector('video');
+                    if (vid) {
+                      vid.pause();
+                      vid.currentTime = 0;
+                    }
+                  }}
                   className="group relative h-80 rounded-md overflow-hidden bg-slate-100 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-2xl transition-all duration-300 cursor-pointer"
                 >
                   {photoUrl ? (
-                    <img
-                      src={photoUrl}
-                      alt={photo.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
+                    isVideo ? (
+                      <video
+                        key={photoUrl}
+                        src={photoUrl}
+                        muted
+                        playsInline
+                        loop
+                        preload="metadata"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 pointer-events-none bg-black"
+                      />
+                    ) : (
+                      <img
+                        src={photoUrl}
+                        alt={photo.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    )
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-slate-400">
-                      <Images size={32} />
+                      {isVideo ? <Video size={32} /> : <Images size={32} />}
                     </div>
                   )}
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
+                  {isVideo && photoUrl && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                      <div className="w-12 h-12 rounded-full bg-black/55 backdrop-blur-md border border-white/25 flex items-center justify-center text-white shadow-lg group-hover:scale-110 group-hover:opacity-0 transition-all duration-300">
+                        <Play size={20} className="fill-white ml-0.5" />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity pointer-events-none" />
 
                   {/* Top Badges */}
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-                    {photo.category && (
-                      <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-bold">
-                        {photo.category}
-                      </span>
-                    )}
+                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-10">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {photo.category && (
+                        <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-bold truncate">
+                          {photo.category}
+                        </span>
+                      )}
+                      {isVideo && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-blue-600/85 backdrop-blur-md text-white text-[10px] font-bold shrink-0">
+                          <Video size={11} />
+                          <span>Video</span>
+                        </span>
+                      )}
+                    </div>
 
                     <button
                       type="button"
@@ -226,8 +478,8 @@ export default function Galleries() {
                     <div className="flex items-center justify-between pt-1 text-[11px] text-white/70">
                       <span>{photo.photographer ? `By ${photo.photographer}` : 'AngkorVerses'}</span>
                       <div className="flex items-center gap-2.5">
-                        <span className="flex items-center gap-1 font-semibold">
-                          <Heart size={12} /> {photo.likes_count || 0}
+                        <span className={`flex items-center gap-1 font-semibold ${photo.is_liked ? 'text-rose-400' : ''}`}>
+                          <Heart size={12} className={photo.is_liked ? 'fill-rose-500 text-rose-500' : ''} /> {photo.likes_count || 0}
                         </span>
                         <span className="flex items-center gap-1 font-semibold">
                           <Eye size={12} /> {photo.views_count || 0}
@@ -260,11 +512,36 @@ export default function Galleries() {
           <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-alert-backdrop">
           <div className="relative max-w-4xl w-full bg-zinc-950 border border-zinc-800 rounded-md overflow-hidden shadow-2xl flex flex-col md:flex-row">
             <div className="flex-1 max-h-[70vh] md:max-h-[80vh] flex items-center justify-center bg-black">
-              <img
-                src={activePhoto.media_url || activePhoto.url || activePhoto.image}
-                alt={activePhoto.title}
-                className="max-h-full max-w-full object-contain"
-              />
+              {(() => {
+                const activeUrl = getMediaUrl(activePhoto);
+                const activeIsVideo = isVideoItem(activePhoto);
+                if (!activeUrl) {
+                  return (
+                    <div className="w-full h-64 flex items-center justify-center text-zinc-500">
+                      {activeIsVideo ? <Video size={40} /> : <Images size={40} />}
+                    </div>
+                  );
+                }
+                return activeIsVideo ? (
+                  <video
+                    key={activeUrl}
+                    src={activeUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    preload="metadata"
+                    className="max-h-[70vh] md:max-h-[80vh] w-full max-w-full object-contain bg-black"
+                  >
+                    Your browser does not support playing this video.
+                  </video>
+                ) : (
+                  <img
+                    src={activeUrl}
+                    alt={activePhoto.title}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                );
+              })()}
             </div>
 
             <div className="w-full md:w-96 p-6 flex flex-col justify-between text-white border-t md:border-t-0 md:border-l border-zinc-800 space-y-4 max-h-[80vh] overflow-y-auto">
@@ -290,22 +567,14 @@ export default function Galleries() {
                 <div className="pt-3 border-t border-zinc-800 space-y-3">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-300">
                     <MessageSquare size={14} />
-                    <span>Traveler Comments ({photoComments.length})</span>
+                    <span>Traveler Comments ({countAllComments(photoComments)})</span>
                   </div>
 
-                  <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                     {photoComments.length === 0 ? (
                       <p className="text-[11px] text-zinc-500 italic">No comments yet. Share your thoughts!</p>
                     ) : (
-                      photoComments.map((c, idx) => (
-                        <div key={c.id || idx} className="p-2.5 rounded-md bg-zinc-900 border border-zinc-800 text-[11px] space-y-1">
-                          <div className="flex items-center justify-between text-zinc-400 font-bold">
-                            <span>{c.user?.name || c.user_name || 'Traveler'}</span>
-                            <span className="text-[10px]">{c.created_at ? new Date(c.created_at).toLocaleDateString() : ''}</span>
-                          </div>
-                          <p className="text-zinc-200">{c.comment || c.content}</p>
-                        </div>
-                      ))
+                      photoComments.map((c) => renderCommentItem(c))
                     )}
                   </div>
 

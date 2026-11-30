@@ -105,6 +105,7 @@ class SyncController extends Controller
             'galleries' => implode('|', array_filter([
                 $this->tableStamp('gallery_media'),
                 $this->tableStamp('gallery_comments'),
+                $this->tableStamp('gallery_comment_reactions'),
                 $this->tableStamp('gallery_likes'),
             ])),
             'reviews' => implode('|', array_filter([

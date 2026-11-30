@@ -7,6 +7,7 @@ use App\Http\Requests\Travel\TravelGalleryCommentRequest;
 use App\Http\Resources\Travel\TravelGalleryCommentResource;
 use App\Http\Resources\Travel\TravelGalleryResource;
 use App\Models\GalleryComment;
+use App\Models\GalleryCommentReaction;
 use App\Models\GalleryLike;
 use App\Models\GalleryMedia;
 use App\Models\User;
@@ -72,7 +73,7 @@ class TravelGalleryController extends Controller
             'place',
             'category',
             'tags',
-            'comments' => fn($q) => $q->whereNull('parent_id')->with(['user', 'replies.user'])->orderBy('created_at', 'desc'),
+            'comments' => fn($q) => $q->whereNull('parent_id')->with(['user', 'reactions', 'replies'])->orderBy('created_at', 'desc'),
             'allComments',
             'likes',
         ])
@@ -127,7 +128,7 @@ class TravelGalleryController extends Controller
             return $this->errorResponse('Gallery media not found.', 404);
         }
 
-        $comments = GalleryComment::with(['user', 'replies.user'])
+        $comments = GalleryComment::with(['user', 'reactions', 'replies'])
             ->where('gallery_media_id', $media->id)
             ->whereNull('parent_id')
             ->orderBy('created_at', 'desc')
@@ -173,13 +174,72 @@ class TravelGalleryController extends Controller
             'comment' => $validated['comment'],
         ]);
 
-        $comment->load(['user', 'replies.user']);
+        $comment->load(['user', 'reactions', 'replies']);
 
         return $this->successResponse(
             new TravelGalleryCommentResource($comment),
             $comment->parent_id ? 'Reply posted successfully.' : 'Comment posted successfully.',
             201
         );
+    }
+
+    /**
+     * Toggle or switch a like/dislike reaction on a gallery comment or reply.
+     */
+    public function reactComment(Request $request, string $commentId): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return $this->errorResponse('Unauthenticated. Please log in to react to comments.', 401);
+        }
+
+        $validated = $request->validate([
+            'reaction' => 'required|string|in:like,dislike',
+        ]);
+
+        $comment = GalleryComment::find($commentId);
+        if (!$comment) {
+            return $this->errorResponse('Comment not found.', 404);
+        }
+
+        $reactionType = $validated['reaction'];
+        $existing = GalleryCommentReaction::where('gallery_comment_id', $comment->id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if ($existing && $existing->reaction === $reactionType) {
+            $existing->delete();
+            $userReaction = null;
+            $message = 'Reaction removed.';
+        } elseif ($existing) {
+            $existing->update(['reaction' => $reactionType]);
+            $userReaction = $reactionType;
+            $message = "Reaction updated to {$reactionType}.";
+        } else {
+            GalleryCommentReaction::create([
+                'gallery_comment_id' => $comment->id,
+                'user_id' => $user->id,
+                'reaction' => $reactionType,
+            ]);
+            $userReaction = $reactionType;
+            $message = "Comment {$reactionType}d.";
+        }
+
+        $likesCount = GalleryCommentReaction::where('gallery_comment_id', $comment->id)
+            ->where('reaction', 'like')
+            ->count();
+        $dislikesCount = GalleryCommentReaction::where('gallery_comment_id', $comment->id)
+            ->where('reaction', 'dislike')
+            ->count();
+
+        return $this->successResponse([
+            'comment_id' => $comment->id,
+            'likes_count' => $likesCount,
+            'dislikes_count' => $dislikesCount,
+            'user_reaction' => $userReaction,
+            'is_liked' => $userReaction === 'like',
+            'is_disliked' => $userReaction === 'dislike',
+        ], $message);
     }
 
     /**
@@ -263,7 +323,7 @@ class TravelGalleryController extends Controller
     {
         return response()->stream(function () use ($id) {
             $media = GalleryMedia::with([
-                'comments' => fn($q) => $q->whereNull('parent_id')->with(['user', 'replies.user'])->orderBy('created_at', 'desc'),
+                'comments' => fn($q) => $q->whereNull('parent_id')->with(['user', 'reactions', 'replies'])->orderBy('created_at', 'desc'),
                 'allComments',
                 'likes',
             ])->find($id);

@@ -314,6 +314,8 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         // Tourist Gallery Interactions
         Route::post('/galleries/{id}/comments', [TravelGalleryController::class, 'storeComment'])->middleware('throttle:15,1');
         Route::post('/galleries/{id}/replies', [TravelGalleryController::class, 'storeComment'])->middleware('throttle:15,1');
+        Route::post('/galleries/comments/{commentId}/react', [TravelGalleryController::class, 'reactComment'])->middleware('throttle:30,1');
+        Route::post('/galleries/{id}/comments/{commentId}/react', [TravelGalleryController::class, 'reactComment'])->middleware('throttle:30,1');
         Route::delete('/galleries/comments/{commentId}', [TravelGalleryController::class, 'deleteComment']);
         Route::delete('/galleries/{id}/comments/{commentId}', [TravelGalleryController::class, 'deleteComment']);
         Route::post('/galleries/{id}/like', [TravelGalleryController::class, 'toggleLike']);

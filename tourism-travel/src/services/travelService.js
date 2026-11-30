@@ -78,6 +78,10 @@ export const travelService = {
     return await api.post(`/galleries/${id}/comments`, data);
   },
 
+  async reactGalleryComment(commentId, reaction) {
+    return await api.post(`/galleries/comments/${commentId}/react`, { reaction });
+  },
+
   async deleteGalleryComment(commentId) {
     return await api.delete(`/galleries/comments/${commentId}`);
   },

@@ -87,6 +87,10 @@ class GalleryMedia extends Model
             return false;
         }
 
+        if ($this->relationLoaded('likes')) {
+            return $this->likes->contains('user_id', $user->id);
+        }
+
         return $this->likes()->where('user_id', $user->id)->exists();
     }
 }

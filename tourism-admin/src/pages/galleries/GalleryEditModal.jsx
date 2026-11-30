@@ -108,24 +108,31 @@ export default function GalleryEditModal({
             )}
 
             {editingMedia.url ? (
-              <div className="relative w-full h-44 rounded-md overflow-hidden border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] group shadow-sm">
-                {editingMedia.type === 'video' ? (
-                  <video src={editingMedia.url} className="w-full h-full object-cover" controls />
+              <div className="relative w-full h-44 rounded-md overflow-hidden border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-black/90 group shadow-sm">
+                {editingMedia.type === 'video' || /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(String(editingMedia.url).split('#')[0]) ? (
+                  <video
+                    key={editingMedia.url}
+                    src={editingMedia.url}
+                    className="w-full h-full object-contain bg-black"
+                    controls
+                    playsInline
+                    preload="metadata"
+                  />
                 ) : (
                   <img src={editingMedia.url} alt={editingMedia.title} className="w-full h-full object-cover" />
                 )}
-                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                  <label className="p-2.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-md transition-colors">
-                    <Upload className="w-4 h-4" />
+                <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
+                  <label className="px-2.5 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-md transition-colors">
+                    <Upload className="w-3.5 h-3.5" />
                     {t('gallery.changeMediaBtn', 'Change Media')}
                     <input type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
                   </label>
                   <button
                     type="button"
                     onClick={() => onEditingMediaChange({ ...editingMedia, url: '' })}
-                    className="p-2.5 bg-red-600 hover:bg-red-700 text-white rounded-md text-xs font-medium flex items-center gap-1 cursor-pointer shadow-md transition-colors"
+                    className="px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-md text-xs font-medium flex items-center gap-1 cursor-pointer shadow-md transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     {t('gallery.removeBtn', 'Remove')}
                   </button>
                 </div>
@@ -141,9 +148,16 @@ export default function GalleryEditModal({
             )}
 
             <input
-              type="url"
+              type="text"
               value={editingMedia.url}
-              onChange={(e) => onEditingMediaChange({ ...editingMedia, url: e.target.value })}
+              onChange={(e) => {
+                const val = e.target.value;
+                const updates = { ...editingMedia, url: val };
+                if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(val.split('#')[0])) {
+                  updates.type = 'video';
+                }
+                onEditingMediaChange(updates);
+              }}
               placeholder={t('gallery.enterUrlPlaceholder', 'Or enter media URL (https://...)')}
               className="w-full bg-[var(--color-bg-light)] dark:bg-[var(--color-bg-dark)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md px-4 py-2.5 text-xs text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] placeholder-[var(--color-text-muted-light)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] transition-all"
             />

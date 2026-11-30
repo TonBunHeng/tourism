@@ -13,6 +13,17 @@ class TravelGalleryCommentResource extends JsonResource
         $userAvatar = $this->user?->avatar ?? null;
         $commentText = $this->comment;
 
+        $authUser = auth('sanctum')->user() ?? $request->user();
+        $reactions = $this->relationLoaded('reactions')
+            ? $this->reactions
+            : $this->reactions()->get();
+
+        $likesCount = $reactions->where('reaction', 'like')->count();
+        $dislikesCount = $reactions->where('reaction', 'dislike')->count();
+        $userReaction = $authUser
+            ? ($reactions->firstWhere('user_id', $authUser->id)?->reaction ?? null)
+            : null;
+
         return [
             'id' => $this->id,
             'gallery_media_id' => $this->gallery_media_id,
@@ -37,6 +48,11 @@ class TravelGalleryCommentResource extends JsonResource
                 'avatar' => $userAvatar,
                 'avatar_url' => $userAvatar,
             ],
+            'likes_count' => $likesCount,
+            'dislikes_count' => $dislikesCount,
+            'user_reaction' => $userReaction,
+            'is_liked' => $userReaction === 'like',
+            'is_disliked' => $userReaction === 'dislike',
             'replies' => $this->relationLoaded('replies')
                 ? self::collection($this->replies)
                 : [],

@@ -15,7 +15,7 @@ class TravelGalleryResource extends JsonResource
         $catName = $this->relationLoaded('category') ? $this->category?->name : null;
         $placeName = $this->relationLoaded('place') ? $this->place?->name : null;
 
-        $user = $request->user();
+        $user = auth('sanctum')->user() ?? $request->user();
         $isLiked = false;
         if ($user && method_exists($this->resource, 'isLikedBy')) {
             $isLiked = $this->isLikedBy($user);
