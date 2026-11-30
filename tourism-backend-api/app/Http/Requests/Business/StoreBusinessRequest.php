@@ -25,6 +25,8 @@ class StoreBusinessRequest extends FormRequest
             'email' => ['nullable', 'email', 'max:150'],
             'website' => ['nullable', 'string', 'max:255'],
             'price_range' => ['nullable', 'string', 'max:30'],
+            'cover_image_url' => ['nullable', 'string'],
+            'image' => ['nullable', 'string'],
         ];
     }
 }

@@ -50,6 +50,27 @@ export default function Businesses() {
     subtitle: ''
   });
 
+  const normalizeBusinessRecord = (item) => {
+    const rawImg =
+      item.cover_image_url ||
+      item.image ||
+      item.image_url ||
+      item.cover_image ||
+      item.photo ||
+      (Array.isArray(item.images) ? (item.images[0]?.image_url || item.images[0]) : '') ||
+      '';
+
+    return {
+      ...item,
+      image: rawImg,
+      cover_image_url: rawImg || item.cover_image_url || null,
+      price_tier: item.price_range || item.price_tier || '',
+      verification_status: item.status === 'suspended' ? 'suspended' : (item.verification_status || 'pending'),
+      latitude: item.latitude ?? null,
+      longitude: item.longitude ?? null
+    };
+  };
+
   const fetchBusinesses = async (isSilent = false) => {
     if (!isSilent) setIsRefreshing(true);
     try {
@@ -61,13 +82,7 @@ export default function Businesses() {
       const data = res?.data?.data || res?.data || res;
 
       const rawList = Array.isArray(data?.businesses) ? data.businesses : (Array.isArray(data) ? data : []);
-      const mapped = rawList.map(item => ({
-        ...item,
-        image: item.image || item.image_url || item.cover_image || item.photo || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=800',
-        price_tier: item.price_tier || '$$',
-        latitude: item.latitude ?? null,
-        longitude: item.longitude ?? null
-      }));
+      const mapped = rawList.map(normalizeBusinessRecord);
       setBusinesses(mapped);
       let computedStats;
       if (data?.verification_stats) {
@@ -292,39 +307,74 @@ export default function Businesses() {
 
   // Handle Form Submit for Create / Edit
   const handleSaveBusiness = async (formData) => {
+    const payload = {
+      name: formData.name?.trim(),
+      description: formData.description || null,
+      ...(formData.category_id ? { category_id: Number(formData.category_id) } : {}),
+      ...(formData.category_name ? { category_name: formData.category_name } : {}),
+      ...(formData.province_id ? { province_id: Number(formData.province_id) } : {}),
+      ...(formData.province ? { province: formData.province } : {}),
+      price_range: formData.price_tier || null,
+      address: formData.address || null,
+      phone: formData.phone || null,
+      email: formData.email || null,
+      website: formData.website || null,
+      latitude: formData.latitude !== '' && formData.latitude !== null && !Number.isNaN(Number(formData.latitude)) ? Number(formData.latitude) : null,
+      longitude: formData.longitude !== '' && formData.longitude !== null && !Number.isNaN(Number(formData.longitude)) ? Number(formData.longitude) : null,
+      cover_image_url: formData.image || '',
+      verification_status: formData.verification_status || 'pending',
+    };
+
     try {
       if (editingBusiness) {
-        await businessService.update(editingBusiness.id, formData);
-        setBusinesses(prev => prev.map(b => b.id === editingBusiness.id ? {
-          ...b,
-          ...formData,
-          province: typeof formData.province === 'string' ? { name: formData.province } : (formData.province || b.province),
-          category: formData.category_name ? { id: formData.category_id, name: formData.category_name } : b.category,
-          category_name: formData.category_name || b.category_name,
-          image: formData.image !== undefined ? formData.image : b.image,
-          price_tier: formData.price_tier || b.price_tier,
-          latitude: formData.latitude ?? b.latitude,
-          longitude: formData.longitude ?? b.longitude,
-          phone: formData.phone || formData.owner_phone || b.phone,
-          email: formData.email || formData.owner_email || b.email,
-          owner: {
-            ...b.owner,
-            name: formData.owner_name || b.owner?.name,
-            email: formData.owner_email || b.owner?.email,
-            phone: formData.owner_phone || b.owner?.phone,
-          }
-        } : b));
+        const res = await businessService.update(editingBusiness.id, payload);
+        const updatedServer = res?.data?.data || res?.data || res;
+        const merged = normalizeBusinessRecord({
+          ...editingBusiness,
+          ...(updatedServer && typeof updatedServer === 'object' && updatedServer.id ? updatedServer : {}),
+          name: updatedServer?.name ?? formData.name,
+          province: updatedServer?.province ?? (typeof formData.province === 'string' ? { id: formData.province_id || editingBusiness.province?.id, name: formData.province } : editingBusiness.province),
+          category: updatedServer?.category ?? (formData.category_name ? { id: formData.category_id || editingBusiness.category?.id, name: formData.category_name } : editingBusiness.category),
+          category_name: formData.category_name || editingBusiness.category_name,
+          cover_image_url: updatedServer?.cover_image_url ?? formData.image ?? '',
+          image: updatedServer?.cover_image_url ?? formData.image ?? '',
+          price_range: updatedServer?.price_range ?? formData.price_tier ?? '',
+          owner: updatedServer?.owner ?? {
+            ...editingBusiness.owner,
+            name: formData.owner_name || editingBusiness.owner?.name,
+            email: formData.owner_email || editingBusiness.owner?.email,
+            phone: formData.owner_phone || editingBusiness.owner?.phone,
+          },
+          license_number: formData.license_number ?? editingBusiness.license_number,
+        });
+
+        setBusinesses(prev => {
+          const next = prev.map(b => b.id === editingBusiness.id ? merged : b);
+          setPageCache('businesses_data', { businesses: next, stats });
+          return next;
+        });
+        if (viewingBusiness && viewingBusiness.id === editingBusiness.id) {
+          setViewingBusiness(merged);
+        }
         showSuccess(
           t('businesses.updatedSuccess', 'Business profile "{name}" has been updated.').replace('{name}', formData.name),
           t('businesses.updatedTitle', 'Changes Saved')
         );
       } else {
-        const res = await businessService.create(formData);
+        const res = await businessService.create(payload);
         const created = res?.data?.data || res?.data || res;
         if (res?.success === false || !created?.id) {
           throw new Error(res?.message || t('businesses.errorSaving', 'The server did not return the created business.'));
         }
-        setBusinesses(prev => [{ ...created, image: created.image || created.image_url || formData.image }, ...prev]);
+        const normalizedCreated = normalizeBusinessRecord({
+          ...created,
+          cover_image_url: created.cover_image_url || formData.image || '',
+        });
+        setBusinesses(prev => {
+          const next = [normalizedCreated, ...prev];
+          setPageCache('businesses_data', { businesses: next, stats });
+          return next;
+        });
         showSuccess(
           t('businesses.createdSuccess', 'New business profile "{name}" registered successfully.').replace('{name}', formData.name),
           t('businesses.createdTitle', 'Business Created')
@@ -334,6 +384,7 @@ export default function Businesses() {
       setEditingBusiness(null);
     } catch (err) {
       showError(err.message || t('businesses.errorSaving', 'Failed to save business profile.'), t('businesses.errorSavingTitle', 'Error Saving'));
+      throw err;
     }
   };
 

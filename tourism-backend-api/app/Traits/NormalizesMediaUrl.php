@@ -28,4 +28,21 @@ trait NormalizesMediaUrl
 
         return $url;
     }
+
+    /**
+     * Return a byte-range streaming endpoint URL for locally stored gallery videos.
+     */
+    protected function resolveGalleryStreamUrl(?string $rawUrl, int $mediaId, ?string $mediaType = null): ?string
+    {
+        if (!$rawUrl || strtolower((string) $mediaType) !== 'video') {
+            return null;
+        }
+
+        $trimmed = trim($rawUrl);
+        if (str_starts_with($trimmed, 'storage/') || str_starts_with($trimmed, '/storage/') || str_contains($trimmed, '/storage/')) {
+            return url("/api/travel/galleries/{$mediaId}/media");
+        }
+
+        return null;
+    }
 }

@@ -8,7 +8,13 @@ import {
   CheckCircle2, 
   Calendar, 
   X,
-  ChevronDown
+  ChevronDown,
+  Clock,
+  DollarSign,
+  Languages,
+  Mail,
+  Phone,
+  ShieldCheck
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAuth } from '../../context/AuthContext';
@@ -238,7 +244,7 @@ export default function TourGuides() {
                           <Star size={12} className="fill-amber-400 text-amber-400" />
                           <span>{g.rating || 0}</span>
                         </div>
-                        <span>({g.review_count || 0} reviews)</span>
+                        <span>({g.reviews_count ?? g.review_count ?? 0} reviews)</span>
                       </div>
                     </div>
                   </div>
@@ -364,40 +370,217 @@ export default function TourGuides() {
       {/* Guide Details Modal */}
       {activeGuideDetails && (
         <ModalPortal onClose={() => setActiveGuideDetails(null)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl animate-alert-popup space-y-6">
-            <div className="flex items-start justify-between border-b border-slate-100 dark:border-zinc-800 pb-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-                  {activeGuideDetails.name}
-                </h2>
-                <p className="text-xs text-[#002D62] dark:text-blue-400 font-semibold">
-                  {activeGuideDetails.title || 'Tour Guide'}
-                </p>
-                <div className="text-xs text-slate-500 mt-1">
-                  Location: {activeGuideDetails.location || activeGuideDetails.province || 'Cambodia'}
+          <div
+            onClick={() => setActiveGuideDetails(null)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-alert-backdrop"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl animate-alert-popup overflow-hidden"
+            >
+              {/* Header */}
+              <div className="p-6 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/40 shrink-0">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="relative shrink-0">
+                      {activeGuideDetails.avatar ? (
+                        <img
+                          src={activeGuideDetails.avatar}
+                          alt={activeGuideDetails.name}
+                          className="w-16 h-16 rounded-md object-cover ring-2 ring-emerald-500/30"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-md bg-[#002D62] text-white flex items-center justify-center font-bold text-xl">
+                          {activeGuideDetails.name?.charAt(0) || 'G'}
+                        </div>
+                      )}
+                      <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-emerald-500 text-white">
+                        <CheckCircle2 size={12} />
+                      </div>
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
+                          {activeGuideDetails.name}
+                        </h2>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          <ShieldCheck size={12} />
+                          Accredited
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                        <span className="font-semibold text-[#002D62] dark:text-blue-400">
+                          {activeGuideDetails.title || 'Tour Guide'}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MapPin size={12} className="text-rose-500" />
+                          {activeGuideDetails.location || activeGuideDetails.province || 'Cambodia'}
+                        </span>
+                        <span className="flex items-center gap-1 text-amber-500 font-bold">
+                          <Star size={12} className="fill-amber-400 text-amber-400" />
+                          {activeGuideDetails.rating || 0}
+                          <span className="font-normal text-slate-500 dark:text-zinc-400">
+                            ({activeGuideDetails.reviews_count ?? activeGuideDetails.review_count ?? 0} reviews)
+                          </span>
+                        </span>
+                      </div>
+
+                      {activeGuideDetails.license_no && (
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-1">
+                          MoT License: {activeGuideDetails.license_no}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div>
-              <h4 className="text-xs font-bold uppercase text-slate-500 mb-1">Biography</h4>
-              <p className="text-xs sm:text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">
-                {activeGuideDetails.bio || 'No biography recorded in database.'}
-              </p>
-            </div>
+              {/* Scrollable Body */}
+              <div className="p-6 overflow-y-auto space-y-5 flex-1">
+                {/* Key Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 rounded-md bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/70 dark:border-zinc-800">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 flex items-center gap-1">
+                      <DollarSign size={13} className="text-emerald-600 dark:text-emerald-400" />
+                      Daily Rate
+                    </span>
+                    <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1">
+                      ${activeGuideDetails.daily_rate ?? 45}
+                      <span className="text-xs font-normal text-slate-500 dark:text-zinc-400"> / day</span>
+                    </p>
+                  </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setActiveGuideDetails(null)}
-                className="px-5 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold text-xs transition cursor-pointer shadow-2xs"
-              >
-                Close
-              </button>
+                  <div className="p-3 rounded-md bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/70 dark:border-zinc-800">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 flex items-center gap-1">
+                      <Clock size={13} className="text-[#002D62] dark:text-blue-400" />
+                      Experience
+                    </span>
+                    <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1">
+                      {activeGuideDetails.experience_years ?? 5}+
+                      <span className="text-xs font-normal text-slate-500 dark:text-zinc-400"> years</span>
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-md bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/70 dark:border-zinc-800">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 flex items-center gap-1">
+                      <MapPin size={13} className="text-rose-500" />
+                      Region
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">
+                      {activeGuideDetails.location || activeGuideDetails.province || 'Cambodia'}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-md bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/70 dark:border-zinc-800">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 flex items-center gap-1">
+                      <Languages size={13} className="text-purple-600 dark:text-purple-400" />
+                      Languages
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-1">
+                      {Array.isArray(activeGuideDetails.languages) ? activeGuideDetails.languages.length : 0} Spoken
+                    </p>
+                  </div>
+                </div>
+
+                {/* Spoken Languages */}
+                {Array.isArray(activeGuideDetails.languages) && activeGuideDetails.languages.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      Spoken Languages
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {activeGuideDetails.languages.map((lang, idx) => (
+                        <span
+                          key={idx}
+                          className="px-3 py-1 rounded-md text-xs font-medium bg-blue-50 text-[#002D62] dark:bg-blue-950/50 dark:text-blue-300 border border-blue-100 dark:border-blue-900/40"
+                        >
+                          {lang}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Biography & Specialties */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    Biography & Specialties
+                  </h4>
+                  <div className="p-4 rounded-md bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/70 dark:border-zinc-800">
+                    <p className="text-xs sm:text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">
+                      {activeGuideDetails.bio || activeGuideDetails.specialties || 'No biography recorded in database.'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Contact Information */}
+                {(activeGuideDetails.email || activeGuideDetails.phone) && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      Contact Information
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-md bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/70 dark:border-zinc-800">
+                      {activeGuideDetails.email && (
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="p-2 rounded-md bg-blue-50 dark:bg-blue-950/60 text-[#002D62] dark:text-blue-400 shrink-0">
+                            <Mail size={14} />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[11px] text-slate-500 dark:text-zinc-400 block">Email</span>
+                            <span className="text-xs font-medium text-slate-900 dark:text-white truncate block">
+                              {activeGuideDetails.email}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                      {activeGuideDetails.phone && (
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="p-2 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 shrink-0">
+                            <Phone size={14} />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[11px] text-slate-500 dark:text-zinc-400 block">Phone</span>
+                            <span className="text-xs font-medium text-slate-900 dark:text-white truncate block">
+                              {activeGuideDetails.phone}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="px-6 py-4 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/20 flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveGuideDetails(null)}
+                  className="px-5 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold text-xs transition cursor-pointer shadow-2xs"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const guide = activeGuideDetails;
+                    setActiveGuideDetails(null);
+                    if (!isAuthenticated) {
+                      navigate('/login', { state: { from: window.location } });
+                    } else {
+                      setSelectedGuideForHire(guide);
+                    }
+                  }}
+                  className="px-5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Calendar size={13} />
+                  <span>Hire Guide</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
         </ModalPortal>
       )}
     </div>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use App\Traits\NormalizesMediaUrl;
 use Illuminate\Http\JsonResponse;
@@ -168,19 +169,41 @@ class AdminGuideController extends Controller
             'status' => 'nullable|in:Active,Inactive,Suspended,verified,pending',
         ]);
 
-        if (isset($validated['languages']) && is_string($validated['languages'])) {
-            $validated['languages'] = array_map('trim', explode(',', $validated['languages']));
+        if (array_key_exists('languages', $validated)) {
+            $langs = $validated['languages'];
+            if (is_string($langs)) {
+                $langs = explode(',', $langs);
+            }
+            if (is_array($langs)) {
+                $validated['languages'] = array_values(array_filter(array_map('trim', $langs), fn ($v) => $v !== ''));
+            }
         }
 
-        if (isset($validated['province']) && !isset($validated['location'])) {
+        if (array_key_exists('province', $validated) && empty($validated['location'])) {
             $validated['location'] = $validated['province'];
+        }
+        unset($validated['province']);
+
+        if (array_key_exists('specialties', $validated) && !array_key_exists('bio', $validated)) {
+            $validated['bio'] = $validated['specialties'];
         }
 
         if (isset($validated['status'])) {
             $validated['status'] = in_array($validated['status'], ['Active', 'verified']) ? 'Active' : 'Inactive';
         }
 
+        $oldValues = $user->toArray();
         $user->update($validated);
+        $user->refresh();
+
+        AuditLogger::log(
+            action: 'guide.updated',
+            entityType: 'User',
+            entityId: $user->id,
+            description: "Tour guide '{$user->name}' profile was updated.",
+            oldValues: $oldValues,
+            newValues: $user->toArray()
+        );
 
         return $this->successResponse($this->formatAdminGuide($user), 'Guide updated successfully.');
     }
@@ -188,14 +211,30 @@ class AdminGuideController extends Controller
     /**
      * Delete guide user.
      */
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
         $user = User::find($id);
         if (!$user) {
             return $this->errorResponse('Guide not found.', 404);
         }
 
+        $currentUser = $request->user();
+        if ($currentUser && (int) $user->id === (int) $currentUser->id) {
+            return $this->errorResponse('You cannot delete your own account.', 422);
+        }
+
+        $guideName = $user->name;
+        $oldValues = $user->toArray();
         $user->delete();
+
+        AuditLogger::log(
+            action: 'guide.deleted',
+            entityType: 'User',
+            entityId: $id,
+            description: "Tour guide '{$guideName}' profile was deleted.",
+            oldValues: $oldValues
+        );
+
         return $this->successResponse(null, 'Guide deleted successfully.');
     }
 
@@ -216,13 +255,13 @@ class AdminGuideController extends Controller
             'id' => $u->id,
             'name' => $u->name,
             'email' => $u->email,
-            'phone' => $u->phone ?: '+855 12 345 678',
+            'phone' => $u->phone,
             'license_no' => $u->license_no ?: "MOT-KH-2022-{$u->id}",
             'province' => $u->location ?: 'Siem Reap & Angkor',
             'location' => $u->location ?: 'Siem Reap & Angkor',
             'languages' => !empty($u->languages) ? $u->languages : ['Khmer', 'English'],
-            'experience_years' => (int) ($u->experience_years ?: 5),
-            'daily_rate' => (float) ($u->daily_rate ?: 45.00),
+            'experience_years' => $u->experience_years !== null ? (int) $u->experience_years : 5,
+            'daily_rate' => $u->daily_rate !== null ? (float) $u->daily_rate : 45.00,
             'rating' => (float) ($u->rating ?: 4.95),
             'reviews_count' => (int) ($u->reviews_count ?: 50),
             'status' => in_array($u->status, ['Active', 'verified']) ? 'verified' : 'pending',

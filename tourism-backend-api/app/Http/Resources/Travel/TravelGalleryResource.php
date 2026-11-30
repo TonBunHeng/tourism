@@ -28,6 +28,7 @@ class TravelGalleryResource extends JsonResource
         $views = (int) ($this->views_count ?? 0);
         $likes = (int) ($this->likes_count ?? 0);
         $resolvedUrl = $this->normalizeUrl($this->url);
+        $streamUrl = $this->resolveGalleryStreamUrl($this->url, (int) $this->id, $this->type);
 
         return [
             'id' => $this->id,
@@ -37,6 +38,7 @@ class TravelGalleryResource extends JsonResource
             'media_type' => strtolower($this->type ?? 'image'),
             'url' => $resolvedUrl,
             'media_url' => $resolvedUrl,
+            'stream_url' => $streamUrl,
             'category_id' => $this->category_id,
             'category' => $catName,
             'place_id' => $this->place_id,

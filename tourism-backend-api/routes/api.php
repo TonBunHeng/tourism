@@ -231,6 +231,7 @@ Route::prefix('travel')->group(function () use ($travelReadThrottle, $travelAuth
         Route::get('/galleries/{id}', [TravelGalleryController::class, 'show']);
         Route::get('/galleries/{id}/comments', [TravelGalleryController::class, 'comments']);
         Route::get('/galleries/{id}/stream', [TravelGalleryController::class, 'stream']);
+        Route::get('/galleries/{id}/media', [TravelGalleryController::class, 'media']);
 
         // Reviews
         Route::get('/reviews', [TravelReviewController::class, 'index']);

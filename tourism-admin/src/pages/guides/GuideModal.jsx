@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ChevronDown, RefreshCw, Upload, Trash2, Image as ImageIcon } from 'lucide-react';
+import uploadService from '../../services/uploadService';
+import { validateImageFile } from '../../utils/fileValidation';
 import { useLanguage } from '../../i18n';
 
 const CAMBODIA_PROVINCES = [
@@ -55,11 +57,15 @@ export default function GuideModal({
     daily_rate: '45',
     experience_years: '5',
     specialties: '',
+    avatar: '',
     status: 'Active'
   });
 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [fileValidationError, setFileValidationError] = useState('');
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (editingGuide) {
@@ -75,7 +81,8 @@ export default function GuideModal({
         daily_rate: String(editingGuide.daily_rate ?? '45'),
         experience_years: String(editingGuide.experience_years ?? '5'),
         specialties: editingGuide.specialties || editingGuide.bio || '',
-        status: editingGuide.status || 'Active'
+        avatar: editingGuide.avatar || editingGuide.photo || editingGuide.image_url || '',
+        status: editingGuide.status === 'verified' || editingGuide.status === 'Active' ? 'Active' : 'Inactive'
       });
     } else {
       setFormData({
@@ -88,10 +95,12 @@ export default function GuideModal({
         daily_rate: '45',
         experience_years: '5',
         specialties: '',
+        avatar: '',
         status: 'Active'
       });
     }
     setErrors({});
+    setFileValidationError('');
   }, [editingGuide, isOpen]);
 
   useEffect(() => {
@@ -114,6 +123,38 @@ export default function GuideModal({
     setFormData(prev => ({ ...prev, [field]: val }));
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: null }));
+    }
+  };
+
+  const handleAvatarChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFileValidationError('');
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      setFileValidationError(validation.error);
+      if (e.target) e.target.value = '';
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        handleChange('avatar', event.target.result);
+      };
+      reader.readAsDataURL(file);
+
+      const res = await uploadService.uploadFile(file, 'guides');
+      if (res?.success && res.data?.url) {
+        handleChange('avatar', res.data.url);
+      }
+    } catch (err) {
+      console.warn('Guide avatar upload fallback to local preview:', err);
+    } finally {
+      setIsUploadingAvatar(false);
+      if (e.target) e.target.value = '';
     }
   };
 
@@ -143,13 +184,16 @@ export default function GuideModal({
     setIsSubmitting(true);
     try {
       const parsedLangs = formData.languages.split(',').map(l => l.trim()).filter(Boolean);
+      const parsedExp = formData.experience_years === '' ? 0 : Number(formData.experience_years);
       await onSubmit({
         ...formData,
         languages: parsedLangs,
         daily_rate: Number(formData.daily_rate) || 45,
-        experience_years: Number(formData.experience_years) || 1,
+        experience_years: Number.isNaN(parsedExp) ? 0 : parsedExp,
         location: formData.province
       });
+    } catch {
+      // Error popup handled by parent
     } finally {
       setIsSubmitting(false);
     }
@@ -185,6 +229,66 @@ export default function GuideModal({
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="p-6 overflow-y-auto space-y-4 flex-1">
+            {/* Guide Avatar / Profile Photo */}
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
+                {t('guides.profilePhoto', 'Profile Photo')}
+              </label>
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 rounded-md overflow-hidden border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[#003E83]/10 dark:bg-blue-500/10 flex items-center justify-center shrink-0">
+                  {formData.avatar ? (
+                    <img
+                      src={formData.avatar}
+                      alt={formData.name || 'Guide'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="w-5 h-5 text-[#003E83] dark:text-blue-400" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploadingAvatar}
+                      className="px-3 py-1.5 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-xs font-medium text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Upload className={`w-3.5 h-3.5 ${isUploadingAvatar ? 'animate-spin' : ''}`} />
+                      <span>{isUploadingAvatar ? t('common.uploading', 'Uploading...') : t('guides.changePhoto', 'Change Photo')}</span>
+                    </button>
+                    {formData.avatar && (
+                      <button
+                        type="button"
+                        onClick={() => handleChange('avatar', '')}
+                        className="px-2.5 py-1.5 rounded-md text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{t('guides.removePhoto', 'Remove')}</span>
+                      </button>
+                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={handleAvatarChange}
+                      className="hidden"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.avatar}
+                    onChange={(e) => handleChange('avatar', e.target.value)}
+                    placeholder={t('guides.photoUrlPlaceholder', 'Paste image URL (https://...) or upload photo')}
+                    className="w-full px-3 py-1.5 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-xs"
+                  />
+                  {fileValidationError && (
+                    <p className="text-[11px] text-rose-500">{fileValidationError}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Guide Name */}
             <div>
               <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
@@ -224,17 +328,25 @@ export default function GuideModal({
                 <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
                   {t('guides.primaryRegion', 'Primary Region')} <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  value={formData.province}
-                  onChange={(e) => handleChange('province', e.target.value)}
-                  className="w-full px-3 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
-                >
-                  {CAMBODIA_PROVINCES.map((p) => (
-                    <option key={p} value={p}>
-                      {PROVINCE_KEYS[p] ? t(`guides.${PROVINCE_KEYS[p]}`, p) : p}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={formData.province}
+                    onChange={(e) => handleChange('province', e.target.value)}
+                    className="appearance-none w-full px-3 pr-9 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
+                  >
+                    {formData.province && !CAMBODIA_PROVINCES.includes(formData.province) && (
+                      <option value={formData.province}>
+                        {PROVINCE_KEYS[formData.province] ? t(`guides.${PROVINCE_KEYS[formData.province]}`, formData.province) : formData.province}
+                      </option>
+                    )}
+                    {CAMBODIA_PROVINCES.map((p) => (
+                      <option key={p} value={p}>
+                        {PROVINCE_KEYS[p] ? t(`guides.${PROVINCE_KEYS[p]}`, p) : p}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                </div>
               </div>
             </div>
 
@@ -287,8 +399,8 @@ export default function GuideModal({
               </span>
             </div>
 
-            {/* Daily Rate & Experience */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Daily Rate, Experience & Status */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
                   {t('guides.dailyRate', 'Daily Rate (USD)')} <span className="text-rose-500">*</span>
@@ -319,6 +431,23 @@ export default function GuideModal({
                   className="w-full px-3 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm"
                 />
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
+                  {t('guides.statusLabel', 'Status')}
+                </label>
+                <div className="relative">
+                  <select
+                    value={formData.status}
+                    onChange={(e) => handleChange('status', e.target.value)}
+                    className="appearance-none w-full px-3 pr-9 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
+                  >
+                    <option value="Active">{t('guides.statusAccredited', 'Accredited')}</option>
+                    <option value="Inactive">{t('guides.statusInactive', 'Inactive')}</option>
+                  </select>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                </div>
+              </div>
             </div>
 
             {/* Specialties & Historical Focus */}
@@ -348,10 +477,17 @@ export default function GuideModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-2 bg-[#003E83] hover:bg-[#002e62] text-white rounded-md text-xs font-medium transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+              disabled={isSubmitting || isUploadingAvatar}
+              className="px-4 py-2 bg-[#003E83] hover:bg-[#002e62] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md text-xs font-medium transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
             >
-              <span>{editingGuide ? t('guides.saveChangesBtn', 'Save Changes') : t('guides.registerBtn', 'Register Guide')}</span>
+              {isSubmitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+              <span>
+                {isSubmitting
+                  ? t('guides.savingBtn', 'Saving...')
+                  : editingGuide
+                    ? t('guides.saveChangesBtn', 'Save Changes')
+                    : t('guides.registerBtn', 'Register Guide')}
+              </span>
             </button>
           </div>
         </form>

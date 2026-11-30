@@ -299,13 +299,6 @@ export default function TouristLayout() {
       icon: Building2,
       iconClass: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400',
     },
-    {
-      to: '/favorites',
-      title: 'Wishlist',
-      description: 'Saved tours & places',
-      icon: Heart,
-      iconClass: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400',
-    },
   ];
 
   return (

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Business;
+use App\Models\Category;
+use App\Models\Province;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -204,5 +206,56 @@ class BusinessVerificationTest extends TestCase
 
         // Public show on pending business fails (403)
         $this->getJson("/api/travel/businesses/{$pending->id}")->assertStatus(403);
+    }
+
+    /**
+     * 7. Admin list returns owner details and admin can update profile fields, cover image, and status.
+     */
+    public function test_admin_can_list_owner_and_update_business_profile(): void
+    {
+        $category = Category::create([
+            'name' => 'Dining',
+            'status' => 'Active',
+        ]);
+        $province = Province::create([
+            'name' => 'Siem Reap',
+            'type' => 'Province',
+            'status' => 'Active',
+        ]);
+
+        $business = Business::create([
+            'owner_id' => $this->owner->id,
+            'name' => 'Old Restaurant',
+            'slug' => 'old-restaurant',
+            'status' => 'active',
+            'verification_status' => 'pending',
+            'price_range' => '$$',
+        ]);
+
+        Sanctum::actingAs($this->admin, ['*']);
+
+        // Admin index includes owner details
+        $listRes = $this->getJson('/api/admin/businesses');
+        $listRes->assertStatus(200);
+        $listRes->assertJsonPath('data.businesses.0.owner.name', 'Owner Sam');
+        $listRes->assertJsonPath('data.businesses.0.owner.email', 'sam@test.com');
+
+        // Admin update resolves category_name & province, updates price_range, cover image, and verification_status
+        $updateRes = $this->putJson("/api/businesses/{$business->id}", [
+            'name' => 'Angkor Heritage Restaurant & Lounge',
+            'category_name' => 'Dining',
+            'province' => 'Siem Reap',
+            'price_range' => '$$$',
+            'cover_image_url' => 'https://example.com/cover.jpg',
+            'verification_status' => 'approved',
+        ]);
+
+        $updateRes->assertStatus(200);
+        $updateRes->assertJsonPath('data.name', 'Angkor Heritage Restaurant & Lounge');
+        $updateRes->assertJsonPath('data.category.id', $category->id);
+        $updateRes->assertJsonPath('data.province.id', $province->id);
+        $updateRes->assertJsonPath('data.price_range', '$$$');
+        $updateRes->assertJsonPath('data.cover_image_url', 'https://example.com/cover.jpg');
+        $updateRes->assertJsonPath('data.verification_status', 'approved');
     }
 }

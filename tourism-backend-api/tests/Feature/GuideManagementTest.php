@@ -64,4 +64,48 @@ class GuideManagementTest extends TestCase
         ]);
         $res->assertStatus(201);
     }
+
+    public function test_super_admin_can_update_toggle_status_and_delete_guide_profile(): void
+    {
+        $superAdmin = User::create([
+            'name' => 'Super Admin',
+            'email' => 'superadmin_guide_test@test.com',
+            'password_hash' => bcrypt('password'),
+            'role' => User::ROLE_SUPER_ADMIN,
+            'status' => 'Active',
+        ]);
+
+        Sanctum::actingAs($superAdmin, ['*']);
+
+        // Update profile fields
+        $updateRes = $this->putJson("/api/guides/{$this->guide->id}", [
+            'name' => 'Ou SreyLin',
+            'email' => 'sreylin@tourism.gov.kh',
+            'phone' => '+855 92 888 999',
+            'license_no' => 'MOT-SR-2018-042',
+            'province' => 'Siem Reap & Angkor',
+            'languages' => ['Khmer', 'English', 'French'],
+            'daily_rate' => 60,
+            'experience_years' => 14,
+            'specialties' => 'Updated UNESCO Heritage guide',
+            'status' => 'Active',
+        ]);
+        $updateRes->assertStatus(200)
+            ->assertJsonPath('data.name', 'Ou SreyLin')
+            ->assertJsonPath('data.daily_rate', 60)
+            ->assertJsonPath('data.status', 'verified');
+
+        // Toggle status to Inactive
+        $toggleRes = $this->putJson("/api/guides/{$this->guide->id}", [
+            'status' => 'Inactive',
+        ]);
+        $toggleRes->assertStatus(200)
+            ->assertJsonPath('data.status', 'pending');
+        $this->assertEquals('Inactive', $this->guide->fresh()->status);
+
+        // Delete profile
+        $deleteRes = $this->deleteJson("/api/guides/{$this->guide->id}");
+        $deleteRes->assertStatus(200);
+        $this->assertDatabaseMissing('users', ['id' => $this->guide->id]);
+    }
 }

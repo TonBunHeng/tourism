@@ -15,6 +15,13 @@ class BusinessResource extends JsonResource
         return [
             'id' => $this->id,
             'owner_id' => $this->owner_id,
+            'owner' => $this->whenLoaded('owner', fn () => $this->owner ? [
+                'id' => $this->owner->id,
+                'name' => $this->owner->name,
+                'email' => $this->owner->email,
+                'phone' => $this->owner->phone,
+                'avatar' => $this->normalizeUrl($this->owner->avatar),
+            ] : null),
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,

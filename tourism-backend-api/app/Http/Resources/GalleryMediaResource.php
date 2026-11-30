@@ -16,6 +16,7 @@ class GalleryMediaResource extends JsonResource
         $placeName = $this->relationLoaded('place') ? $this->place?->name : null;
         $uploaderName = $this->relationLoaded('uploader') ? $this->uploader?->name : null;
         $resolvedUrl = $this->normalizeUrl($this->url);
+        $streamUrl = $this->resolveGalleryStreamUrl($this->url, (int) $this->id, $this->type);
         $commentsCount = $this->relationLoaded('allComments')
             ? $this->allComments->count()
             : (int) ($this->all_comments_count ?? $this->allComments()->count());
@@ -25,6 +26,7 @@ class GalleryMediaResource extends JsonResource
             'title' => $this->title,
             'type' => strtolower($this->type),
             'url' => $resolvedUrl,
+            'stream_url' => $streamUrl,
             'category_id' => $this->category_id,
             'category_name' => $catName ?? 'General',
             'category' => $catName ?? 'General',

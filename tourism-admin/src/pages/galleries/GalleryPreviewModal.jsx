@@ -12,6 +12,7 @@ import {
 import { useLanguage } from '../../i18n';
 import { useAlert } from '../../context/AlertContext';
 import galleryService from '../../services/galleryService';
+import { resolveBackendHost } from '../../services/api';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 const VIDEO_EXT_RE = /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i;
@@ -94,6 +95,7 @@ export default function GalleryPreviewModal({ isOpen, media, onClose, onEdit }) 
   if (!isOpen || !media) return null;
 
   const isVideo = isVideoMedia(media);
+  const videoSrc = resolveBackendHost(media.stream_url || media.url || '', '8000');
 
   const handlePostComment = async (e) => {
     e.preventDefault();
@@ -332,14 +334,14 @@ export default function GalleryPreviewModal({ isOpen, media, onClose, onEdit }) 
             <div className="w-full h-56 rounded-md overflow-hidden border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] shadow-sm bg-black flex items-center justify-center">
               {isVideo ? (
                 <video
-                  key={media.url}
-                  src={media.url}
+                  key={videoSrc}
+                  src={videoSrc}
                   controls
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   className="w-full h-full object-contain bg-black"
                 >
-                  <source src={media.url} type="video/mp4" />
+                  <source src={videoSrc} type="video/mp4" />
                   {t('gallery.videoNotSupported', 'Your browser does not support playing this video.')}
                 </video>
               ) : (

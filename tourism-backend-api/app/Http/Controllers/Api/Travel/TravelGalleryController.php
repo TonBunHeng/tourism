@@ -11,6 +11,8 @@ use App\Traits\ApiResponse;
 use App\Traits\HandlesGalleryComments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TravelGalleryController extends Controller
@@ -206,6 +208,56 @@ class TravelGalleryController extends Controller
             'Cache-Control' => 'no-cache',
             'Connection' => 'keep-alive',
             'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    /**
+     * Stream local gallery media (images/videos) with HTTP Byte-Range (206 Partial Content) support.
+     */
+    public function media(Request $request, string $id): Response
+    {
+        $media = GalleryMedia::find($id);
+        if (!$media || !$media->url) {
+            return $this->errorResponse('Gallery media not found.', 404);
+        }
+
+        $rawUrl = trim($media->url);
+        $relativePath = null;
+
+        if (str_starts_with($rawUrl, 'storage/') || str_starts_with($rawUrl, '/storage/')) {
+            $relativePath = ltrim(preg_replace('#^/?storage/#', '', $rawUrl), '/');
+        } elseif (str_contains($rawUrl, '/storage/')) {
+            $urlPath = parse_url($rawUrl, PHP_URL_PATH);
+            if ($urlPath && str_contains($urlPath, '/storage/')) {
+                $relativePath = ltrim(substr($urlPath, strpos($urlPath, '/storage/') + strlen('/storage/')), '/');
+            }
+        }
+
+        if (!$relativePath || !Storage::disk('public')->exists($relativePath)) {
+            if (preg_match('#^https?://#i', $rawUrl)) {
+                return redirect()->away($rawUrl);
+            }
+            return $this->errorResponse('Media file not found.', 404);
+        }
+
+        $fullPath = Storage::disk('public')->path($relativePath);
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'mp4', 'm4v' => 'video/mp4',
+            'webm' => 'video/webm',
+            'mov' => 'video/quicktime',
+            'ogg', 'ogv' => 'video/ogg',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            default => (function_exists('mime_content_type') ? (@mime_content_type($fullPath) ?: 'application/octet-stream') : 'application/octet-stream'),
+        };
+
+        return response()->file($fullPath, [
+            'Content-Type' => $mime,
+            'Accept-Ranges' => 'bytes',
+            'Cache-Control' => 'public, max-age=86400',
         ]);
     }
 }

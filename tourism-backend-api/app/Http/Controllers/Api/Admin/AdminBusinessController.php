@@ -9,7 +9,10 @@ use App\Http\Requests\Business\UpdateBusinessRequest;
 use App\Http\Resources\BusinessDetailResource;
 use App\Http\Resources\BusinessResource;
 use App\Models\Business;
+use App\Models\BusinessImage;
+use App\Models\Category;
 use App\Models\Notification;
+use App\Models\Province;
 use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +27,7 @@ class AdminBusinessController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Business::with(['owner', 'category', 'province', 'services'])
+        $query = Business::with(['owner', 'category', 'province', 'services', 'images'])
             ->withCount(['images', 'services', 'reviews']);
 
         if ($request->has('verification_status')) {
@@ -61,6 +64,7 @@ class AdminBusinessController extends Controller
 
         $pendingCount = Business::where('verification_status', 'pending')->count();
         $approvedCount = Business::where('verification_status', 'approved')->count();
+        $suspendedCount = Business::where('status', 'suspended')->count();
         $rejectedCount = Business::where('verification_status', 'rejected')->count();
         $totalCount = Business::count();
 
@@ -69,6 +73,7 @@ class AdminBusinessController extends Controller
             'verification_stats' => [
                 'pending' => $pendingCount,
                 'approved' => $approvedCount,
+                'suspended' => $suspendedCount,
                 'rejected' => $rejectedCount,
                 'total' => $totalCount,
             ],
@@ -87,15 +92,12 @@ class AdminBusinessController extends Controller
     public function store(StoreBusinessRequest $request): JsonResponse
     {
         $admin = $request->user();
-        $validated = $request->validated();
+        $validated = $this->prepareAdminPayload($request->validated(), $request, $admin, true);
 
         $validated['owner_id'] = $request->input('owner_id', $admin->id);
-        $validated['status'] = $request->input('status', 'active');
-        $validated['verification_status'] = $request->input('verification_status', 'approved');
-        $validated['verified_at'] = now();
-        $validated['verified_by'] = $admin->id;
 
         $business = Business::create($validated);
+        $this->syncCoverImage($business, $request);
         $business->load(['owner', 'category', 'province', 'images', 'services', 'hours', 'promotions']);
 
         AuditLogger::log(
@@ -144,7 +146,10 @@ class AdminBusinessController extends Controller
         $admin = $request->user();
         $oldValues = $business->toArray();
 
-        $business->update($request->validated());
+        $validated = $this->prepareAdminPayload($request->validated(), $request, $admin, false, $business);
+
+        $business->update($validated);
+        $this->syncCoverImage($business, $request);
         $business->load(['owner', 'category', 'province', 'images', 'services', 'hours', 'promotions']);
 
         AuditLogger::log(
@@ -160,6 +165,105 @@ class AdminBusinessController extends Controller
             new BusinessDetailResource($business),
             'Business updated successfully by administrator.'
         );
+    }
+
+    /**
+     * Resolve category/province names, price tier alias, and verification/status fields for admin mutations.
+     */
+    private function prepareAdminPayload(array $validated, Request $request, $admin, bool $isCreate, ?Business $existing = null): array
+    {
+        unset($validated['cover_image_url'], $validated['image']);
+
+        if (empty($validated['category_id']) && ($catName = $request->input('category_name'))) {
+            $category = Category::whereRaw('LOWER(name) = ?', [strtolower(trim((string) $catName))])->first();
+            if ($category) {
+                $validated['category_id'] = $category->id;
+            }
+        }
+
+        if (empty($validated['province_id']) && ($provName = $request->input('province'))) {
+            $provinceName = is_array($provName) ? ($provName['name'] ?? null) : $provName;
+            if ($provinceName) {
+                $province = Province::whereRaw('LOWER(name) = ?', [strtolower(trim((string) $provinceName))])->first();
+                if ($province) {
+                    $validated['province_id'] = $province->id;
+                }
+            }
+        }
+
+        if (!array_key_exists('price_range', $validated) && $request->has('price_tier')) {
+            $validated['price_range'] = $request->input('price_tier') ?: null;
+        }
+
+        $requestedVerification = $request->input('verification_status');
+        if ($isCreate) {
+            if ($requestedVerification === 'suspended') {
+                $validated['status'] = 'suspended';
+                $validated['verification_status'] = 'approved';
+            } elseif (in_array($requestedVerification, ['pending', 'approved', 'rejected'], true)) {
+                $validated['verification_status'] = $requestedVerification;
+                $validated['status'] = $request->input('status', 'active');
+            } else {
+                $validated['verification_status'] = 'approved';
+                $validated['status'] = $request->input('status', 'active');
+            }
+
+            if ($validated['verification_status'] === 'approved') {
+                $validated['verified_at'] = now();
+                $validated['verified_by'] = $admin->id;
+            }
+        } elseif ($requestedVerification !== null) {
+            if ($requestedVerification === 'suspended') {
+                $validated['status'] = 'suspended';
+            } elseif (in_array($requestedVerification, ['pending', 'approved', 'rejected'], true)) {
+                $validated['verification_status'] = $requestedVerification;
+                if ($existing && $existing->status === 'suspended' && !$request->has('status')) {
+                    $validated['status'] = 'active';
+                }
+                if ($requestedVerification === 'approved') {
+                    $validated['verified_at'] = $existing?->verified_at ?? now();
+                    $validated['verified_by'] = $existing?->verified_by ?? $admin->id;
+                    $validated['rejection_reason'] = null;
+                }
+            }
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Create, update, or clear the business cover image when supplied by admin form.
+     */
+    private function syncCoverImage(Business $business, Request $request): void
+    {
+        if (!$request->has('cover_image_url') && !$request->has('image')) {
+            return;
+        }
+
+        $imageUrl = trim((string) ($request->input('cover_image_url') ?? $request->input('image') ?? ''));
+        $currentCover = $business->images()->where('is_cover', true)->first();
+
+        if ($imageUrl === '') {
+            if ($currentCover) {
+                $currentCover->update(['is_cover' => false]);
+            }
+            return;
+        }
+
+        if ($currentCover) {
+            if ($currentCover->image_url !== $imageUrl) {
+                $currentCover->update(['image_url' => $imageUrl]);
+            }
+            return;
+        }
+
+        $business->images()->update(['is_cover' => false]);
+        BusinessImage::create([
+            'business_id' => $business->id,
+            'image_url' => $imageUrl,
+            'is_cover' => true,
+            'display_order' => 0,
+        ]);
     }
 
     /**

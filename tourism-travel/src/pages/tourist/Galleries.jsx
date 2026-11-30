@@ -38,6 +38,11 @@ function getMediaUrl(item) {
   return raw ? resolveBackendHost(raw, '8000') : '';
 }
 
+function getStreamMediaUrl(item) {
+  const raw = item?.stream_url || item?.media_url || item?.url || item?.image || '';
+  return raw ? resolveBackendHost(raw, '8000') : '';
+}
+
 function countAllComments(comments = []) {
   return comments.reduce(
     (sum, item) => sum + 1 + (Array.isArray(item.replies) ? countAllComments(item.replies) : 0),
@@ -67,6 +72,7 @@ export default function Galleries() {
   const { showSuccess, showError } = useAlert();
   const [galleries, setGalleries] = useState([]);
   const [activePhoto, setActivePhoto] = useState(null);
+  const [videoError, setVideoError] = useState(false);
   const [photoComments, setPhotoComments] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
@@ -156,6 +162,17 @@ export default function Galleries() {
   };
 
   const handleOpenPhoto = (photo) => {
+    // Pause any hovered grid preview videos so they don't compete for bandwidth
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('video[data-gallery-card="true"]').forEach((vid) => {
+        try {
+          vid.pause();
+        } catch {
+          // ignore
+        }
+      });
+    }
+    setVideoError(false);
     setActivePhoto(photo);
     setPhotoComments([]);
     setNewComment('');
@@ -254,28 +271,30 @@ export default function Galleries() {
       <div
         key={c.id}
         className={`p-2.5 rounded-md border text-[11px] space-y-1.5 ${
-          depth > 0 ? 'bg-zinc-900/70 border-zinc-800/80' : 'bg-zinc-900 border-zinc-800'
+          depth > 0
+            ? 'bg-slate-50/80 dark:bg-zinc-800/60 border-slate-200/80 dark:border-zinc-800'
+            : 'bg-slate-50 dark:bg-zinc-800/80 border-slate-200 dark:border-zinc-700/80'
         }`}
       >
-        <div className="flex items-center justify-between text-zinc-400 font-bold">
+        <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400 font-bold">
           <span>{authorName}</span>
-          <span className="text-[10px]">
+          <span className="text-[10px] font-medium">
             {c.created_at ? new Date(c.created_at).toLocaleDateString() : ''}
           </span>
         </div>
 
-        <p className="text-zinc-200 leading-relaxed">{c.comment || c.content}</p>
+        <p className="text-slate-800 dark:text-zinc-200 leading-relaxed">{c.comment || c.content}</p>
 
         <div className="flex items-center gap-3 pt-0.5 text-[10px] font-semibold">
           <button
             type="button"
             onClick={() => handleReactComment(c.id, 'like')}
             className={`inline-flex items-center gap-1 transition cursor-pointer ${
-              isLiked ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+              isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
             }`}
             title="Like comment"
           >
-            <ThumbsUp size={12} className={isLiked ? 'fill-blue-400/25' : ''} />
+            <ThumbsUp size={12} className={isLiked ? 'fill-blue-500/20 dark:fill-blue-400/25' : ''} />
             <span>{c.likes_count || 0}</span>
           </button>
 
@@ -283,11 +302,11 @@ export default function Galleries() {
             type="button"
             onClick={() => handleReactComment(c.id, 'dislike')}
             className={`inline-flex items-center gap-1 transition cursor-pointer ${
-              isDisliked ? 'text-rose-400' : 'text-zinc-400 hover:text-zinc-200'
+              isDisliked ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
             }`}
             title="Dislike comment"
           >
-            <ThumbsDown size={12} className={isDisliked ? 'fill-rose-400/25' : ''} />
+            <ThumbsDown size={12} className={isDisliked ? 'fill-rose-500/20 dark:fill-rose-400/25' : ''} />
             <span>{c.dislikes_count || 0}</span>
           </button>
 
@@ -298,7 +317,7 @@ export default function Galleries() {
               setReplyTarget(isReplyingHere ? null : { id: c.id, authorName });
             }}
             className={`inline-flex items-center gap-1 transition cursor-pointer ${
-              isReplyingHere ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+              isReplyingHere ? 'text-[#002D62] dark:text-blue-400' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
             }`}
           >
             <CornerDownRight size={12} />
@@ -314,12 +333,12 @@ export default function Galleries() {
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder={`Reply to ${authorName}...`}
-              className="flex-1 px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-700 text-[11px] text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="flex-1 px-2.5 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 text-[11px] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#002D62] dark:focus:ring-blue-500"
             />
             <button
               type="submit"
               disabled={isSubmittingReply || !replyText.trim()}
-              className="p-1.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition cursor-pointer"
+              className="p-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 text-white transition cursor-pointer"
               title="Send reply"
             >
               <Send size={12} />
@@ -330,7 +349,7 @@ export default function Galleries() {
                 setReplyTarget(null);
                 setReplyText('');
               }}
-              className="p-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition cursor-pointer"
+              className="p-1.5 rounded-md bg-slate-200 hover:bg-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 transition cursor-pointer"
               title="Cancel reply"
             >
               <X size={12} />
@@ -339,7 +358,7 @@ export default function Galleries() {
         )}
 
         {replies.length > 0 && (
-          <div className={`${depth < 2 ? 'ml-2.5 pl-2.5 border-l border-zinc-800' : ''} space-y-2 pt-1.5`}>
+          <div className={`${depth < 2 ? 'ml-2.5 pl-2.5 border-l border-slate-200 dark:border-zinc-700' : ''} space-y-2 pt-1.5`}>
             {replies.map((reply) => renderCommentItem(reply, depth + 1))}
           </div>
         )}
@@ -405,12 +424,13 @@ export default function Galleries() {
                     isVideo ? (
                       <video
                         key={photoUrl}
-                        src={photoUrl}
+                        data-gallery-card="true"
+                        src={getStreamMediaUrl(photo)}
                         muted
                         playsInline
                         loop
-                        preload="metadata"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 pointer-events-none bg-black"
+                        preload="none"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 pointer-events-none bg-slate-900"
                       />
                     ) : (
                       <img
@@ -509,120 +529,151 @@ export default function Galleries() {
       {/* Lightbox Modal */}
       {activePhoto && (
         <ModalPortal onClose={() => setActivePhoto(null)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-alert-backdrop">
-          <div className="relative max-w-4xl w-full bg-zinc-950 border border-zinc-800 rounded-md overflow-hidden shadow-2xl flex flex-col md:flex-row">
-            <div className="flex-1 max-h-[70vh] md:max-h-[80vh] flex items-center justify-center bg-black">
-              {(() => {
-                const activeUrl = getMediaUrl(activePhoto);
-                const activeIsVideo = isVideoItem(activePhoto);
-                if (!activeUrl) {
-                  return (
-                    <div className="w-full h-64 flex items-center justify-center text-zinc-500">
-                      {activeIsVideo ? <Video size={40} /> : <Images size={40} />}
-                    </div>
+          <div
+            onClick={() => setActivePhoto(null)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 dark:bg-black/85 backdrop-blur-sm animate-alert-backdrop"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-4xl w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md overflow-hidden shadow-2xl flex flex-col md:flex-row animate-alert-popup"
+            >
+              <div className="flex-1 p-4 sm:p-5 flex items-center justify-center bg-slate-50 dark:bg-zinc-950">
+                {(() => {
+                  const activeUrl = getMediaUrl(activePhoto);
+                  const activeStreamUrl = getStreamMediaUrl(activePhoto);
+                  const activeIsVideo = isVideoItem(activePhoto);
+                  if (!activeUrl) {
+                    return (
+                      <div className="w-full aspect-video rounded-md bg-slate-200/70 dark:bg-zinc-900 flex items-center justify-center text-slate-400 dark:text-zinc-500">
+                        {activeIsVideo ? <Video size={40} /> : <Images size={40} />}
+                      </div>
+                    );
+                  }
+                  if (activeIsVideo && videoError) {
+                    return (
+                      <div className="w-full aspect-video rounded-md bg-slate-200/70 dark:bg-zinc-900 flex flex-col items-center justify-center text-center p-6 space-y-3">
+                        <Video size={36} className="text-slate-400 dark:text-zinc-500" />
+                        <div className="space-y-1">
+                          <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200">
+                            Unable to play this video directly in the browser.
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                            The video codec or external source may not be supported by this browser.
+                          </p>
+                        </div>
+                        <a
+                          href={activeStreamUrl || activeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-semibold transition"
+                        >
+                          Open Video File
+                        </a>
+                      </div>
+                    );
+                  }
+                  return activeIsVideo ? (
+                    <video
+                      key={activeStreamUrl}
+                      src={activeStreamUrl}
+                      controls
+                      autoPlay
+                      playsInline
+                      preload="auto"
+                      onError={() => setVideoError(true)}
+                      className="w-full aspect-video max-h-[70vh] rounded-md object-contain bg-zinc-900 shadow-xs"
+                    >
+                      Your browser does not support playing this video.
+                    </video>
+                  ) : (
+                    <img
+                      src={activeUrl}
+                      alt={activePhoto.title}
+                      className="max-h-[65vh] md:max-h-[75vh] w-full rounded-md object-contain"
+                    />
                   );
-                }
-                return activeIsVideo ? (
-                  <video
-                    key={activeUrl}
-                    src={activeUrl}
-                    controls
-                    autoPlay
-                    playsInline
-                    preload="metadata"
-                    className="max-h-[70vh] md:max-h-[80vh] w-full max-w-full object-contain bg-black"
-                  >
-                    Your browser does not support playing this video.
-                  </video>
-                ) : (
-                  <img
-                    src={activeUrl}
-                    alt={activePhoto.title}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                );
-              })()}
-            </div>
+                })()}
+              </div>
 
-            <div className="w-full md:w-96 p-6 flex flex-col justify-between text-white border-t md:border-t-0 md:border-l border-zinc-800 space-y-4 max-h-[80vh] overflow-y-auto">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <h3 className="text-lg font-black leading-snug">
-                    {activePhoto.title}
-                  </h3>
-                  {activePhoto.place && (
-                    <div className="text-xs text-rose-400 flex items-center gap-1">
-                      <MapPin size={12} />
-                      <span>{activePhoto.place}</span>
-                    </div>
-                  )}
-                  {activePhoto.description && (
-                    <p className="text-xs text-zinc-300 leading-relaxed">
-                      {activePhoto.description}
-                    </p>
-                  )}
-                </div>
-
-                {/* Comments Section */}
-                <div className="pt-3 border-t border-zinc-800 space-y-3">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-300">
-                    <MessageSquare size={14} />
-                    <span>Traveler Comments ({countAllComments(photoComments)})</span>
-                  </div>
-
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {photoComments.length === 0 ? (
-                      <p className="text-[11px] text-zinc-500 italic">No comments yet. Share your thoughts!</p>
-                    ) : (
-                      photoComments.map((c) => renderCommentItem(c))
+              <div className="w-full md:w-96 p-6 flex flex-col justify-between text-slate-900 dark:text-white border-t md:border-t-0 md:border-l border-slate-200 dark:border-zinc-800 space-y-4 max-h-[80vh] overflow-y-auto">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-black leading-snug text-slate-900 dark:text-white">
+                      {activePhoto.title}
+                    </h3>
+                    {activePhoto.place && (
+                      <div className="text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1">
+                        <MapPin size={12} />
+                        <span>{activePhoto.place}</span>
+                      </div>
+                    )}
+                    {activePhoto.description && (
+                      <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+                        {activePhoto.description}
+                      </p>
                     )}
                   </div>
 
-                  {/* Comment Form */}
-                  <form onSubmit={handlePostComment} className="flex gap-2 pt-1">
-                    <input
-                      type="text"
-                      value={newComment}
-                      onChange={(e) => setNewComment(e.target.value)}
-                      placeholder="Add a comment..."
-                      className="flex-1 px-3 py-1.5 rounded-md bg-zinc-900 border border-zinc-700 text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isSubmittingComment || !newComment.trim()}
-                      className="p-2 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition cursor-pointer"
-                    >
-                      <Send size={14} />
-                    </button>
-                  </form>
+                  {/* Comments Section */}
+                  <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 space-y-3">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-300">
+                      <MessageSquare size={14} />
+                      <span>Traveler Comments ({countAllComments(photoComments)})</span>
+                    </div>
+
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {photoComments.length === 0 ? (
+                        <p className="text-[11px] text-slate-400 dark:text-zinc-500 italic">No comments yet. Share your thoughts!</p>
+                      ) : (
+                        photoComments.map((c) => renderCommentItem(c))
+                      )}
+                    </div>
+
+                    {/* Comment Form */}
+                    <form onSubmit={handlePostComment} className="flex gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={newComment}
+                        onChange={(e) => setNewComment(e.target.value)}
+                        placeholder="Add a comment..."
+                        className="flex-1 px-3 py-1.5 rounded-md bg-slate-50 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#002D62] dark:focus:ring-blue-500"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSubmittingComment || !newComment.trim()}
+                        className="p-2 rounded-md bg-[#002D62] hover:bg-[#001f44] dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 text-white transition cursor-pointer"
+                      >
+                        <Send size={14} />
+                      </button>
+                    </form>
+                  </div>
                 </div>
-              </div>
 
-              <div className="pt-4 border-t border-zinc-800 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={(e) => handleToggleLike(activePhoto.id, e)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-bold transition cursor-pointer ${
-                    activePhoto.is_liked
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-zinc-800 hover:bg-zinc-700 text-white'
-                  }`}
-                >
-                  <Heart size={14} className={activePhoto.is_liked ? 'fill-white' : ''} />
-                  <span>{activePhoto.likes_count || 0} Likes</span>
-                </button>
+                <div className="pt-4 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleLike(activePhoto.id, e)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-bold transition cursor-pointer ${
+                      activePhoto.is_liked
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-white border border-slate-200 dark:border-zinc-700'
+                    }`}
+                  >
+                    <Heart size={14} className={activePhoto.is_liked ? 'fill-white' : ''} />
+                    <span>{activePhoto.likes_count || 0} Likes</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setActivePhoto(null)}
-                  className="px-4 py-2 rounded-md bg-zinc-800 text-xs font-bold text-zinc-300 hover:text-white"
-                >
-                  Close
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePhoto(null)}
+                    className="px-4 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-bold text-slate-700 dark:text-zinc-200 transition cursor-pointer shadow-2xs"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
         </ModalPortal>
       )}
     </div>

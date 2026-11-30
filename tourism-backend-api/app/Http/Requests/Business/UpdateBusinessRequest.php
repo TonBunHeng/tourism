@@ -26,6 +26,8 @@ class UpdateBusinessRequest extends FormRequest
             'website' => ['nullable', 'string', 'max:255'],
             'price_range' => ['nullable', 'string', 'max:30'],
             'status' => ['sometimes', 'in:active,inactive'],
+            'cover_image_url' => ['nullable', 'string'],
+            'image' => ['nullable', 'string'],
         ];
     }
 }

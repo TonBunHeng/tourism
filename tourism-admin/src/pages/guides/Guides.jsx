@@ -71,20 +71,22 @@ export default function Guides() {
 
   const languagesList = ['All', 'Khmer', 'English', 'French', 'Japanese', 'Chinese (Mandarin)', 'German'];
 
+  const normalizeGuideRecord = useCallback((g) => ({
+    ...g,
+    avatar: g.avatar || g.photo || g.image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(g.name || 'Tour Guide')}&background=003E83&color=fff&size=200`,
+    province: g.province || g.location || 'Siem Reap & Angkor',
+    daily_rate: g.daily_rate !== null && g.daily_rate !== undefined ? Number(g.daily_rate) : 45,
+    experience_years: g.experience_years !== null && g.experience_years !== undefined ? Number(g.experience_years) : 5,
+    status: g.status === 'verified' || g.status === 'Active' ? 'Active' : 'Inactive'
+  }), []);
+
   const fetchGuides = useCallback(async (isSilent = false) => {
     if (!isSilent) setIsRefreshing(true);
     try {
       const res = await guideService.getGuides({ per_page: 100 });
       const data = res?.data?.data?.guides || res?.data?.guides || res?.data?.data || res?.data || [];
       const rawList = Array.isArray(data) ? data : [];
-      const mapped = rawList.map(g => ({
-        ...g,
-        avatar: g.avatar || g.photo || g.image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(g.name || 'Tour Guide')}&background=003E83&color=fff&size=200`,
-        province: g.province || g.location || 'Siem Reap & Angkor',
-        daily_rate: Number(g.daily_rate) || 45,
-        experience_years: Number(g.experience_years) || 5,
-        status: g.status === 'verified' || g.status === 'Active' ? 'Active' : 'Inactive'
-      }));
+      const mapped = rawList.map(normalizeGuideRecord);
       setGuides(mapped);
       setPageCache('guides_data', mapped);
     } catch (err) {
@@ -94,7 +96,7 @@ export default function Guides() {
       setIsRefreshing(false);
       setLoading(false);
     }
-  }, []);
+  }, [normalizeGuideRecord]);
 
   useEffect(() => {
     fetchGuides();
@@ -180,12 +182,14 @@ export default function Guides() {
       if (editingGuide) {
         const res = await guideService.updateGuide(editingGuide.id, payload);
         const serverData = res?.data?.data || res?.data || {};
-        const updated = {
+        const updated = normalizeGuideRecord({
           ...editingGuide,
           ...payload,
           ...(typeof serverData === 'object' ? serverData : {}),
-          status: payload.status || editingGuide.status
-        };
+          status: serverData?.status
+            ? (serverData.status === 'verified' || serverData.status === 'Active' ? 'Active' : 'Inactive')
+            : (payload.status || editingGuide.status)
+        });
         setGuides(prev => {
           const next = prev.map(g => g.id === editingGuide.id ? updated : g);
           setPageCache('guides_data', next);
@@ -202,13 +206,12 @@ export default function Guides() {
         const res = await guideService.createGuide(payload);
         const serverData = res?.data?.data || res?.data || {};
         const newId = serverData?.id || res?.data?.id || Date.now();
-        const created = {
+        const created = normalizeGuideRecord({
           ...payload,
-          ...serverData,
+          ...(typeof serverData === 'object' ? serverData : {}),
           id: newId,
-          avatar: serverData?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(payload.name)}&background=003E83&color=fff&size=200`,
           status: serverData?.status === 'verified' || serverData?.status === 'Active' || payload.status === 'Active' ? 'Active' : 'Inactive'
-        };
+        });
         setGuides(prev => {
           const next = [created, ...prev];
           setPageCache('guides_data', next);
@@ -222,11 +225,14 @@ export default function Guides() {
       setIsModalOpen(false);
       setEditingGuide(null);
     } catch (err) {
-      const errMsg = err?.message ||
+      const validationErrors = err?.errors || err?.response?.data?.errors;
+      const errMsg =
+        (validationErrors ? Object.values(validationErrors).flat().join(' ') : null) ||
+        err?.message ||
         err?.response?.data?.message ||
-        (err?.response?.data?.errors ? Object.values(err.response.data.errors).flat().join(' ') : null) ||
         t('guides.saveFailedError', 'Failed to save tour guide profile.');
       showError(errMsg, t('guides.saveFailedTitle', 'Save Failed'));
+      throw err;
     }
   };
 
@@ -235,22 +241,29 @@ export default function Guides() {
     const isAct = guide.status === 'Active' || guide.status === 'verified';
     const newStatus = isAct ? 'Inactive' : 'Active';
     try {
-      await guideService.updateGuide(guide.id, { status: newStatus });
-    } catch {
-      // optimistic update
-    } finally {
+      const res = await guideService.updateGuide(guide.id, { status: newStatus });
+      const serverData = res?.data?.data || res?.data || {};
+      const resolvedStatus = serverData?.status
+        ? (serverData.status === 'verified' || serverData.status === 'Active' ? 'Active' : 'Inactive')
+        : newStatus;
+
       setGuides(prev => {
-        const next = prev.map(g => g.id === guide.id ? { ...g, status: newStatus } : g);
+        const next = prev.map(g => g.id === guide.id ? { ...g, status: resolvedStatus } : g);
         setPageCache('guides_data', next);
         return next;
       });
       if (viewingGuide && viewingGuide.id === guide.id) {
-        setViewingGuide(prev => ({ ...prev, status: newStatus }));
+        setViewingGuide(prev => ({ ...prev, status: resolvedStatus }));
       }
-      const statusText = newStatus === 'Active' ? t('guides.statusAccredited', 'Active') : t('guides.statusInactive', 'Inactive');
+      const statusText = resolvedStatus === 'Active' ? t('guides.statusAccredited', 'Active') : t('guides.statusInactive', 'Inactive');
       showSuccess(
         t('guides.statusUpdatedSuccess', 'Status for "{name}" updated to {status}.').replace('{name}', guide.name).replace('{status}', statusText),
         t('guides.statusUpdatedTitle', 'Status Updated')
+      );
+    } catch (err) {
+      showError(
+        err?.message || t('guides.statusUpdateFailed', 'Failed to update tour guide status.'),
+        t('guides.saveFailedTitle', 'Action Failed')
       );
     }
   };
@@ -269,9 +282,6 @@ export default function Guides() {
 
       try {
         await guideService.deleteGuide(guide.id);
-      } catch {
-        // optimistic update
-      } finally {
         setGuides(prev => {
           const next = prev.filter(g => g.id !== guide.id);
           setPageCache('guides_data', next);
@@ -283,6 +293,11 @@ export default function Guides() {
         showSuccess(
           t('guides.guideDeletedSuccess', 'Tour guide "{name}" has been deleted.').replace('{name}', guide.name),
           t('guides.guideRemovedTitle', 'Guide Removed')
+        );
+      } catch (err) {
+        showError(
+          err?.message || t('guides.deleteFailedError', 'Failed to delete tour guide profile.'),
+          t('guides.saveFailedTitle', 'Delete Failed')
         );
       }
       return;
@@ -309,6 +324,9 @@ export default function Guides() {
           category: 'Guide'
         }]
       });
+      if (viewingGuide && viewingGuide.id === guide.id) {
+        setViewingGuide(null);
+      }
       showSuccess(
         t('guides.deletionRequestSuccess', 'Deletion request for "{name}" has been submitted to Super Admin for approval.').replace('{name}', guide.name),
         t('guides.requestSubmittedTitle', 'Request Submitted')
