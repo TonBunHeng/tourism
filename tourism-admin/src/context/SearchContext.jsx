@@ -22,6 +22,7 @@ export const SearchProvider = ({ children }) => {
   // Derive default placeholder from current pathname
   const defaultPlaceholder = useMemo(() => {
     const path = location.pathname.toLowerCase();
+    if (path.includes('/tracking')) return 'Search user activities...';
     if (path.includes('/categories')) return 'Search categories...';
     if (path.includes('/places') || path.includes('/place')) return 'Search places...';
     if (path.includes('/provinces')) return 'Search regions...';
@@ -31,12 +32,19 @@ export const SearchProvider = ({ children }) => {
     if (path.includes('/reviews') || path.includes('/ratings')) return 'Search reviews...';
     if (path.includes('/favorites')) return 'Search saved destinations...';
     if (path.includes('/businesses') || path.includes('/business')) return 'Search businesses...';
+    if (path.includes('/bookings')) return 'Search bookings...';
+    if (path.includes('/tours')) return 'Search tour packages...';
     if (path.includes('/guides') || path.includes('/guide')) return 'Search tour guides...';
+    if (path.includes('/payments')) return 'Search payments...';
+    if (path.includes('/payouts')) return 'Search payouts...';
+    if (path.includes('/refunds')) return 'Search refund claims...';
+    if (path.includes('/commissions')) return 'Search commission rules...';
+    if (path.includes('/support')) return 'Search support items...';
     if (path.includes('/reports')) return 'Search reports...';
     if (path.includes('/security')) return 'Search security incidents...';
-    if (path.includes('/tracking')) return 'Search user activities...';
     if (path.includes('/notifications')) return 'Search notifications...';
     if (path.includes('/deletion-requests')) return 'Search requests...';
+    if (path.includes('/settings')) return 'Search settings...';
     return 'Search in pages...';
   }, [location.pathname]);
 

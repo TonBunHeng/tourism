@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function CategoriesToolbar({
   statusFilter = 'All',
@@ -22,8 +23,13 @@ export default function CategoriesToolbar({
           )}
         </div>
 
-        {/* Status Filter */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        {/* Search & Status Filter */}
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          <SearchInput
+            debounceMs={300}
+            placeholder={t('categories.searchPlaceholder', 'Search categories...')}
+          />
+
           <div className="relative">
             <select
               value={statusFilter}

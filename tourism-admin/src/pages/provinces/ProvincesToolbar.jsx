@@ -1,8 +1,11 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function ProvincesToolbar({
+  searchTerm,
+  onSearchChange,
   selectedType = 'All',
   onTypeChange = () => {},
   selectedStatus = 'All',
@@ -47,7 +50,15 @@ export default function ProvincesToolbar({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            value={searchTerm}
+            onChange={onSearchChange}
+            debounceMs={300}
+            placeholder={t('provinces.searchPlaceholder', 'Search regions...')}
+          />
+
           {/* Type Filter */}
           <div className="relative">
             <select

@@ -8,6 +8,7 @@ import bookingService from '../../services/bookingService';
 import deletionRequestService from '../../services/deletionRequestService';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
+import SearchInput from '../../components/common/SearchInput';
 import TableActionGroup from '../../components/common/TableActionGroup';
 import BookingDetailsModal from './BookingDetailsModal';
 import BookingCancelModal from './BookingCancelModal';
@@ -43,6 +44,12 @@ export default function Bookings() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [prevSearch, setPrevSearch] = useState(search);
+  if (prevSearch !== search) {
+    setPrevSearch(search);
+    setCurrentPage(1);
+  }
 
   const getStatusText = useCallback((status) => {
     switch (status) {
@@ -345,7 +352,12 @@ export default function Bookings() {
               )}
             </div>
 
-            <div className="flex items-center gap-3 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+              {/* Search Bar */}
+              <SearchInput
+                placeholder={t('bookings.searchPlaceholder', 'Search ref, guest, or business...')}
+              />
+
               {/* Status Filter */}
               <div className="relative">
                 <select

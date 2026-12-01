@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function PlacesToolbar({
   selectedCategory,
@@ -23,7 +24,13 @@ export default function PlacesToolbar({
           )}
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            debounceMs={300}
+            placeholder={t('places.searchPlaceholder', 'Search places...')}
+          />
+
           {/* Category Filter */}
           <div className="relative">
             <select

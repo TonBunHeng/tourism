@@ -8,6 +8,7 @@ import businessService from '../../services/businessService';
 import deletionRequestService from '../../services/deletionRequestService';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
+import SearchInput from '../../components/common/SearchInput';
 import TableActionGroup from '../../components/common/TableActionGroup';
 import BusinessDetailsModal from './BusinessDetailsModal';
 import BusinessModal from './BusinessModal';
@@ -37,6 +38,12 @@ export default function Businesses() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [prevSearch, setPrevSearch] = useState(search);
+  if (prevSearch !== search) {
+    setPrevSearch(search);
+    setCurrentPage(1);
+  }
 
   // Modals
   const [viewingBusiness, setViewingBusiness] = useState(null);
@@ -523,7 +530,14 @@ export default function Businesses() {
               )}
             </div>
 
-            <div className="flex items-center gap-3 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+              {/* Search Bar */}
+              <SearchInput
+                value={search}
+                onChange={(val) => { setSearch(val); setCurrentPage(1); }}
+                placeholder={t('businesses.searchPlaceholder', 'Search business, owner, or license...')}
+              />
+
               {/* Status Filter Dropdown */}
               <div className="relative">
                 <select

@@ -7,6 +7,7 @@ import tourService from '../../services/tourService';
 import deletionRequestService from '../../services/deletionRequestService';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
+import SearchInput from '../../components/common/SearchInput';
 import TableActionGroup from '../../components/common/TableActionGroup';
 import TourModal from './TourModal';
 import TourDetailsModal from './TourDetailsModal';
@@ -38,6 +39,12 @@ export default function Tours() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [prevSearch, setPrevSearch] = useState(search);
+  if (prevSearch !== search) {
+    setPrevSearch(search);
+    setCurrentPage(1);
+  }
 
   const fetchTours = useCallback(async () => {
     try {
@@ -386,7 +393,12 @@ export default function Tours() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+              {/* Search Bar */}
+              <SearchInput
+                placeholder={t('tours.searchPlaceholder', 'Search tour, destination, or category...')}
+              />
+
               {/* Destination Filter */}
               <div className="relative">
                 <select

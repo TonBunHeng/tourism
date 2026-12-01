@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 import { SECTION_TITLES, SECTION_TITLE_KEYS } from './supportConstants';
 
 const selectClass =
@@ -40,7 +41,12 @@ export default function SupportToolbar({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          <SearchInput
+            debounceMs={300}
+            placeholder={t('support.searchPlaceholder', 'Search support items or tickets...')}
+          />
+
           <div className="relative">
             <select
               value={activeTab}

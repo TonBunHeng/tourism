@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function SecurityToolbar({
   statusFilter = 'all',
@@ -31,7 +32,12 @@ export default function SecurityToolbar({
           )}
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            placeholder={t('security.searchPlaceholder', 'Search security incidents...')}
+          />
+
           {/* Status Filter */}
           <div className="relative">
             <select

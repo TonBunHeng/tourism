@@ -7,6 +7,7 @@ import guideService from '../../services/guideService';
 import deletionRequestService from '../../services/deletionRequestService';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import SimplePagination from '../../components/common/SimplePagination';
+import SearchInput from '../../components/common/SearchInput';
 import TableActionGroup from '../../components/common/TableActionGroup';
 import GuideModal from './GuideModal';
 import GuideDetailsModal from './GuideDetailsModal';
@@ -443,7 +444,13 @@ export default function Guides() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+              {/* Search Bar */}
+              <SearchInput
+                placeholder={t('guides.searchPlaceholder', 'Search guide, license, or region...')}
+                className="w-full sm:w-56 lg:w-64"
+              />
+
               {/* Language Filter */}
               <div className="relative">
                 <select

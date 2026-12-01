@@ -6,6 +6,7 @@ import {
   ArrowUpRight, CreditCard
 } from 'lucide-react';
 import SimplePagination from '../../components/common/SimplePagination';
+import SearchInput from '../../components/common/SearchInput';
 import { useLanguage } from '../../i18n';
 
 export default function ReportsTable({
@@ -219,6 +220,13 @@ export default function ReportsTable({
         </div>
 
         <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            value={searchTerm}
+            onChange={setSearchTerm}
+            className="w-full sm:w-56 lg:w-64"
+          />
+
           {/* Report Type Dropdown */}
           <div className="relative w-full sm:w-auto">
             <select

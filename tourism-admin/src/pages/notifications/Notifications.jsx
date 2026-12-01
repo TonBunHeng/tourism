@@ -24,6 +24,7 @@ import { useLanguage } from '../../i18n';
 import notificationService, { dedupeNotifications } from '../../services/notificationService';
 import NotificationDetailsModal from './NotificationDetailsModal';
 import SimplePagination from '../../components/common/SimplePagination';
+import SearchInput from '../../components/common/SearchInput';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
@@ -493,7 +494,12 @@ export default function Notifications() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+              {/* Search Bar */}
+              <SearchInput
+                placeholder={t('notifications.searchPlaceholder', 'Search notifications...')}
+              />
+
               {/* Category Filter Dropdown */}
               <div className="relative">
                 <select

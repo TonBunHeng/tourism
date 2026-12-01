@@ -1,5 +1,6 @@
 import { ChevronDown, RotateCcw } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function DeletionToolbar({
   totalCount,
@@ -62,7 +63,14 @@ export default function DeletionToolbar({
           )}
         </div>
         
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            debounceMs={300}
+            placeholder={t('deletion.searchPlaceholder', 'Search requests...')}
+            className="w-full sm:w-56 lg:w-64"
+          />
+
           {/* Type Filter */}
           <div className="relative">
             <select

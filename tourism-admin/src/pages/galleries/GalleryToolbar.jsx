@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function GalleryToolbar({
   selectedCategory,
@@ -39,7 +40,13 @@ export default function GalleryToolbar({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            debounceMs={300}
+            placeholder={t('gallery.searchPlaceholder', 'Search media...')}
+          />
+
           {/* Category Filter */}
           <div className="relative">
             <select

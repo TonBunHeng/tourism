@@ -15,11 +15,14 @@ import {
   Layers
 } from 'lucide-react';
 import commissionService from '../../services/commissionService';
+import SearchInput from '../../components/common/SearchInput';
 import { useAlert } from '../../context/AlertContext';
+import { useSearch } from '../../context/SearchContext';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Commissions() {
   const { showSuccess, showError } = useAlert();
+  const { searchTerm } = useSearch();
 
   const [commissions, setCommissions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +62,18 @@ export default function Commissions() {
     15000,
     ['commission_updated']
   );
+
+  const filteredCommissions = useMemo(() => {
+    const q = (searchTerm || '').toLowerCase().trim();
+    if (!q) return commissions;
+    return commissions.filter((c) =>
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.rule_name || '').toLowerCase().includes(q) ||
+      (c.scope || '').toLowerCase().includes(q) ||
+      (c.category?.name || '').toLowerCase().includes(q) ||
+      (c.description || '').toLowerCase().includes(q)
+    );
+  }, [commissions, searchTerm]);
 
   // Statistics calculation
   const statsList = useMemo(() => {
@@ -231,14 +246,16 @@ export default function Commissions() {
               <h2 className="text-lg md:text-xl font-bold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
                 Commission Rules & Category Tiers
               </h2>
-              {commissions.length !== undefined && (
+              {filteredCommissions.length !== undefined && (
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-[#003E83] dark:bg-blue-950/50 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40">
-                  {commissions.length} {commissions.length === 1 ? 'rule' : 'rules'}
+                  {filteredCommissions.length} {filteredCommissions.length === 1 ? 'rule' : 'rules'}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-3 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+              <SearchInput placeholder="Search rule, category, or scope..." />
+
               <div className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] flex items-center gap-1.5 bg-blue-50/60 dark:bg-blue-950/20 px-3 py-1.5 rounded-md border border-blue-100 dark:border-blue-900/40">
                 <ShieldCheck className="w-4 h-4 text-[#003E83] dark:text-blue-400 shrink-0" />
                 <span>Auto-deducted at payment confirmation</span>
@@ -283,7 +300,7 @@ export default function Commissions() {
                     <span>Loading commission configuration...</span>
                   </td>
                 </tr>
-              ) : commissions.length === 0 ? (
+              ) : filteredCommissions.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 px-4">
                     <Percent className="w-12 h-12 text-[#003E83] mx-auto mb-2 opacity-80" />
@@ -291,12 +308,14 @@ export default function Commissions() {
                       No commission rules found
                     </h3>
                     <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
-                      Use the Add Commission Rate button above to configure standard platform commission rates.
+                      {searchTerm
+                        ? 'Try adjusting your search query.'
+                        : 'Use the Add Commission Rate button above to configure standard platform commission rates.'}
                     </p>
                   </td>
                 </tr>
               ) : (
-                commissions.map((c, index) => {
+                filteredCommissions.map((c, index) => {
                   return (
                     <tr key={c.id} className="hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)]/50 transition-colors">
                       <td className="pl-4 pr-2 py-3.5 whitespace-nowrap text-xs font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-mono text-center">

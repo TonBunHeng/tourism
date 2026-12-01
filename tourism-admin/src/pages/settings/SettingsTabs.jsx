@@ -1,5 +1,6 @@
 import { ChevronDown, Sliders } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function SettingsTabs({ tabs, activeTab, onTabChange, searchMatchCounts = {} }) {
   const { t } = useLanguage();
@@ -23,8 +24,12 @@ export default function SettingsTabs({ tabs, activeTab, onTabChange, searchMatch
           </span>
         </div>
 
-        {/* Section Dropdown Selector */}
-        <div className="flex items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+        {/* Search & Section Dropdown Selector */}
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          <SearchInput
+            placeholder={t('settings.searchPlaceholder', 'Search settings...')}
+          />
+
           <div className="relative w-full sm:w-auto">
             <select
               value={activeTab}

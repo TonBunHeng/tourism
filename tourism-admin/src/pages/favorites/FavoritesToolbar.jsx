@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronDown, Trash2, CheckCircle2, RotateCcw } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function FavoritesToolbar({
   totalCount = 0,
@@ -70,7 +71,13 @@ export default function FavoritesToolbar({
         </div>
 
         {/* Right: Controls & Filters */}
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            placeholder={t('favorites.searchPlaceholder', 'Search saved destinations...')}
+            className="w-full sm:w-56 lg:w-64"
+          />
+
           {/* Category Filter */}
           <div className="relative">
             <select

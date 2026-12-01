@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function TrackingToolbar({
   totalCount,
@@ -30,8 +31,15 @@ export default function TrackingToolbar({
           )}
         </div>
 
-        {/* Right Controls Container: Role (Staff & Business only), Action, and Timeframe Dropdowns */}
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        {/* Right Controls Container: Search, Role, Action, and Timeframe Dropdowns */}
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            debounceMs={300}
+            placeholder={t('tracking.searchPlaceholder', 'Search user activities...')}
+            className="w-full sm:w-56 lg:w-64"
+          />
+
           {/* Role Filter Dropdown: Admin Staff, Content Editors, Business Owners only */}
           <div className="relative">
             <select

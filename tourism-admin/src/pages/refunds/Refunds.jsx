@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   XCircle,
   RefreshCw,
-  Search,
   AlertTriangle,
   Building2,
   DollarSign,
@@ -19,6 +18,7 @@ import {
 } from 'lucide-react';
 import refundService from '../../services/refundService';
 import SimplePagination from '../../components/common/SimplePagination';
+import SearchInput from '../../components/common/SearchInput';
 import { useAlert } from '../../context/AlertContext';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
@@ -280,21 +280,16 @@ export default function Refunds() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
               {/* Search Bar */}
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="Search ref, traveler, venue, or reason..."
-                  className="w-full pl-9 pr-3 py-1.5 md:py-2 text-xs md:text-sm rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent"
-                />
-              </div>
+              <SearchInput
+                value={searchTerm}
+                onChange={(val) => {
+                  setSearchTerm(val);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search ref, traveler, venue, or reason..."
+              />
 
               {/* Status Filter */}
               <div className="relative">

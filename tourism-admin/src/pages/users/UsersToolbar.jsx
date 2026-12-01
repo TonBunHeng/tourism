@@ -1,5 +1,6 @@
 import { ChevronDown, ShieldCheck, Users as UsersIcon } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import SearchInput from '../../components/common/SearchInput';
 
 export default function UsersToolbar({
   totalCount,
@@ -85,7 +86,13 @@ export default function UsersToolbar({
         </div>
 
         {/* Right Controls Container */}
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto">
+          {/* Search Bar */}
+          <SearchInput
+            debounceMs={300}
+            placeholder={t('users.searchPlaceholder', 'Search users...')}
+          />
+
           {/* Role Filter */}
           <div className="relative">
             <select
