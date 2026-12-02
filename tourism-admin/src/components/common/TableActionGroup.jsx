@@ -2,19 +2,53 @@ import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 
+const INLINE_TONE_CLASSES = {
+  purple:
+    'border-[var(--color-purple-badge-border)] dark:border-[var(--color-purple-badge-dark-border)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)]',
+  blue:
+    'border-[var(--color-info-border)] dark:border-[var(--color-info-dark-border)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-blue-600 dark:text-blue-400 hover:bg-[var(--color-info-bg)] dark:hover:bg-[var(--color-info-dark-bg)]',
+  info:
+    'border-[var(--color-info-border)] dark:border-[var(--color-info-dark-border)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-blue-600 dark:text-blue-400 hover:bg-[var(--color-info-bg)] dark:hover:bg-[var(--color-info-dark-bg)]',
+  success:
+    'border-[var(--color-success-border)] dark:border-[var(--color-success-dark-border)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-emerald-600 dark:text-emerald-400 hover:bg-[var(--color-success-bg)] dark:hover:bg-[var(--color-success-dark-bg)]',
+  warning:
+    'border-[var(--color-warning-border)] dark:border-[var(--color-warning-dark-border)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-amber-600 dark:text-amber-400 hover:bg-[var(--color-warning-bg)] dark:hover:bg-[var(--color-warning-dark-bg)]',
+  danger:
+    'border-[var(--color-danger-border)] dark:border-[var(--color-danger-dark-border)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-rose-600 dark:text-rose-400 hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)]',
+  neutral:
+    'border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)]',
+};
+
+const MENU_TONE_CLASSES = {
+  danger: 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30',
+  success: 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30',
+  warning: 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30',
+  purple: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)]',
+  blue: 'text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30',
+  info: 'text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30',
+  neutral:
+    'text-[var(--color-text-primary-light)] dark:text-[var(--color-text-primary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)]',
+};
+
 /**
- * Renders up to 3 inline action buttons directly.
- * When more than 3 actions are present, shows the first 2 inline buttons
- * plus a vertical 3-dot overflow menu button containing the remaining actions.
+ * Renders outlined square action buttons.
+ * When 3 or more actions are present (default collapseFrom = 3),
+ * shows the first 2 inline buttons plus a vertical 3-dot overflow menu
+ * containing the remaining actions.
  */
-export default function TableActionGroup({ actions = [], align = 'end', gapClass = 'gap-1.5' }) {
+export default function TableActionGroup({
+  actions = [],
+  align = 'end',
+  gapClass = 'gap-1.5',
+  collapseFrom = 3,
+}) {
   const validActions = actions.filter(Boolean);
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
 
-  const hasOverflow = validActions.length > 3;
+  const hasOverflow = validActions.length >= collapseFrom;
   const inlineActions = hasOverflow ? validActions.slice(0, 2) : validActions;
   const overflowActions = hasOverflow ? validActions.slice(2) : [];
 
@@ -62,9 +96,10 @@ export default function TableActionGroup({ actions = [], align = 'end', gapClass
 
   const renderInlineAction = (action) => {
     const Icon = action.icon;
+    const toneCls = INLINE_TONE_CLASSES[action.tone] || INLINE_TONE_CLASSES.neutral;
     const baseCls =
       action.className ||
-      'p-1.5 text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center shrink-0';
+      `w-8 h-8 rounded-lg border ${toneCls} transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center shrink-0`;
 
     if (action.href) {
       return (
@@ -86,9 +121,9 @@ export default function TableActionGroup({ actions = [], align = 'end', gapClass
       <button
         key={action.key}
         type="button"
-        onClick={action.onClick}
+        onClick={(e) => action.onClick?.(e)}
         disabled={action.disabled}
-        className={`${baseCls} disabled:opacity-50`}
+        className={`${baseCls} disabled:opacity-50 disabled:pointer-events-none`}
         title={action.title || action.label}
         aria-label={action.label}
       >
@@ -96,6 +131,8 @@ export default function TableActionGroup({ actions = [], align = 'end', gapClass
       </button>
     );
   };
+
+  if (validActions.length === 0) return null;
 
   return (
     <div className={`inline-flex items-center ${align === 'end' ? 'justify-end' : ''} ${gapClass} shrink-0`}>
@@ -106,8 +143,11 @@ export default function TableActionGroup({ actions = [], align = 'end', gapClass
           <button
             ref={triggerRef}
             type="button"
-            onClick={() => setOpen((prev) => !prev)}
-            className={`p-1.5 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-all active:scale-90 cursor-pointer inline-flex items-center justify-center shrink-0 ${
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen((prev) => !prev);
+            }}
+            className={`w-8 h-8 rounded-lg border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center shrink-0 ${
               open ? 'bg-[var(--color-surface-hover-light)] dark:bg-[var(--color-surface-hover-dark)]' : ''
             }`}
             title="More actions"
@@ -121,19 +161,14 @@ export default function TableActionGroup({ actions = [], align = 'end', gapClass
             createPortal(
               <div
                 ref={menuRef}
+                onClick={(e) => e.stopPropagation()}
                 style={{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }}
-                className="fixed z-[9995] w-48 py-1.5 rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] shadow-xl animate-dropdown"
+                className="fixed z-[9995] w-48 py-1.5 rounded-lg bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] shadow-xl animate-dropdown"
               >
                 {overflowActions.map((action) => {
                   const Icon = action.icon;
                   const itemTone =
-                    action.menuTone === 'danger'
-                      ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30'
-                      : action.menuTone === 'success'
-                        ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
-                        : action.menuTone === 'warning'
-                          ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
-                          : 'text-[var(--color-text-primary-light)] dark:text-[var(--color-text-primary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)]';
+                    MENU_TONE_CLASSES[action.menuTone || action.tone] || MENU_TONE_CLASSES.neutral;
 
                   if (action.href) {
                     return (
@@ -156,9 +191,9 @@ export default function TableActionGroup({ actions = [], align = 'end', gapClass
                       key={action.key}
                       type="button"
                       disabled={action.disabled}
-                      onClick={() => {
+                      onClick={(e) => {
                         setOpen(false);
-                        action.onClick?.();
+                        action.onClick?.(e);
                       }}
                       className={`w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer border-0 disabled:opacity-50 ${itemTone}`}
                     >

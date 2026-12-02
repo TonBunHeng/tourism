@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Sparkles, MapPin, Clock, DollarSign, Users, Image as ImageIcon } from 'lucide-react';
+import { ChevronDown, RefreshCw, Upload, Trash2, Image as ImageIcon, Plus, Check } from 'lucide-react';
+import uploadService from '../../services/uploadService';
+import { validateImageFile } from '../../utils/fileValidation';
 import { useLanguage } from '../../i18n';
 
 const DESTINATIONS = [
@@ -58,6 +60,9 @@ export default function TourModal({
 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [fileValidationError, setFileValidationError] = useState('');
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (editingTour) {
@@ -86,6 +91,7 @@ export default function TourModal({
       });
     }
     setErrors({});
+    setFileValidationError('');
   }, [editingTour, isOpen]);
 
   useEffect(() => {
@@ -110,6 +116,38 @@ export default function TourModal({
     setFormData(prev => ({ ...prev, [field]: val }));
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: null }));
+    }
+  };
+
+  const handleCoverImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFileValidationError('');
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      setFileValidationError(validation.error);
+      if (e.target) e.target.value = '';
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        handleChange('cover_image', event.target.result);
+      };
+      reader.readAsDataURL(file);
+
+      const res = await uploadService.uploadFile(file, 'tours');
+      if (res?.success && res.data?.url) {
+        handleChange('cover_image', res.data.url);
+      }
+    } catch (err) {
+      console.warn('Tour cover image upload fallback to local preview:', err);
+    } finally {
+      setIsUploadingImage(false);
+      if (e.target) e.target.value = '';
     }
   };
 
@@ -168,6 +206,70 @@ export default function TourModal({
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="p-6 overflow-y-auto space-y-4 flex-1">
+            {/* Tour Cover Image */}
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
+                {t('tours.coverImage', 'Cover Image')}
+              </label>
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 rounded-md overflow-hidden border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[#003E83]/10 dark:bg-blue-500/10 flex items-center justify-center shrink-0">
+                  {formData.cover_image ? (
+                    <img
+                      src={formData.cover_image}
+                      alt={formData.title || 'Tour cover'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="w-5 h-5 text-[#003E83] dark:text-blue-400" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploadingImage}
+                      className="px-3 py-1.5 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-xs font-medium text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Upload className={`w-3.5 h-3.5 ${isUploadingImage ? 'animate-spin' : ''}`} />
+                      <span>
+                        {isUploadingImage
+                          ? t('common.uploading', 'Uploading...')
+                          : t('tours.changePhoto', 'Change Photo')}
+                      </span>
+                    </button>
+                    {formData.cover_image && (
+                      <button
+                        type="button"
+                        onClick={() => handleChange('cover_image', '')}
+                        className="px-2.5 py-1.5 rounded-md text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{t('tours.removePhoto', 'Remove')}</span>
+                      </button>
+                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={handleCoverImageChange}
+                      className="hidden"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.cover_image}
+                    onChange={(e) => handleChange('cover_image', e.target.value)}
+                    placeholder={t('tours.photoUrlPlaceholder', 'Paste image URL (https://...) or upload photo')}
+                    className="w-full px-3 py-1.5 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-xs"
+                  />
+                  {fileValidationError && (
+                    <p className="text-[11px] text-rose-500">{fileValidationError}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Tour Title */}
             <div>
               <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
@@ -191,32 +293,38 @@ export default function TourModal({
                 <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
                   {t('tours.primaryDestination', 'Primary Destination')} <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  value={formData.destination}
-                  onChange={(e) => handleChange('destination', e.target.value)}
-                  className="w-full px-3 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
-                >
-                  {DESTINATIONS.map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={formData.destination}
+                    onChange={(e) => handleChange('destination', e.target.value)}
+                    className="appearance-none w-full px-3 pr-9 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
+                  >
+                    {DESTINATIONS.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
                   {t('tours.tourCategory', 'Tour Category')} <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  value={formData.category}
-                  onChange={(e) => handleChange('category', e.target.value)}
-                  className="w-full px-3 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
-                >
-                  {TOUR_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {t(`tours.${categoryKeyMap[c] || c}`, c)}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={formData.category}
+                    onChange={(e) => handleChange('category', e.target.value)}
+                    className="appearance-none w-full px-3 pr-9 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
+                  >
+                    {TOUR_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {t(`tours.${categoryKeyMap[c] || c}`, c)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                </div>
               </div>
             </div>
 
@@ -273,29 +381,18 @@ export default function TourModal({
                 <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
                   {t('tours.publishStatus', 'Publish Status')}
                 </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => handleChange('status', e.target.value)}
-                  className="w-full px-3 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
-                >
-                  <option value="active">{t('tours.statusActivePublished', 'Active & Published')}</option>
-                  <option value="draft">{t('tours.statusDraftUnlisted', 'Draft (Unlisted)')}</option>
-                </select>
+                <div className="relative">
+                  <select
+                    value={formData.status}
+                    onChange={(e) => handleChange('status', e.target.value)}
+                    className="appearance-none w-full px-3 pr-9 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm cursor-pointer"
+                  >
+                    <option value="active">{t('tours.statusActivePublished', 'Active & Published')}</option>
+                    <option value="draft">{t('tours.statusDraftUnlisted', 'Draft (Unlisted)')}</option>
+                  </select>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                </div>
               </div>
-            </div>
-
-            {/* Cover Image URL */}
-            <div>
-              <label className="block text-xs font-semibold text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mb-1.5">
-                {t('tours.coverImageUrl', 'Cover Image URL')}
-              </label>
-              <input
-                type="url"
-                value={formData.cover_image}
-                onChange={(e) => handleChange('cover_image', e.target.value)}
-                placeholder={t('tours.imagePlaceholder', 'https://images.unsplash.com/photo-...')}
-                className="w-full px-3 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-sm"
-              />
             </div>
 
             {/* Description */}
@@ -313,22 +410,37 @@ export default function TourModal({
             </div>
           </div>
 
-          {/* Footer Actions */}
-          <div className="p-4 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-[var(--color-surface-hover-light)]/40 dark:bg-[var(--color-surface-hover-dark)]/20 flex items-center justify-end gap-3 shrink-0">
+          {/* Action Buttons */}
+          <div className="flex items-center gap-2.5 px-6 py-4 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-[var(--color-surface-hover-light)]/40 dark:bg-[var(--color-surface-hover-dark)]/20 shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md text-xs font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-colors cursor-pointer"
+              className="flex-1 py-2.5 px-4 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] font-medium text-sm transition-colors text-center cursor-pointer disabled:opacity-50"
             >
               {t('common.cancel', 'Cancel')}
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-2 bg-[#003E83] hover:bg-[#002e62] text-white rounded-md text-xs font-medium transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+              disabled={isSubmitting || isUploadingImage}
+              className="flex-1 py-2.5 px-4 rounded-md bg-[#003E83] hover:bg-[#002e62] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium text-sm transition-all text-center cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
             >
-              <span>{editingTour ? t('tours.saveChangesBtn', 'Save Changes') : t('tours.createPackageBtn', 'Create Package')}</span>
+              {isSubmitting ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>{t('common.saving', 'Saving...')}</span>
+                </>
+              ) : editingTour ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>{t('tours.saveChangesBtn', 'Save Changes')}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" />
+                  <span>{t('tours.createPackageBtn', 'Create Package')}</span>
+                </>
+              )}
             </button>
           </div>
         </form>

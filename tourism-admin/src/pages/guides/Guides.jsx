@@ -633,20 +633,21 @@ export default function Guides() {
                               key: 'view',
                               label: t('guides.tooltipViewDetails', 'View Details'),
                               icon: Eye,
+                              tone: 'purple',
                               onClick: () => setViewingGuide(guide),
-                              className: 'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
                             },
                             {
                               key: 'edit',
                               label: t('guides.tooltipEditGuide', 'Edit Guide'),
                               icon: Edit,
+                              tone: 'blue',
                               onClick: () => { setEditingGuide(guide); setIsModalOpen(true); },
-                              className: 'p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex items-center justify-center',
                             },
                             {
                               key: 'toggle',
                               label: isActive ? t('guides.tooltipMarkInactive', 'Mark Inactive') : t('guides.tooltipAccreditGuide', 'Accredit Guide'),
                               icon: ShieldCheck,
+                              tone: isActive ? 'warning' : 'success',
                               menuTone: isActive ? 'warning' : 'success',
                               onClick: () => handleToggleStatus(guide),
                             },
@@ -654,6 +655,7 @@ export default function Guides() {
                               key: 'delete',
                               label: t('guides.tooltipDeleteGuide', 'Delete Guide'),
                               icon: Trash2,
+                              tone: 'danger',
                               menuTone: 'danger',
                               onClick: () => handleDeleteGuide(guide),
                             },
@@ -744,26 +746,27 @@ export default function Guides() {
 
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--color-border-light)] dark:border-[var(--color-border-dark)]">
                     <TableActionGroup
-                      gapClass="gap-2"
+                      gapClass="gap-1.5"
                       actions={[
                         {
                           key: 'view',
                           label: t('guides.tooltipViewDetails', 'View Details'),
                           icon: Eye,
+                          tone: 'purple',
                           onClick: () => setViewingGuide(guide),
-                          className: 'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] rounded-md cursor-pointer inline-flex items-center justify-center',
                         },
                         {
                           key: 'edit',
                           label: t('guides.tooltipEditGuide', 'Edit Guide'),
                           icon: Edit,
+                          tone: 'blue',
                           onClick: () => { setEditingGuide(guide); setIsModalOpen(true); },
-                          className: 'p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 rounded-md cursor-pointer inline-flex items-center justify-center',
                         },
                         {
                           key: 'toggle',
                           label: isActive ? t('guides.tooltipMarkInactive', 'Mark Inactive') : t('guides.tooltipAccreditGuide', 'Accredit Guide'),
                           icon: ShieldCheck,
+                          tone: isActive ? 'warning' : 'success',
                           menuTone: isActive ? 'warning' : 'success',
                           onClick: () => handleToggleStatus(guide),
                         },
@@ -771,6 +774,7 @@ export default function Guides() {
                           key: 'delete',
                           label: t('guides.tooltipDeleteGuide', 'Delete Guide'),
                           icon: Trash2,
+                          tone: 'danger',
                           menuTone: 'danger',
                           onClick: () => handleDeleteGuide(guide),
                         },

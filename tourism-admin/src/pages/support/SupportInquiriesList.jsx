@@ -3,11 +3,6 @@ import TableActionGroup from '../../components/common/TableActionGroup';
 import { useLanguage } from '../../i18n';
 import { INQUIRY_STATUS_KEYS, getInquiryBadgeClass } from './supportConstants';
 
-const VIEW_DESKTOP_CLASS =
-  'p-1.5 text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)] hover:bg-[var(--color-purple-badge-bg)] dark:hover:bg-[var(--color-purple-badge-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer inline-flex';
-const DELETE_BASE_CLASS =
-  'p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all';
-
 export default function SupportInquiriesList({
   inquiries = [],
   startIndex = 0,
@@ -22,13 +17,13 @@ export default function SupportInquiriesList({
     return key ? t(key, fallback) : fallback;
   };
 
-  const buildActions = (inq, isDesktop = false) => {
+  const buildActions = (inq) => {
     const actions = [
       {
         key: 'view',
         label: t('support.actionInspectResolve', 'Inspect & Resolve'),
         icon: Eye,
-        ...(isDesktop ? { className: VIEW_DESKTOP_CLASS } : {}),
+        tone: 'purple',
         onClick: () => onInspect(inq),
       },
     ];
@@ -37,7 +32,8 @@ export default function SupportInquiriesList({
         key: 'delete',
         label: t('support.actionDeleteInquiry', 'Delete Inquiry'),
         icon: Trash2,
-        className: `${DELETE_BASE_CLASS} ${isDesktop ? 'active:scale-90 hover:scale-105 ' : ''}cursor-pointer inline-flex`,
+        tone: 'danger',
+        menuTone: 'danger',
         onClick: () => onDelete(inq),
       });
     }

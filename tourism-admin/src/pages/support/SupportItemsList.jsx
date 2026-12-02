@@ -4,11 +4,6 @@ import { getStatusColor } from '../../utils/StatusUtils';
 import { useLanguage } from '../../i18n';
 import { TYPE_META } from './supportConstants';
 
-const EDIT_BASE_CLASS =
-  'p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md transition-all';
-const DELETE_BASE_CLASS =
-  'p-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)] hover:bg-[var(--color-danger-bg)] dark:hover:bg-[var(--color-danger-dark-bg)] rounded-md transition-all';
-
 export default function SupportItemsList({
   items = [],
   startIndex = 0,
@@ -18,14 +13,13 @@ export default function SupportItemsList({
 }) {
   const { t } = useLanguage();
 
-  const buildActions = (item, isDesktop = false) => {
-    const motion = isDesktop ? 'active:scale-90 hover:scale-105 ' : '';
+  const buildActions = (item) => {
     const actions = [
       {
         key: 'edit',
         label: t('support.actionEdit', 'Edit'),
         icon: Edit,
-        className: `${EDIT_BASE_CLASS} ${motion}cursor-pointer inline-flex`,
+        tone: 'blue',
         onClick: () => onEdit(item),
       },
       {
@@ -34,6 +28,8 @@ export default function SupportItemsList({
           ? t('support.actionSetInactive', 'Set Inactive')
           : t('support.actionSetActive', 'Set Active'),
         icon: item.is_active ? XCircle : CheckCircle2,
+        tone: item.is_active ? 'warning' : 'success',
+        menuTone: item.is_active ? 'warning' : 'success',
         onClick: () => onToggleActive(item),
       },
     ];
@@ -42,7 +38,8 @@ export default function SupportItemsList({
         key: 'delete',
         label: t('support.actionDelete', 'Delete'),
         icon: Trash2,
-        className: `${DELETE_BASE_CLASS} ${motion}cursor-pointer inline-flex`,
+        tone: 'danger',
+        menuTone: 'danger',
         onClick: () => onDelete(item),
       });
     }

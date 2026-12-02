@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, RefreshCw, Upload, Trash2, Image as ImageIcon } from 'lucide-react';
+import { ChevronDown, RefreshCw, Upload, Trash2, Image as ImageIcon, Plus, Check } from 'lucide-react';
 import uploadService from '../../services/uploadService';
 import { validateImageFile } from '../../utils/fileValidation';
 import { useLanguage } from '../../i18n';
@@ -465,29 +465,37 @@ export default function GuideModal({
             </div>
           </div>
 
-          {/* Footer Actions */}
-          <div className="p-4 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-[var(--color-surface-hover-light)]/40 dark:bg-[var(--color-surface-hover-dark)]/20 flex items-center justify-end gap-3 shrink-0">
+          {/* Action Buttons */}
+          <div className="flex items-center gap-2.5 px-6 py-4 border-t border-[var(--color-border-subtle-light)] dark:border-[var(--color-modal-border)] bg-[var(--color-surface-hover-light)]/40 dark:bg-[var(--color-surface-hover-dark)]/20 shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md text-xs font-medium text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-colors cursor-pointer"
+              className="flex-1 py-2.5 px-4 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] font-medium text-sm transition-colors text-center cursor-pointer disabled:opacity-50"
             >
               {t('guides.cancelBtn', 'Cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting || isUploadingAvatar}
-              className="px-4 py-2 bg-[#003E83] hover:bg-[#002e62] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md text-xs font-medium transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+              className="flex-1 py-2.5 px-4 rounded-md bg-[#003E83] hover:bg-[#002e62] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium text-sm transition-all text-center cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
             >
-              {isSubmitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-              <span>
-                {isSubmitting
-                  ? t('guides.savingBtn', 'Saving...')
-                  : editingGuide
-                    ? t('guides.saveChangesBtn', 'Save Changes')
-                    : t('guides.registerBtn', 'Register Guide')}
-              </span>
+              {isSubmitting ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>{t('guides.savingBtn', 'Saving...')}</span>
+                </>
+              ) : editingGuide ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>{t('guides.saveChangesBtn', 'Save Changes')}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" />
+                  <span>{t('guides.registerBtn', 'Register Guide')}</span>
+                </>
+              )}
             </button>
           </div>
         </form>
