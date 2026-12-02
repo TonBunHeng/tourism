@@ -235,7 +235,7 @@ export default function BusinessSettings() {
                 <select
                   value={activeTab}
                   onChange={(e) => setActiveTab(e.target.value)}
-                  className="appearance-none w-full pl-3.5 pr-8 py-2 border border-gray-200 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] bg-white dark:bg-zinc-800 text-gray-900 dark:text-white text-xs sm:text-sm cursor-pointer shadow-xs font-medium"
+                  className="appearance-none w-full pl-3.5 pr-8 py-2 border border-gray-200 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white text-xs sm:text-sm cursor-pointer shadow-xs font-medium transition"
                 >
                   {SETTINGS_TABS.map((tab) => (
                     <option key={tab.id} value={tab.id}>
@@ -297,7 +297,7 @@ export default function BusinessSettings() {
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="Enter current password"
-                    className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                    className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
 
@@ -312,7 +312,7 @@ export default function BusinessSettings() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Minimum 8 characters"
-                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
 
@@ -326,7 +326,7 @@ export default function BusinessSettings() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat new password"
-                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
                 </div>
@@ -438,7 +438,7 @@ export default function BusinessSettings() {
               </div>
 
               <form onSubmit={handleSaveNotificationPreferences} className="space-y-3">
-                <label className="flex items-center justify-between p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
+                <label className="flex items-center justify-between gap-4 p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
                   <div>
                     <div className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
                       New Customer Reservations
@@ -451,11 +451,11 @@ export default function BusinessSettings() {
                     type="checkbox"
                     checked={notifyBookings}
                     onChange={(e) => setNotifyBookings(e.target.checked)}
-                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] cursor-pointer"
+                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer shrink-0"
                   />
                 </label>
 
-                <label className="flex items-center justify-between p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
+                <label className="flex items-center justify-between gap-4 p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
                   <div>
                     <div className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
                       Guest Reviews & Ratings
@@ -468,11 +468,11 @@ export default function BusinessSettings() {
                     type="checkbox"
                     checked={notifyReviews}
                     onChange={(e) => setNotifyReviews(e.target.checked)}
-                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] cursor-pointer"
+                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer shrink-0"
                   />
                 </label>
 
-                <label className="flex items-center justify-between p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
+                <label className="flex items-center justify-between gap-4 p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
                   <div>
                     <div className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
                       Tourism Promotional Campaigns
@@ -485,11 +485,11 @@ export default function BusinessSettings() {
                     type="checkbox"
                     checked={notifyMarketing}
                     onChange={(e) => setNotifyMarketing(e.target.checked)}
-                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] cursor-pointer"
+                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer shrink-0"
                   />
                 </label>
 
-                <label className="flex items-center justify-between p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
+                <label className="flex items-center justify-between gap-4 p-3.5 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/80 hover:bg-gray-100/60 dark:hover:bg-zinc-800 transition cursor-pointer">
                   <div>
                     <div className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
                       Security & Login Activity
@@ -502,7 +502,7 @@ export default function BusinessSettings() {
                     type="checkbox"
                     checked={notifySecurity}
                     onChange={(e) => setNotifySecurity(e.target.checked)}
-                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] cursor-pointer"
+                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer shrink-0"
                   />
                 </label>
 

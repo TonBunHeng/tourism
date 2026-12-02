@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { LogOut, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export default function BusinessLogoutAlert({ isOpen, onClose, onLogout }) {
@@ -54,9 +54,19 @@ export default function BusinessLogoutAlert({ isOpen, onClose, onLogout }) {
       aria-labelledby="logout-modal-title"
     >
       <div
-        className="bg-white dark:bg-[#18181b] rounded-md shadow-2xl max-w-sm w-full mx-4 p-6 relative border border-gray-200 dark:border-zinc-800 animate-alert-popup overflow-hidden"
+        className="bg-white dark:bg-zinc-900 rounded-md shadow-2xl max-w-sm w-full p-6 relative border border-gray-200 dark:border-zinc-800 animate-alert-popup overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={isLoggingOut}
+          className="absolute top-3.5 right-3.5 p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+          aria-label="Close modal"
+        >
+          <X size={16} />
+        </button>
+
         {/* Icon */}
         <div className="flex justify-center mb-5 animate-alert-icon">
           <div className="w-14 h-14 rounded-md bg-red-500/10 text-red-500 dark:text-red-400 flex items-center justify-center">
@@ -80,7 +90,7 @@ export default function BusinessLogoutAlert({ isOpen, onClose, onLogout }) {
             type="button"
             onClick={onClose}
             disabled={isLoggingOut}
-            className="flex-1 py-2.5 px-4 border border-gray-300 dark:border-zinc-800 bg-transparent hover:bg-gray-100 dark:hover:bg-zinc-800/80 text-gray-700 dark:text-zinc-300 font-medium rounded-md transition-colors cursor-pointer disabled:opacity-50 text-sm"
+            className="flex-1 py-2.5 px-4 border border-gray-300 dark:border-zinc-700 bg-transparent hover:bg-gray-100 dark:hover:bg-zinc-800/80 text-gray-700 dark:text-zinc-300 font-medium rounded-md transition-colors cursor-pointer disabled:opacity-50 text-sm"
           >
             Cancel
           </button>

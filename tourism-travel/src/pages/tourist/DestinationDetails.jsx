@@ -26,6 +26,7 @@ import ModalPortal from '../../components/common/ModalPortal';
 import BookingEngineModal from '../../components/booking/BookingEngineModal';
 import CheckoutModal from '../../components/booking/CheckoutModal';
 import BookingVoucherModal from '../../components/booking/BookingVoucherModal';
+import DestinationLocationMap from '../../components/map/DestinationLocationMap';
 import { setPageTitle } from '../../utils/PagesTitle';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
@@ -368,6 +369,9 @@ export default function DestinationDetails() {
               )}
             </div>
           </div>
+
+          {/* Destination Map Section */}
+          <DestinationLocationMap place={place} />
         </div>
 
         {/* Right Sidebar: Booking & AI Recommendation */}

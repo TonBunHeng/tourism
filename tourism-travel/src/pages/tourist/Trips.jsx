@@ -7,7 +7,9 @@ import {
   Trash2, 
   Copy, 
   ChevronRight, 
-  Compass
+  Compass,
+  ChevronDown,
+  X
 } from 'lucide-react';
 import travelService from '../../services/travelService';
 import { useAlert } from '../../context/AlertContext';
@@ -264,6 +266,15 @@ export default function Trips() {
     1
   );
 
+  const filteredTrips = trips.filter(
+    (trip) =>
+      selectedFilter === 'all' ||
+      String(trip.status || 'planning').toLowerCase() === selectedFilter
+  );
+
+  const modalFieldClass =
+    'w-full px-3.5 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#002D62] dark:focus:ring-blue-500 transition';
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Title & Action */}
@@ -291,15 +302,16 @@ export default function Trips() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3 text-xs font-bold">
+      <div className="flex items-center gap-1.5 p-1 rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-semibold overflow-x-auto w-fit max-w-full">
         {['all', 'planning', 'confirmed', 'completed', 'cancelled'].map((tab) => (
           <button
             key={tab}
+            type="button"
             onClick={() => setSelectedFilter(tab)}
-            className={`px-3.5 py-1.5 rounded-md capitalize transition cursor-pointer ${
+            className={`px-4 py-2 rounded-md capitalize transition cursor-pointer whitespace-nowrap ${
               selectedFilter === tab
                 ? 'bg-[#002D62] text-white shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
             }`}
           >
             {tab}
@@ -310,29 +322,26 @@ export default function Trips() {
       {/* Trips Grid */}
       {isLoading ? (
         <LoadingSpinner text="Retrieving your travel itineraries from database..." />
-      ) : trips.length === 0 ? (
+      ) : filteredTrips.length === 0 ? (
         <EmptyState
           icon={Compass}
-          title="No travel itineraries found"
-          description="You haven't created any trip plans in this category yet. Click below to craft your first Cambodian journey."
-          action={
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="px-5 py-2.5 rounded-md bg-[#002D62] text-white text-xs font-bold shadow-sm"
-            >
-              Start Planning a Trip
-            </button>
+          title={
+            selectedFilter === 'all'
+              ? 'No travel itineraries found'
+              : `No ${selectedFilter} itineraries found`
           }
+          description="You haven't created any trip plans in this category yet."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {trips.map((trip) => {
+          {filteredTrips.map((trip) => {
             const hasDates = trip.start_date || trip.end_date;
+            const stopsCount = Number(trip.itineraries_count || 0);
             return (
               <div
                 key={trip.id}
                 onClick={() => loadTripDetails(trip.id)}
-                className="group rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer"
+                className="group rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-md hover:border-slate-300 dark:hover:border-zinc-700 transition-all duration-200 flex flex-col justify-between cursor-pointer"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
@@ -341,7 +350,9 @@ export default function Trips() {
                         ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
                         : trip.status === 'completed'
                           ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400'
-                          : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+                          : trip.status === 'cancelled'
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
                     }`}>
                       {trip.status || 'Planning'}
                     </span>
@@ -365,23 +376,25 @@ export default function Trips() {
                     {trip.notes || 'Custom trip plan created in AngkorVerses planner.'}
                   </p>
 
-                  <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 dark:border-zinc-800 text-xs text-slate-600 dark:text-zinc-400">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800 text-xs text-slate-600 dark:text-zinc-400">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <Calendar size={13} className="text-[#002D62] dark:text-blue-400 shrink-0" />
                       <span className="truncate">
                         {hasDates ? `${trip.start_date || 'Start'} → ${trip.end_date || 'End'}` : 'Flexible Dates'}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <DollarSign size={13} className="text-emerald-600 shrink-0" />
-                      <span>Budget: ${Number(trip.budget || 0).toFixed(0)}</span>
+                    <div className="flex items-center gap-1 shrink-0 font-semibold text-slate-700 dark:text-zinc-300">
+                      <DollarSign size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>${Number(trip.budget || 0).toFixed(0)}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
                   <div className="text-xs font-semibold text-[#002D62] dark:text-blue-400 flex items-center gap-1">
-                    <span>{trip.itineraries_count || 0} Scheduled Stops</span>
+                    <span>
+                      {stopsCount} Scheduled {stopsCount === 1 ? 'Stop' : 'Stops'}
+                    </span>
                     <ChevronRight size={13} />
                   </div>
 
@@ -390,7 +403,7 @@ export default function Trips() {
                       type="button"
                       title="Clone Trip"
                       onClick={(e) => handleDuplicate(trip.id, e)}
-                      className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 transition"
+                      className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                     >
                       <Copy size={14} />
                     </button>
@@ -398,7 +411,7 @@ export default function Trips() {
                       type="button"
                       title="Delete Trip"
                       onClick={(e) => handleDeleteTrip(trip.id, e)}
-                      className="p-1.5 rounded-md text-rose-400 hover:text-rose-600 transition"
+                      className="p-1.5 rounded-md text-rose-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -440,6 +453,14 @@ export default function Trips() {
                 </div>
               </div>
 
+              <button
+                type="button"
+                onClick={() => setActiveTrip(null)}
+                className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                aria-label="Close planner"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             {/* Day Timeline */}
@@ -464,7 +485,7 @@ export default function Trips() {
                       <button
                         type="button"
                         onClick={() => handleOpenAddActivity(dayNum)}
-                        className="px-3 py-1 rounded-md bg-white dark:bg-zinc-800 hover:bg-slate-100 text-[#002D62] dark:text-blue-400 text-xs font-bold border border-slate-200 dark:border-zinc-700 shadow-xs flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1 rounded-md bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-[#002D62] dark:text-blue-400 text-xs font-bold border border-slate-200 dark:border-zinc-700 shadow-xs flex items-center gap-1 transition cursor-pointer"
                       >
                         <Plus size={13} />
                         <span>Add Activity</span>
@@ -472,7 +493,7 @@ export default function Trips() {
                     </div>
 
                     {dayStops.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic py-2 pl-9">
+                      <p className="text-xs text-slate-400 dark:text-zinc-500 italic py-2 pl-9">
                         No activities scheduled for this day yet. Click "Add Activity" above.
                       </p>
                     ) : (
@@ -515,7 +536,8 @@ export default function Trips() {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteActivity(stop.id)}
-                                className="text-slate-400 hover:text-rose-500 transition"
+                                className="p-1.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                                title="Remove activity"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -533,7 +555,7 @@ export default function Trips() {
               <button
                 type="button"
                 onClick={() => setActiveTrip(null)}
-                className="px-5 py-2.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-800 dark:text-white font-semibold text-xs"
+                className="px-5 py-2.5 rounded-md bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-white font-semibold text-xs transition cursor-pointer"
               >
                 Close Planner
               </button>
@@ -557,6 +579,14 @@ export default function Trips() {
                   Create Trip Itinerary
                 </h3>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(false)}
+                className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             <form onSubmit={handleCreateTrip} className="space-y-4">
@@ -570,7 +600,7 @@ export default function Trips() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. 3-Day Angkor Sunrise & Floating Village Expedition"
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                  className={`${modalFieldClass} py-2.5`}
                 />
               </div>
 
@@ -584,7 +614,7 @@ export default function Trips() {
                     value={destination}
                     onChange={(e) => setDestination(e.target.value)}
                     placeholder="Siem Reap, Phnom Penh, Kampot..."
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={modalFieldClass}
                   />
                 </div>
                 <div>
@@ -597,7 +627,7 @@ export default function Trips() {
                     max="50"
                     value={travelers}
                     onChange={(e) => setTravelers(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={modalFieldClass}
                   />
                 </div>
               </div>
@@ -611,7 +641,7 @@ export default function Trips() {
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={modalFieldClass}
                   />
                 </div>
                 <div>
@@ -623,7 +653,7 @@ export default function Trips() {
                     value={endDate}
                     min={startDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={modalFieldClass}
                   />
                 </div>
               </div>
@@ -638,22 +668,25 @@ export default function Trips() {
                     min="0"
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={modalFieldClass}
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
                     Trip Status
                   </label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  >
-                    <option value="planning">Planning (Draft)</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="completed">Completed</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value)}
+                      className={`${modalFieldClass} pr-9 appearance-none cursor-pointer`}
+                    >
+                      <option value="planning">Planning (Draft)</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                    <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
+                  </div>
                 </div>
               </div>
 
@@ -666,7 +699,7 @@ export default function Trips() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Temple passes, sunscreen, camera lenses, local guide contacts..."
-                  className="w-full px-3.5 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                  className={`${modalFieldClass} py-2.5 resize-none leading-relaxed`}
                 />
               </div>
 
@@ -681,7 +714,7 @@ export default function Trips() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
+                  className="px-5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmitting ? 'Saving to DB...' : 'Create Trip Plan'}
                 </button>
@@ -706,6 +739,14 @@ export default function Trips() {
                   Add Activity to Day {activityDayNumber}
                 </h3>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsAddActivityModalOpen(false)}
+                className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             <form onSubmit={handleAddActivitySubmit} className="space-y-3.5">
@@ -719,7 +760,7 @@ export default function Trips() {
                   value={activityTitle}
                   onChange={(e) => setActivityTitle(e.target.value)}
                   placeholder="e.g. Sunrise by Northern Reflecting Pond"
-                  className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                  className={modalFieldClass}
                 />
               </div>
 
@@ -728,18 +769,21 @@ export default function Trips() {
                   <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
                     Link to Destination (Optional)
                   </label>
-                  <select
-                    value={activityPlaceId}
-                    onChange={(e) => setActivityPlaceId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  >
-                    <option value="">No specific place linked</option>
-                    {places.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.province?.name || 'Cambodia'})
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={activityPlaceId}
+                      onChange={(e) => setActivityPlaceId(e.target.value)}
+                      className={`${modalFieldClass} pr-9 appearance-none cursor-pointer`}
+                    >
+                      <option value="">No specific place linked</option>
+                      {places.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.province?.name || 'Cambodia'})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
+                  </div>
                 </div>
               )}
 
@@ -753,7 +797,7 @@ export default function Trips() {
                     value={activityTimeSlot}
                     onChange={(e) => setActivityTimeSlot(e.target.value)}
                     placeholder="05:30 AM"
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={modalFieldClass}
                   />
                 </div>
                 <div>
@@ -766,7 +810,7 @@ export default function Trips() {
                     step="15"
                     value={activityDuration}
                     onChange={(e) => setActivityDuration(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={modalFieldClass}
                   />
                 </div>
               </div>
@@ -780,7 +824,7 @@ export default function Trips() {
                   min="0"
                   value={activityCost}
                   onChange={(e) => setActivityCost(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                  className={modalFieldClass}
                 />
               </div>
 
@@ -795,7 +839,7 @@ export default function Trips() {
                 <button
                   type="submit"
                   disabled={isSubmittingActivity}
-                  className="px-5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
+                  className="px-5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmittingActivity ? 'Saving...' : 'Add Stop'}
                 </button>

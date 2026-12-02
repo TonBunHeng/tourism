@@ -52,6 +52,63 @@ export function getNearestChartIndex(event, count, padLeft, padRight, svgWidth) 
 }
 
 /**
+ * Computes human-friendly rounded Y-axis tick intervals with slight top headroom.
+ */
+export function getNiceYAxis(maxValue, isCurrency = false, steps = 4) {
+  if (!maxValue || maxValue <= 0) {
+    const defaultStep = isCurrency ? 25 : 1;
+    const ticks = Array.from({ length: steps + 1 }, (_, i) => i * defaultStep);
+    return { max: ticks[ticks.length - 1], step: defaultStep, ticks };
+  }
+
+  if (!isCurrency && maxValue <= 2) {
+    return { max: 4, step: 1, ticks: [0, 1, 2, 3, 4] };
+  }
+
+  // Give ~8% headroom so peaks don't sit flush against the top gridline
+  const targetMax = maxValue * 1.08;
+  const rawStep = targetMax / steps;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const normalized = rawStep / magnitude;
+
+  let niceStep = 1;
+  if (normalized > 1) niceStep = 2;
+  if (normalized > 2) niceStep = isCurrency ? 2.5 : 4;
+  if (normalized > (isCurrency ? 2.5 : 4)) niceStep = 5;
+  if (normalized > 5) niceStep = 10;
+
+  let step = niceStep * magnitude;
+  if (!isCurrency) {
+    step = Math.max(1, Math.ceil(step));
+  }
+
+  const max = step * steps;
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => Math.round(i * step * 100) / 100);
+  return { max, step, ticks };
+}
+
+/**
+ * Formats dense "Mon YYYY" X-axis labels cleanly without overlapping across 12+ points.
+ */
+export function formatCompactAxisLabel(label, index, labels = []) {
+  const str = String(label || '');
+  if (labels.length <= 6) return str;
+
+  const match = str.match(/^([A-Za-z]{3,})\s+(\d{4})$/);
+  if (!match) return str;
+
+  const month = match[1].slice(0, 3);
+  const yearShort = `'${match[2].slice(2)}`;
+  if (index === 0) return `${month} ${yearShort}`;
+
+  const prevMatch = String(labels[index - 1] || '').match(/^([A-Za-z]{3,})\s+(\d{4})$/);
+  if (prevMatch && prevMatch[2] !== match[2]) {
+    return `${month} ${yearShort}`;
+  }
+  return month;
+}
+
+/**
  * Generates an SVG monotone cubic spline path (d3-shape `curveMonotoneX` / Steffen)
  * matching Recharts `type="monotone"`, guaranteed smooth without overshooting flat baselines.
  */

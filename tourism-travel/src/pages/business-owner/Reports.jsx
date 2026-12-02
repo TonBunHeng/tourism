@@ -404,13 +404,13 @@ export default function BusinessReports() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
             {/* Timeframe Selector */}
             <div className="relative">
               <select
                 value={timeframe}
                 onChange={(e) => setTimeframe(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 border border-gray-200 dark:border-zinc-700 rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white text-xs sm:text-sm font-medium shadow-xs focus:outline-none focus:ring-1 focus:ring-[#003E83] cursor-pointer"
+                className="appearance-none pl-3 pr-8 py-2 border border-gray-200 dark:border-zinc-700 rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white text-xs sm:text-sm font-medium shadow-xs focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer transition"
               >
                 <option value="today">Today</option>
                 <option value="this_week">This Week</option>
@@ -418,7 +418,7 @@ export default function BusinessReports() {
                 <option value="this_year">This Year</option>
                 <option value="all_time">All Time</option>
               </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-zinc-500 pointer-events-none" />
             </div>
 
             {/* Export Excel Button */}

@@ -249,8 +249,8 @@ export const businessOwnerService = {
     return await businessApi.get('/bookings', { params });
   },
 
-  async getBookingStatistics() {
-    return await businessApi.get('/bookings/statistics');
+  async getBookingStatistics(params = {}) {
+    return await businessApi.get('/bookings/statistics', { params });
   },
 
   async getBusinessBookings(businessId, params = {}) {

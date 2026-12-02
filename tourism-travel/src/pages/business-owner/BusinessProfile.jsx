@@ -15,7 +15,8 @@ import {
   ShieldCheck,
   Building2,
   Info,
-  Check
+  Check,
+  ChevronDown
 } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
 import travelService from '../../services/travelService';
@@ -315,7 +316,7 @@ export default function BusinessProfile() {
       </div>
 
       {/* KPI Stats Cards Section */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
         {statsList.map((stat, index) => {
           const IconComponent = stat.icon;
           return (
@@ -379,7 +380,7 @@ export default function BusinessProfile() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Angkor Heritage Boutique Hotel & Restaurant"
-                    className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                    className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
 
@@ -388,36 +389,42 @@ export default function BusinessProfile() {
                     <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
                       Tourism Category <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83] cursor-pointer"
-                    >
-                      <option value="">Select Category</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        value={categoryId}
+                        onChange={(e) => setCategoryId(e.target.value)}
+                        className="w-full pl-3 pr-8 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 appearance-none cursor-pointer transition"
+                      >
+                        <option value="">Select Category</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={15} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
+                    </div>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
                       Operating Province / City <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      value={provinceId}
-                      onChange={(e) => setProvinceId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83] cursor-pointer"
-                    >
-                      <option value="">Select Province</option>
-                      {provinces.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        value={provinceId}
+                        onChange={(e) => setProvinceId(e.target.value)}
+                        className="w-full pl-3 pr-8 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 appearance-none cursor-pointer transition"
+                      >
+                        <option value="">Select Province</option>
+                        {provinces.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={15} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
+                    </div>
                   </div>
                 </div>
 
@@ -430,7 +437,7 @@ export default function BusinessProfile() {
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="e.g. Street 08, Krong Siem Reap, Cambodia"
-                    className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                    className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
 
@@ -443,7 +450,7 @@ export default function BusinessProfile() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Describe your tourism offerings, dining specialties, hotel amenities, or excursion packages in detail..."
-                    className="w-full px-3 py-2.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                    className="w-full px-3 py-2.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition resize-none leading-relaxed"
                   />
                 </div>
               </div>
@@ -470,11 +477,11 @@ export default function BusinessProfile() {
                       Public Phone Number
                     </label>
                     <input
-                      type="text"
+                      type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+855 63 963 888"
-                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
 
@@ -487,12 +494,12 @@ export default function BusinessProfile() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="bookings@example.com"
-                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
                       <MapPin size={13} className="text-[#003E83] dark:text-blue-400" />
                       <span>Location</span>
                     </label>
@@ -501,7 +508,7 @@ export default function BusinessProfile() {
                       value={website}
                       onChange={(e) => setWebsite(e.target.value)}
                       placeholder="e.g. Google Maps link, coordinates, or location link"
-                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                      className="w-full px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
                 </div>
@@ -567,7 +574,7 @@ export default function BusinessProfile() {
                         <button
                           type="button"
                           onClick={() => handleDeleteImage(img.id)}
-                          className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/60 hover:bg-rose-600 text-white transition opacity-0 group-hover:opacity-100 cursor-pointer shadow-xs"
+                          className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/60 hover:bg-rose-600 text-white transition sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 cursor-pointer shadow-xs"
                           title="Delete photo"
                         >
                           <Trash2 size={12} />

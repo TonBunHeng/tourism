@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   Search, 
   PhoneCall, 
@@ -14,7 +14,6 @@ import {
   ChevronUp, 
   Headphones,
   X,
-  Film,
   Info
 } from 'lucide-react';
 import travelService from '../../services/travelService';
@@ -125,16 +124,6 @@ export default function Support() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedTicket, setSubmittedTicket] = useState(null);
 
-  // Platform Demo Video Language (Khmer & English)
-  const [videoLang, setVideoLang] = useState(() => {
-    try {
-      return localStorage.getItem('angkorverse_video_lang') || 'km';
-    } catch {
-      return 'km';
-    }
-  });
-  const videoPlayerRef = useRef(null);
-
   const refreshSupportContent = useCallback(async () => {
     try {
       const res = await travelService.getSupportContent();
@@ -145,38 +134,6 @@ export default function Support() {
   }, []);
 
   useRealtimeSync(refreshSupportContent, 0, ['support_updated']);
-
-  useEffect(() => {
-    const handleLangEvent = (e) => {
-      if (e?.detail && (e.detail === 'en' || e.detail === 'km')) {
-        setVideoLang(e.detail);
-      }
-    };
-    window.addEventListener('angkorverse:video-lang-change', handleLangEvent);
-    return () => window.removeEventListener('angkorverse:video-lang-change', handleLangEvent);
-  }, []);
-
-  const handleSwitchVideoLang = (lang) => {
-    if (lang === videoLang) return;
-    const currentPos = videoPlayerRef.current ? videoPlayerRef.current.currentTime : 0;
-    const isPaused = videoPlayerRef.current ? videoPlayerRef.current.paused : true;
-    setVideoLang(lang);
-    try {
-      localStorage.setItem('angkorverse_video_lang', lang);
-      window.dispatchEvent(new CustomEvent('angkorverse:video-lang-change', { detail: lang }));
-    } catch {
-      // Ignore storage access errors in restricted browsing modes
-    }
-
-    setTimeout(() => {
-      if (videoPlayerRef.current) {
-        videoPlayerRef.current.currentTime = currentPos;
-        if (!isPaused) {
-          videoPlayerRef.current.play().catch(() => {});
-        }
-      }
-    }, 60);
-  };
 
   useEffect(() => {
     let active = true;
@@ -380,14 +337,12 @@ export default function Support() {
   const showHotlines = selectedSection === 'All' || selectedSection === 'hotlines';
   const showFaqs = selectedSection === 'All' || selectedSection === 'faqs';
   const showInquiry = selectedSection === 'All' || selectedSection === 'inquiry';
-  const showDemo = selectedSection === 'All' || selectedSection === 'demo';
 
   const totalCount =
     (showAbout ? filteredAbout.length : 0) +
     (showHotlines ? filteredHotlines.length : 0) +
     (showFaqs ? filteredFaqs.length : 0) +
-    (showInquiry ? 1 : 0) +
-    (showDemo ? 1 : 0);
+    (showInquiry ? 1 : 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -454,7 +409,6 @@ export default function Support() {
               <option value="hotlines">Emergency Hotlines (24/7)</option>
               <option value="faqs">Knowledge Base (FAQs)</option>
               <option value="inquiry">Direct Ministry Inquiry</option>
-              <option value="demo">Platform Demo (Video)</option>
             </select>
             <ChevronDown size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
@@ -882,108 +836,6 @@ export default function Support() {
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 4: AngkorVerse Platform Demo (Standalone Box) */}
-      {showDemo && (
-        <div className="pt-2">
-          <div className="rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden p-6 sm:p-8 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-zinc-800 pb-4">
-              <div className="flex items-start sm:items-center gap-3">
-                <div className="w-10 h-10 rounded-md bg-[#002D62]/10 dark:bg-blue-900/40 text-[#002D62] dark:text-blue-400 flex items-center justify-center shrink-0">
-                  <Film size={20} />
-                </div>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#002D62] dark:text-blue-400 uppercase tracking-wider">
-                    {videoLang === 'km' ? 'វីដេអូផ្លូវការរបស់វេទិកា' : 'Official Platform Video'}
-                  </div>
-                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-                    {videoLang === 'km' ? 'វីដេអូបង្ហាញពី AngkorVerse' : 'AngkorVerse Platform Demo'}
-                  </h2>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-                {/* Language Switcher: Khmer & English */}
-                <div className="flex items-center rounded-md bg-slate-100 dark:bg-zinc-800 p-0.5 border border-slate-200/80 dark:border-zinc-700 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchVideoLang('km')}
-                    className={`flex items-center gap-1.5 px-3 py-1 rounded-sm text-xs font-bold transition cursor-pointer ${
-                      videoLang === 'km'
-                        ? 'bg-[#002D62] text-white shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                    title="សំឡេងជាភាសាខ្មែរ (Khmer Voiceover)"
-                  >
-                    <span>🇰🇭</span>
-                    <span>ភាសាខ្មែរ</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchVideoLang('en')}
-                    className={`flex items-center gap-1.5 px-3 py-1 rounded-sm text-xs font-bold transition cursor-pointer ${
-                      videoLang === 'en'
-                        ? 'bg-[#002D62] text-white shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                    title="English Voiceover"
-                  >
-                    <span>🇬🇧</span>
-                    <span>English</span>
-                  </button>
-                </div>
-
-                <span className="text-xs font-semibold text-[#002D62] dark:text-blue-400 bg-[#002D62]/10 dark:bg-blue-900/40 px-3 py-1 rounded-md border border-[#002D62]/20 dark:border-blue-800/50">
-                  {videoLang === 'km' ? 'វីដេអូ ៦០ វិនាទី' : '60s Video Walkthrough'}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              <div className="lg:col-span-8 rounded-md overflow-hidden border border-slate-200 dark:border-zinc-800 bg-black aspect-video shadow-md">
-                <video
-                  ref={videoPlayerRef}
-                  key={videoLang}
-                  controls
-                  preload="metadata"
-                  className="w-full h-full object-cover"
-                  src={videoLang === 'km' ? '/AngkorVerse_Demo_60s_Khmer_Voiceover.mp4' : '/AngkorVerse_Demo_60s_Voiceover.mp4'}
-                >
-                  <source
-                    src={videoLang === 'km' ? '/AngkorVerse_Demo_60s_Khmer_Voiceover.mp4' : '/AngkorVerse_Demo_60s_Voiceover.mp4'}
-                    type="video/mp4"
-                  />
-                  Your browser does not support the video tag.
-                </video>
-              </div>
-              <div className="lg:col-span-4 space-y-3 text-xs text-slate-600 dark:text-zinc-300">
-                <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                  {videoLang === 'km' ? 'ស្វែងយល់ពី AngkorVerse ក្នុងរយៈពេល ៦០ វិនាទី' : 'Discover AngkorVerse in 60 Seconds'}
-                </h4>
-                <p className="leading-relaxed text-slate-500 dark:text-zinc-400">
-                  {videoLang === 'km'
-                    ? 'ទស្សនាវីដេអូផ្លូវការណែនាំពីតំបន់ទេសចរណ៍ដែលបានផ្ទៀងផ្ទាត់ មគ្គុទ្ទេសក៍ទេសចរណ៍មានអាជ្ញាប័ណ្ណ បទពិសោធន៍វប្បធម៌ និងជំនួយការឆ្លាតវៃ AI AngkorGenie ២៤/៧។'
-                    : 'Watch our official video overview exploring verified tourist destinations, certified tour guides, cultural experiences, and 24/7 AI travel assistance with AngkorGenie.'}
-                </p>
-                <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-2 text-[11px] text-slate-500 dark:text-zinc-400">
-                  <div className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-500 shrink-0" />
-                    <span>{videoLang === 'km' ? 'ការរុករកប្រាសាទបុរាណ និងបេតិកភណ្ឌដែលបានផ្ទៀងផ្ទាត់' : 'Verified heritage and temple exploration'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-500 shrink-0" />
-                    <span>{videoLang === 'km' ? 'មគ្គុទ្ទេសក៍ទេសចរណ៍ទទួលស្គាល់ដោយក្រសួងទេសចរណ៍' : 'Accredited Ministry of Tourism guides'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-500 shrink-0" />
-                    <span>{videoLang === 'km' ? 'សេវាជំនួយការឆ្លាតវៃ AI ភ្លាមៗ ២៤/៧' : 'Instant smart AI concierge support'}</span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>

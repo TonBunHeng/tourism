@@ -3,43 +3,7 @@ import {
   Calendar,
   Activity
 } from 'lucide-react';
-import { normalizeTrendItems, buildMonotoneSplinePath, getNearestChartIndex } from '../../utils/chartTrends';
-
-/**
- * Calculates human-friendly integer tick intervals for Y-axis (identical to ReportsAnalytics)
- */
-function getNiceYAxis(maxValue, isCurrency = false) {
-  if (maxValue <= 0) {
-    return isCurrency
-      ? { max: 100, ticks: [0, 25, 50, 75, 100] }
-      : { max: 4, ticks: [0, 1, 2, 3, 4] };
-  }
-  if (!isCurrency && maxValue <= 2) {
-    return { max: 4, ticks: [0, 1, 2, 3, 4] };
-  }
-  if (!isCurrency && maxValue <= 4) {
-    return { max: 6, ticks: [0, 2, 4, 6] };
-  }
-
-  const targetSteps = 4;
-  const rawStep = maxValue / targetSteps;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
-  const normalized = rawStep / magnitude;
-  let niceStep = 1;
-  if (normalized > 1) niceStep = 2;
-  if (normalized > 2) niceStep = 2.5;
-  if (normalized > 2.5) niceStep = 5;
-  if (normalized > 5) niceStep = 10;
-
-  let step = niceStep * magnitude;
-  if (!isCurrency && step < 1) step = 1;
-  const max = Math.ceil(maxValue / step) * step;
-  const ticks = [];
-  for (let val = 0; val <= max + 0.0001; val += step) {
-    ticks.push(Math.round(val * 100) / 100);
-  }
-  return { max, step, ticks };
-}
+import { normalizeTrendItems, buildMonotoneSplinePath, getNearestChartIndex, getNiceYAxis } from '../../utils/chartTrends';
 
 export default function SalesAnalyticsChart({
   trends = [],
@@ -512,7 +476,8 @@ export default function SalesAnalyticsChart({
                                 y1={padTop}
                                 x2={p.x}
                                 y2={baseY}
-                                stroke="#cbd5e1"
+                                stroke="currentColor"
+                                className="text-gray-300 dark:text-zinc-700"
                                 strokeWidth="1"
                               />
                               <circle cx={p.x} cy={p.y} r="4.5" fill="#fff" stroke="#f59e0b" strokeWidth="2" />
@@ -542,9 +507,9 @@ export default function SalesAnalyticsChart({
               {/* Tooltip Card for Column Bar (Matching ReportsAnalytics lines 947-970) */}
               {hoveredBarIndex !== null && monthlyData[hoveredBarIndex] && (
                 <div
-                  className="absolute z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-md shadow-md text-xs space-y-1.5 min-w-[170px]"
+                  className="absolute z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-md shadow-md text-xs space-y-1.5 min-w-[160px] max-w-[calc(100%-1rem)]"
                   style={{
-                    left: `${Math.min(72, Math.max(8, (hoveredBarIndex / barCount) * 100))}%`,
+                    left: `${Math.min(58, Math.max(4, (hoveredBarIndex / barCount) * 100))}%`,
                     top: '12px',
                   }}
                 >
@@ -559,7 +524,7 @@ export default function SalesAnalyticsChart({
                   <div className="space-y-1 text-gray-600 dark:text-zinc-300">
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-xs bg-amber-500" />
+                        <span className="w-2 h-2 rounded-full bg-amber-500" />
                         <span>Total Bookings:</span>
                       </span>
                       <span className="font-bold text-amber-600 dark:text-amber-400">
@@ -568,7 +533,7 @@ export default function SalesAnalyticsChart({
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-xs bg-[#10b981]" />
+                        <span className="w-2 h-2 rounded-full bg-[#10b981]" />
                         <span>Active / Confirmed:</span>
                       </span>
                       <span className="font-bold text-[#10b981]">
@@ -577,7 +542,7 @@ export default function SalesAnalyticsChart({
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-xs bg-rose-500" />
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
                         <span>Pending / Other:</span>
                       </span>
                       <span className="font-bold text-rose-500 dark:text-rose-400">
@@ -749,12 +714,12 @@ export default function SalesAnalyticsChart({
                         </span>
                       </div>
                       <span className="text-gray-500 dark:text-zinc-400 text-[10px] font-semibold shrink-0">
-                        {item.percentage}% <span className="font-normal text-gray-400">({item.count})</span>
+                        {item.percentage}% <span className="font-normal text-gray-400 dark:text-zinc-500">({item.count})</span>
                       </span>
                     </div>
                   ))}
                   {activeComposition.length === 0 && (
-                    <p className="text-xs text-gray-400 col-span-2 text-center py-2">
+                    <p className="text-xs text-gray-400 dark:text-zinc-500 col-span-2 text-center py-2">
                       No composition records found
                     </p>
                   )}
@@ -773,7 +738,7 @@ export default function SalesAnalyticsChart({
                         </span>
                       </div>
                       <span className="text-gray-500 dark:text-zinc-400 text-[10px] font-semibold shrink-0">
-                        {item.percentage}% <span className="font-normal text-gray-400">({item.count})</span>
+                        {item.percentage}% <span className="font-normal text-gray-400 dark:text-zinc-500">({item.count})</span>
                       </span>
                     </div>
                   ))}

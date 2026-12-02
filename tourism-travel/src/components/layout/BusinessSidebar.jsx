@@ -328,7 +328,7 @@ export default function BusinessSidebar({
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="md:hidden p-1 rounded-md transition-colors shrink-0 text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white"
+            className="md:hidden p-1 rounded-md transition-colors shrink-0 text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white cursor-pointer"
             aria-label="Close navigation"
           >
             <X size={18} aria-hidden="true" />
@@ -360,16 +360,16 @@ export default function BusinessSidebar({
             <button
               type="button"
               onClick={() => setShowManageModal(true)}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold bg-blue-50 dark:bg-blue-950/40 text-[#003E83] dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200/80 dark:border-blue-900/60 shadow-2xs transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold bg-blue-50 dark:bg-blue-950/40 text-[#003E83] dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200/80 dark:border-blue-900/60 shadow-xs transition-colors cursor-pointer"
               title="Manage / Add Profile"
             >
               <Plus size={16} className="shrink-0 text-[#003E83] dark:text-blue-400" />
-              <span className="truncate">+ Manage / Add Profile</span>
+              <span className="truncate">Manage / Add Profile</span>
             </button>
           ) : (
             <Flyout
               enabled={!isExpanded}
-              panel={<TooltipBubble>+ Manage / Add Profile</TooltipBubble>}
+              panel={<TooltipBubble>Manage / Add Profile</TooltipBubble>}
             >
               <button
                 type="button"

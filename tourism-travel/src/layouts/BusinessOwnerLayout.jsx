@@ -106,7 +106,7 @@ export default function BusinessOwnerLayout() {
           refreshBusinesses={refreshBusinesses}
         />
 
-        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
           <BusinessHeader
             toggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
             isSidebarOpen={isMobileSidebarOpen}

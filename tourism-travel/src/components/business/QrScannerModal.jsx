@@ -299,12 +299,18 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop">
-      <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+    <div
+      onClick={handleClose}
+      className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-alert-backdrop"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-[#002D62] text-white">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-md bg-white/10 text-white">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-blue-900/20 dark:border-zinc-800 bg-[#003E83] text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-md bg-white/10 text-white shrink-0">
               <QrCode size={18} />
             </div>
             <div>
@@ -316,6 +322,14 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
               </h3>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="p-1.5 rounded-md text-blue-100 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+            aria-label="Close scanner"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         {/* Content Body */}
@@ -405,7 +419,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white font-bold text-xs transition cursor-pointer shadow-xs"
                   >
                     <Upload size={13} />
                     <span>Upload / Paste QR Photo</span>
@@ -460,7 +474,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="text-[11px] font-semibold text-[#002D62] dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-semibold text-[#003E83] dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 title="Select photo from files if camera is unavailable"
               >
                 <Upload size={11} />
@@ -479,13 +493,13 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
                   }
                 }}
                 placeholder="Scan pass with camera or paste AV-token here"
-                className="flex-1 px-3 py-2 rounded-md bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                className="flex-1 min-w-0 px-3 py-2 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
               />
               <button
                 type="button"
                 disabled={isVerifying || !tokenInput.trim()}
                 onClick={() => handleVerify()}
-                className="px-4 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shrink-0"
+                className="px-4 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <Search size={13} />
                 <span>{isVerifying ? 'Verifying...' : 'Verify Pass'}</span>
@@ -501,54 +515,54 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
                 <span>VALID PASS • CHECKED IN</span>
               </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-emerald-200/60 dark:border-emerald-900/40 text-slate-700 dark:text-zinc-300">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Guest Name:</span>
-                  <strong className="text-slate-900 dark:text-white">{verificationResult.booking?.customer_name || 'Direct Customer'}</strong>
+              <div className="space-y-1.5 pt-2 border-t border-emerald-200/60 dark:border-emerald-900/40 text-gray-700 dark:text-zinc-300">
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500 dark:text-zinc-400 shrink-0">Guest Name:</span>
+                  <strong className="text-gray-900 dark:text-white truncate text-right">{verificationResult.booking?.customer_name || 'Direct Customer'}</strong>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Reference:</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">{verificationResult.booking?.booking_reference || verificationResult.booking?.id}</span>
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500 dark:text-zinc-400 shrink-0">Reference:</span>
+                  <span className="font-mono font-bold text-gray-900 dark:text-white truncate text-right">{verificationResult.booking?.booking_reference || verificationResult.booking?.id}</span>
                 </div>
                 {verificationResult.booking?.invoices?.[0]?.invoice_number && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Invoice #:</span>
-                    <span className="font-mono font-bold text-[#002D62] dark:text-blue-400">{verificationResult.booking.invoices[0].invoice_number}</span>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-gray-500 dark:text-zinc-400 shrink-0">Invoice #:</span>
+                    <span className="font-mono font-bold text-[#003E83] dark:text-blue-400 truncate text-right">{verificationResult.booking.invoices[0].invoice_number}</span>
                   </div>
                 )}
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Service:</span>
-                  <span className="font-semibold">{verificationResult.booking?.service_name || verificationResult.booking?.service?.name || verificationResult.booking?.items?.[0]?.item_name || verificationResult.booking?.booking_type || 'Tour Offering'}</span>
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500 dark:text-zinc-400 shrink-0">Service:</span>
+                  <span className="font-semibold truncate text-right">{verificationResult.booking?.service_name || verificationResult.booking?.service?.name || verificationResult.booking?.items?.[0]?.item_name || verificationResult.booking?.booking_type || 'Tour Offering'}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Total Guests:</span>
-                  <span className="font-bold">{verificationResult.booking?.number_of_guests || verificationResult.booking?.guests_count || 1} Person(s)</span>
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500 dark:text-zinc-400 shrink-0">Total Guests:</span>
+                  <span className="font-bold text-right">{verificationResult.booking?.number_of_guests || verificationResult.booking?.guests_count || 1} Person(s)</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Total Amount:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500 dark:text-zinc-400 shrink-0">Total Amount:</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-right">
                     ${Number(verificationResult.booking?.total_price || verificationResult.booking?.total_amount || 0).toFixed(2)} {verificationResult.booking?.currency || 'USD'}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Payment Status:</span>
-                  <span className="font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500 dark:text-zinc-400 shrink-0">Payment Status:</span>
+                  <span className="font-bold uppercase text-emerald-600 dark:text-emerald-400 text-right">
                     {verificationResult.booking?.payment_status || 'PAID'}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Check-in Timestamp:</span>
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-zinc-400">
+                <div className="flex justify-between gap-3">
+                  <span className="text-gray-500 dark:text-zinc-400 shrink-0">Check-in Timestamp:</span>
+                  <span className="font-mono text-[11px] text-gray-600 dark:text-zinc-400 text-right">
                     {new Date(verificationResult.scanned_at || Date.now()).toLocaleTimeString()}
                   </span>
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-between gap-2">
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveInvoiceBooking(verificationResult.booking)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-bold transition shadow-xs cursor-pointer"
                 >
                   <Printer size={12} />
                   <span>View / Print Invoice</span>
@@ -590,13 +604,13 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/40 flex items-center justify-between">
+        <div className="px-6 py-3 border-t border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {isCameraActive ? (
               <button
                 type="button"
                 onClick={stopCamera}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700 text-xs font-semibold transition cursor-pointer shadow-xs"
               >
                 <CameraOff size={13} />
                 <span>Pause Camera</span>
@@ -605,7 +619,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
               <button
                 type="button"
                 onClick={startCamera}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
               >
                 <Camera size={13} />
                 <span>Start Camera</span>
@@ -615,7 +629,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-2 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer shadow-2xs"
+            className="px-4 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 text-xs font-semibold text-gray-700 dark:text-zinc-200 transition cursor-pointer shadow-xs"
           >
             Close Scanner
           </button>

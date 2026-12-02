@@ -14,15 +14,17 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
+  Search,
+  X,
 } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
-import LoadingSpinner, { CircularSpinner } from '../../components/common/LoadingSpinner';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import NotificationDetailsModal from './NotificationDetailsModal';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
-import realtimeHub from '../../utils/realtimeHub';
 
 const NOTIFICATION_CATEGORIES = ['All', 'Bookings', 'Reviews', 'System', 'Alerts'];
 
@@ -36,8 +38,11 @@ export default function BusinessNotifications() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Filters
+  const [localSearch, setLocalSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
   const [statusFilter, setStatusFilter] = useState('all');
+
+  const activeSearch = searchTerm || localSearch;
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -209,9 +214,9 @@ export default function BusinessNotifications() {
       if (statusFilter === 'unread' && n.read) return false;
       if (statusFilter === 'read' && !n.read) return false;
 
-      // Global search filter
-      if (searchTerm) {
-        const q = searchTerm.toLowerCase();
+      // Search filter
+      if (activeSearch) {
+        const q = activeSearch.toLowerCase();
         const matchesTitle = n.title?.toLowerCase().includes(q);
         const matchesDesc = (n.description || n.message)?.toLowerCase().includes(q);
         const matchesCat = n.category?.toLowerCase().includes(q);
@@ -220,12 +225,19 @@ export default function BusinessNotifications() {
 
       return true;
     });
-  }, [notifications, filterCategory, statusFilter, searchTerm]);
+  }, [notifications, filterCategory, statusFilter, activeSearch]);
 
   // Reset pagination when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [filterCategory, statusFilter, searchTerm]);
+  }, [filterCategory, statusFilter, activeSearch]);
+
+  const resetNotificationFilters = () => {
+    setLocalSearch('');
+    setFilterCategory('All');
+    setStatusFilter('all');
+    setCurrentPage(1);
+  };
 
   // Paginated notifications
   const totalPages = Math.ceil(filteredNotifications.length / itemsPerPage) || 1;
@@ -279,6 +291,40 @@ export default function BusinessNotifications() {
     ];
   }, [notifications, unreadCount]);
 
+  const getNotificationActions = (n) => {
+    const actions = [
+      {
+        key: 'view',
+        label: 'View Details',
+        icon: Eye,
+        tone: 'purple',
+        onClick: (e) => handleOpenDetails(n, e),
+      },
+    ];
+
+    if (!n.read) {
+      actions.push({
+        key: 'mark-read',
+        label: 'Mark Read',
+        icon: Check,
+        tone: 'blue',
+        menuTone: 'success',
+        onClick: (e) => handleMarkAsRead(n.id, e),
+      });
+    }
+
+    actions.push({
+      key: 'delete',
+      label: 'Delete Alert',
+      icon: Trash2,
+      tone: 'danger',
+      menuTone: 'danger',
+      onClick: (e) => handleDelete(n.id, e),
+    });
+
+    return actions;
+  };
+
   return (
     <div className="flex flex-col">
       {/* Notification Details Modal */}
@@ -302,14 +348,24 @@ export default function BusinessNotifications() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap self-start sm:self-auto">
+          <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => fetchNotifications(false)}
+              disabled={isRefreshing}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-md border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-200 text-xs sm:text-sm font-medium shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              title="Refresh alerts"
+            >
+              <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-[#003E83] dark:text-blue-400' : ''} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs sm:text-sm font-medium shadow-xs transition-colors cursor-pointer"
               >
-                <CheckCheck size={16} />
+                <CheckCheck size={15} />
                 <span>Mark All Read</span>
               </button>
             )}
@@ -317,7 +373,7 @@ export default function BusinessNotifications() {
         </div>
       </div>
 
-      {/* KPI Stats Cards Section */}
+      {/* KPI Stats Cards Section (matching Bookings & Business Hub standard) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
         {statsList.map((stat, index) => {
           const IconComponent = stat.icon;
@@ -331,92 +387,132 @@ export default function BusinessNotifications() {
                   <p className="text-xs text-gray-500 dark:text-zinc-400 font-medium truncate">
                     {stat.title}
                   </p>
-                  <p className="text-lg font-bold text-gray-900 dark:text-white mt-1 tracking-tight truncate">
+                  <p className="text-lg md:text-xl font-bold text-gray-900 dark:text-white mt-1 tracking-tight truncate">
                     {stat.value}
                   </p>
                 </div>
-                <div className={`w-9 h-9 rounded-md shrink-0 flex items-center justify-center ${stat.bg}`}>
-                  <IconComponent className={`w-5 h-5 ${stat.color}`} />
+                <div className={`p-2 rounded-md shrink-0 ${stat.bg}`}>
+                  <IconComponent className={`w-4 h-4 md:w-5 md:h-5 ${stat.color}`} />
                 </div>
               </div>
-              <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-2 truncate">
-                {stat.subtext}
-              </p>
+              <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
+                <p className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
+                  {stat.subtext}
+                </p>
+              </div>
             </div>
           );
         })}
       </div>
 
-      {/* Main Container Card */}
-      <div className="bg-white dark:bg-zinc-900 rounded-md shadow-xs border border-gray-200 dark:border-zinc-800">
-        {/* Table/List Filter Bar */}
-        <div className="px-4 md:px-6 py-4 border-b border-gray-200 dark:border-zinc-800">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[#003E83] dark:text-blue-400 border border-blue-100 dark:border-blue-900/40 flex items-center justify-center shrink-0">
-                <Bell className="w-4 h-4" />
-              </div>
-              <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
-                Recent Alerts
-              </h2>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-[#003E83] dark:bg-blue-950/50 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40">
-                {filteredNotifications.length} {filteredNotifications.length === 1 ? 'Alert' : 'Alerts'}
-              </span>
+      {/* Filter Toolbar Card (matching Bookings & Staff standard) */}
+      <div className="bg-white dark:bg-zinc-900 p-3 sm:p-4 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs mb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 pointer-events-none" />
+            <input
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Search notifications by title or message..."
+              className="w-full pl-9 pr-8 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
+            />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => setLocalSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Category Filter Dropdown */}
+            <div className="relative">
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                className="appearance-none pl-3 pr-8 py-1.5 border border-gray-200 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 bg-gray-50 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 text-xs sm:text-sm cursor-pointer transition"
+              >
+                {NOTIFICATION_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat === 'All' ? 'All Categories' : cat}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 dark:text-zinc-500 pointer-events-none" />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-              {/* Category Filter Dropdown */}
-              <div className="relative">
-                <select
-                  value={filterCategory}
-                  onChange={(e) => setFilterCategory(e.target.value)}
-                  className="appearance-none w-full sm:w-auto pl-3.5 pr-8 py-1.5 border border-gray-200 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] bg-white dark:bg-zinc-800 text-gray-900 dark:text-white text-xs sm:text-sm cursor-pointer shadow-xs font-medium"
-                >
-                  {NOTIFICATION_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat === 'All' ? 'All Categories' : cat}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-zinc-500 pointer-events-none" />
-              </div>
-
-              {/* Status Filter Dropdown */}
-              <div className="relative">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="appearance-none w-full sm:w-auto pl-3.5 pr-8 py-1.5 border border-gray-200 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] bg-white dark:bg-zinc-800 text-gray-900 dark:text-white text-xs sm:text-sm cursor-pointer shadow-xs font-medium"
-                >
-                  <option value="all">All Status</option>
-                  <option value="unread">Unread Only</option>
-                  <option value="read">Read Only</option>
-                </select>
-                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-zinc-500 pointer-events-none" />
-              </div>
+            {/* Status Filter Dropdown */}
+            <div className="relative">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="appearance-none pl-3 pr-8 py-1.5 border border-gray-200 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 bg-gray-50 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 text-xs sm:text-sm cursor-pointer transition"
+              >
+                <option value="all">All Status</option>
+                <option value="unread">Unread Only</option>
+                <option value="read">Read Only</option>
+              </select>
+              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 dark:text-zinc-500 pointer-events-none" />
             </div>
+
+            {(localSearch || filterCategory !== 'All' || statusFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={resetNotificationFilters}
+                className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                title="Clear all filters"
+                aria-label="Clear all filters"
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
         </div>
+      </div>
 
-        {/* Content View */}
-        {isLoading ? (
-          <div className="p-16 text-center">
-            <LoadingSpinner text="Retrieving business alerts..." />
+      {/* Content View */}
+      {isLoading ? (
+        <div className="py-16">
+          <LoadingSpinner text="Retrieving business alerts..." />
+        </div>
+      ) : displayedNotifications.length === 0 ? (
+        <EmptyState
+          icon={Bell}
+          title="No notifications found"
+          description={
+            activeSearch || filterCategory !== 'All' || statusFilter !== 'all'
+              ? 'No alerts match your current filter parameters. Try clearing the filters.'
+              : 'You will receive alerts here whenever guests book your services or leave customer reviews.'
+          }
+          action={
+            activeSearch || filterCategory !== 'All' || statusFilter !== 'all' ? (
+              <button
+                type="button"
+                onClick={resetNotificationFilters}
+                className="px-3.5 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium shadow-xs transition-colors cursor-pointer"
+              >
+                Clear All Filters
+              </button>
+            ) : null
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-gray-900 dark:text-white tracking-tight">
+              Recent Alerts
+            </h2>
+            <span className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
+              {filteredNotifications.length} alert{filteredNotifications.length !== 1 ? 's' : ''}
+            </span>
           </div>
-        ) : displayedNotifications.length === 0 ? (
-          <div className="py-16">
-            <EmptyState
-              icon={Bell}
-              title="No notifications found"
-              description={
-                searchTerm || filterCategory !== 'All' || statusFilter !== 'all'
-                  ? 'No alerts match your current filter parameters. Try clearing the filters.'
-                  : 'You will receive alerts here whenever guests book your services or leave customer reviews.'
-              }
-            />
-          </div>
-        ) : (
-          <>
+
+          <div className="rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-xs overflow-hidden">
             {/* Mobile View (< sm) */}
             <div className="sm:hidden divide-y divide-gray-100 dark:divide-zinc-800">
               {displayedNotifications.map((n) => {
@@ -471,33 +567,8 @@ export default function BusinessNotifications() {
                             {timeLabel}
                           </span>
 
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={(e) => handleOpenDetails(n, e)}
-                              className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md border border-blue-200 dark:border-blue-900/40 bg-white dark:bg-zinc-850 transition-all cursor-pointer shadow-2xs"
-                              title="View details"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-                            {!n.read && (
-                              <button
-                                type="button"
-                                onClick={(e) => handleMarkAsRead(n.id, e)}
-                                className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-md border border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-zinc-850 transition-all cursor-pointer shadow-2xs"
-                                title="Mark read"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) => handleDelete(n.id, e)}
-                              className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md border border-rose-200 dark:border-rose-900/40 bg-white dark:bg-zinc-850 transition-all cursor-pointer shadow-2xs"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <TableActionGroup actions={getNotificationActions(n)} />
                           </div>
                         </div>
                       </div>
@@ -597,34 +668,7 @@ export default function BusinessNotifications() {
                           className="pl-3 pr-4 py-3.5 whitespace-nowrap text-right text-xs"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={(e) => handleOpenDetails(n, e)}
-                              className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-md border border-blue-200 dark:border-blue-900/40 bg-white dark:bg-zinc-850 transition-all active:scale-95 cursor-pointer shadow-2xs"
-                              title="View details"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            {!n.read && (
-                              <button
-                                type="button"
-                                onClick={(e) => handleMarkAsRead(n.id, e)}
-                                className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-md border border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-zinc-850 transition-all active:scale-95 cursor-pointer shadow-2xs"
-                                title="Mark read"
-                              >
-                                <Check className="w-4 h-4" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) => handleDelete(n.id, e)}
-                              className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md border border-rose-200 dark:border-rose-900/40 bg-white dark:bg-zinc-850 transition-all active:scale-95 cursor-pointer shadow-2xs"
-                              title="Delete alert"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                          <TableActionGroup actions={getNotificationActions(n)} />
                         </td>
                       </tr>
                     );
@@ -675,9 +719,9 @@ export default function BusinessNotifications() {
                 </div>
               </div>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -156,14 +156,14 @@ export default function Availability() {
                 className={`p-3 rounded-md border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                   item.is_closed
                     ? 'bg-gray-50 dark:bg-zinc-800/40 border-gray-200/60 dark:border-zinc-800 opacity-60'
-                    : 'bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-700/80 shadow-2xs'
+                    : 'bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-700/80 shadow-xs'
                 }`}
               >
                 <div className="w-28 font-semibold text-xs sm:text-sm text-gray-900 dark:text-white">
                   {item.day}
                 </div>
 
-                <div className="flex items-center gap-2.5 flex-1">
+                <div className="flex flex-wrap items-center gap-2.5 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] text-gray-400 dark:text-zinc-500 font-medium">Open:</span>
                     <input
@@ -171,11 +171,11 @@ export default function Availability() {
                       disabled={item.is_closed}
                       value={item.open_time || '08:00'}
                       onChange={(e) => handleHourChange(idx, 'open_time', e.target.value)}
-                      className="px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs text-gray-800 dark:text-white disabled:opacity-40 focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                      className="px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs text-gray-800 dark:text-white disabled:opacity-40 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
 
-                  <span className="text-gray-400">—</span>
+                  <span className="text-gray-400 dark:text-zinc-500">—</span>
 
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] text-gray-400 dark:text-zinc-500 font-medium">Close:</span>
@@ -184,7 +184,7 @@ export default function Availability() {
                       disabled={item.is_closed}
                       value={item.close_time || '21:00'}
                       onChange={(e) => handleHourChange(idx, 'close_time', e.target.value)}
-                      className="px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs text-gray-800 dark:text-white disabled:opacity-40 focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                      className="px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs text-gray-800 dark:text-white disabled:opacity-40 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
                 </div>
@@ -194,7 +194,7 @@ export default function Availability() {
                     type="checkbox"
                     checked={Boolean(item.is_closed)}
                     onChange={(e) => handleHourChange(idx, 'is_closed', e.target.checked)}
-                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83]"
+                    className="w-4 h-4 rounded-md text-[#003E83] focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer"
                   />
                   <span>Closed</span>
                 </label>

@@ -14,7 +14,9 @@ import {
   Clock,
   RefreshCw,
   Inbox,
-  CheckCircle2
+  CheckCircle2,
+  ChevronDown,
+  X
 } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import { useAlert } from '../../context/AlertContext';
@@ -185,6 +187,9 @@ export default function Notifications() {
     }
   };
 
+  const selectClass =
+    'w-full pl-3.5 pr-9 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62] dark:focus:ring-blue-500 appearance-none cursor-pointer transition-colors';
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Title */}
@@ -218,35 +223,46 @@ export default function Notifications() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {/* Search Input */}
           <div className="relative">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notifications, alerts, or bookings..."
-              className="w-full pl-9 pr-3 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+              className="w-full pl-9 pr-9 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#002D62] dark:focus:ring-blue-500 transition-colors"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
 
           {/* Status Dropdown */}
-          <div>
+          <div className="relative">
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+              className={selectClass}
             >
               <option value="all">All Statuses ({notifications.length})</option>
               <option value="unread">Unread Only ({unreadCount})</option>
               <option value="read">Read Notifications ({Math.max(0, notifications.length - unreadCount)})</option>
             </select>
+            <ChevronDown size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
 
           {/* Category Dropdown */}
-          <div>
+          <div className="relative">
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-md bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+              className={selectClass}
             >
               <option value="All">All Categories</option>
               <option value="Bookings">Tour & Travel Bookings</option>
@@ -256,11 +272,12 @@ export default function Notifications() {
               <option value="System">System Announcements</option>
               <option value="General">General Inquiries</option>
             </select>
+            <ChevronDown size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
         </div>
 
         {/* Bottom Status & Quick Action Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-zinc-800 text-xs text-slate-500">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800 text-xs text-slate-500 dark:text-zinc-400">
           <div className="flex items-center gap-3">
             <div>
               Total Notifications in Database: <strong className="text-slate-800 dark:text-zinc-200">{filteredNotifications.length}</strong>
@@ -275,7 +292,7 @@ export default function Notifications() {
               type="button"
               onClick={() => fetchNotifications(true)}
               disabled={isRefreshing}
-              className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 transition p-1"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 disabled:opacity-50 transition p-1 cursor-pointer"
               title="Refresh notifications from database"
             >
               {isRefreshing ? (
@@ -312,17 +329,15 @@ export default function Notifications() {
           <LoadingSpinner text="Retrieving live notifications from database..." />
         </div>
       ) : filteredNotifications.length === 0 ? (
-        <div className="rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-12 text-center shadow-xs">
-          <EmptyState
-            icon={Inbox}
-            title="No Notifications Found"
-            description={
-              search || selectedCategory !== 'All' || selectedStatus !== 'all'
-                ? "No notifications match your current filter criteria. Try resetting your search or filter options."
-                : "You are completely caught up! We will alert you here as soon as tour bookings, guide confirmations, or travel advisories occur."
-            }
-          />
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title="No Notifications Found"
+          description={
+            search || selectedCategory !== 'All' || selectedStatus !== 'all'
+              ? "No notifications match your current filter criteria. Try resetting your search or filter options."
+              : "You are completely caught up! We will alert you here as soon as tour bookings, guide confirmations, or travel advisories occur."
+          }
+        />
       ) : (
         <div className="space-y-3.5">
           {filteredNotifications.map((n) => {
@@ -358,7 +373,7 @@ export default function Notifications() {
                         </span>
                       )}
 
-                      <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-zinc-400">
                         <Clock size={12} />
                         <span>{formatTimestamp(n.created_at)}</span>
                       </span>
@@ -380,7 +395,7 @@ export default function Notifications() {
                       <div className="pt-1">
                         <Link
                           to={resolveNotificationLink(n.link)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-bold text-[#002D62] dark:text-blue-400 shadow-2xs transition"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-bold text-[#002D62] dark:text-blue-400 shadow-xs transition"
                         >
                           <span>View Details & Item</span>
                           <ExternalLink size={12} />
@@ -391,12 +406,12 @@ export default function Notifications() {
                 </div>
 
                 {/* Right: Actions */}
-                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center border-t sm:border-t-0 pt-3 sm:pt-0 w-full sm:w-auto justify-end">
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center border-t border-slate-100 dark:border-zinc-800 sm:border-t-0 pt-3 sm:pt-0 w-full sm:w-auto justify-end">
                   {isUnread && (
                     <button
                       type="button"
                       onClick={() => handleMarkAsRead(n.id)}
-                      className="px-3.5 py-2 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                      className="px-3.5 py-2 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                     >
                       <CheckCircle2 size={13} className="text-emerald-500" />
                       <span>Mark as Read</span>
@@ -406,7 +421,7 @@ export default function Notifications() {
                   <button
                     type="button"
                     onClick={() => handleDelete(n.id)}
-                    className="p-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer shadow-2xs"
+                    className="p-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer shadow-xs"
                     title="Delete notification"
                   >
                     <Trash2 size={15} />

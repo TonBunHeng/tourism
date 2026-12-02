@@ -229,14 +229,6 @@ export default function Bookings() {
           icon={Calendar}
           title="No bookings found in database"
           description="You do not have any reservations in this status category."
-          action={
-            <Link
-              to="/tours"
-              className="px-4 py-2 rounded-md bg-[#002D62] text-white text-xs font-bold shadow-sm"
-            >
-              Browse Tour Packages
-            </Link>
-          }
         />
       ) : (
         <div className="space-y-8">

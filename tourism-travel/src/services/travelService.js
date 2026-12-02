@@ -236,8 +236,8 @@ export const travelService = {
   },
 
   // Trip Planner
-  async getTrips() {
-    return await api.get('/trips');
+  async getTrips(params = {}) {
+    return await api.get('/trips', { params });
   },
 
   async getTrip(id) {

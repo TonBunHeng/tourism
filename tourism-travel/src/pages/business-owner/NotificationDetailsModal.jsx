@@ -8,7 +8,8 @@ import {
   Star,
   CalendarCheck,
   Store,
-  AlertTriangle
+  AlertTriangle,
+  X
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -77,22 +78,25 @@ export default function NotificationDetailsModal({
   const actionLink = resolveNotificationLink(notification.link);
 
   return createPortal(
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
+    >
       <div
         className="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-md shadow-xl border border-gray-200 dark:border-zinc-800 overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40">
-          <div className="flex items-center gap-3">
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[#003E83] dark:text-blue-400 border border-blue-100 dark:border-blue-900/40 flex items-center justify-center shrink-0">
               <IconComponent className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm md:text-base font-bold text-gray-900 dark:text-white">
+            <div className="min-w-0">
+              <h2 className="text-sm md:text-base font-bold text-gray-900 dark:text-white truncate">
                 Notification Details
               </h2>
-              <div className="flex items-center gap-2 mt-0.5">
+              <div className="flex flex-wrap items-center gap-2 mt-0.5">
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${getCategoryBadge(
                     notification.category
@@ -115,6 +119,14 @@ export default function NotificationDetailsModal({
               </div>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+            aria-label="Close notification details"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         {/* Body */}
@@ -156,7 +168,7 @@ export default function NotificationDetailsModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40">
           <button
             type="button"
             onClick={() => {

@@ -13,7 +13,10 @@ import {
   Calendar,
   Sparkles,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ChevronDown,
+  X,
+  Search
 } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
 import { useAlert } from '../../context/AlertContext';
@@ -22,6 +25,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
 export default function Listings() {
@@ -30,7 +34,10 @@ export default function Listings() {
   const { searchTerm } = useSearch();
 
   const [activeTab, setActiveTab] = useState('services'); // 'services' | 'promotions' | 'events'
+  const [localSearch, setLocalSearch] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  const effectiveSearch = searchTerm || localSearch;
 
   // Services State
   const [services, setServices] = useState([]);
@@ -323,36 +330,36 @@ export default function Listings() {
     }
   };
 
-  // Filtered lists by header search
+  // Filtered lists by search
   const filteredServices = useMemo(() => {
-    if (!searchTerm) return services;
-    const q = searchTerm.toLowerCase();
+    if (!effectiveSearch) return services;
+    const q = effectiveSearch.toLowerCase();
     return services.filter(
       (s) => s.name?.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q)
     );
-  }, [services, searchTerm]);
+  }, [services, effectiveSearch]);
 
   const filteredPromos = useMemo(() => {
-    if (!searchTerm) return promotions;
-    const q = searchTerm.toLowerCase();
+    if (!effectiveSearch) return promotions;
+    const q = effectiveSearch.toLowerCase();
     return promotions.filter(
       (p) =>
         p.title?.toLowerCase().includes(q) ||
         p.promo_code?.toLowerCase().includes(q) ||
         p.description?.toLowerCase().includes(q)
     );
-  }, [promotions, searchTerm]);
+  }, [promotions, effectiveSearch]);
 
   const filteredEvents = useMemo(() => {
-    if (!searchTerm) return events;
-    const q = searchTerm.toLowerCase();
+    if (!effectiveSearch) return events;
+    const q = effectiveSearch.toLowerCase();
     return events.filter(
       (e) =>
         e.title?.toLowerCase().includes(q) ||
         e.description?.toLowerCase().includes(q) ||
         e.location?.toLowerCase().includes(q)
     );
-  }, [events, searchTerm]);
+  }, [events, effectiveSearch]);
 
   if (!selectedBusiness) {
     return (
@@ -474,39 +481,65 @@ export default function Listings() {
         })}
       </div>
 
-      {/* Segmented Tabs (matching tourism-admin tabs) */}
-      <div className="bg-gray-100 dark:bg-zinc-800/80 p-1 rounded-md inline-flex items-center gap-1 mb-6 border border-gray-200/50 dark:border-zinc-700/50 self-start">
-        {[
-          { key: 'services', label: 'Services & Offerings', count: filteredServices.length, icon: Package },
-          { key: 'promotions', label: 'Promotions & Deals', count: filteredPromos.length, icon: Tag },
-          { key: 'events', label: 'Hosted Events', count: filteredEvents.length, icon: PartyPopper },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer ${
-                isActive
-                  ? 'bg-white dark:bg-zinc-900 text-[#003E83] dark:text-blue-400 font-semibold shadow-xs'
-                  : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              <Icon size={15} />
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-md text-[10px] font-bold ${
-                  isActive
-                    ? 'bg-blue-50 text-[#003E83] dark:bg-blue-950/60 dark:text-blue-400'
-                    : 'bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
-                }`}
+      {/* Filter & Tabs Toolbar (matching Bookings & Staff standard) */}
+      <div className="bg-white dark:bg-zinc-900 p-3 sm:p-4 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs mb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 pointer-events-none" />
+            <input
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Search services, promo codes, or events..."
+              className="w-full pl-9 pr-8 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
+            />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => setLocalSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer"
+                aria-label="Clear search"
               >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="bg-gray-100 dark:bg-zinc-800/80 p-1 rounded-md inline-flex items-center gap-1 border border-gray-200/50 dark:border-zinc-700/50 self-start lg:self-auto max-w-full overflow-x-auto">
+            {[
+              { key: 'services', label: 'Services & Offerings', count: filteredServices.length, icon: Package },
+              { key: 'promotions', label: 'Promotions & Deals', count: filteredPromos.length, icon: Tag },
+              { key: 'events', label: 'Hosted Events', count: filteredEvents.length, icon: PartyPopper },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-white dark:bg-zinc-900 text-[#003E83] dark:text-blue-400 font-semibold shadow-xs'
+                      : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon size={15} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                      isActive
+                        ? 'bg-blue-50 text-[#003E83] dark:bg-blue-950/60 dark:text-blue-400'
+                        : 'bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Tab Content */}
@@ -517,22 +550,20 @@ export default function Listings() {
       ) : activeTab === 'services' ? (
         /* SERVICES GRID */
         filteredServices.length === 0 ? (
-          <div className="p-8 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800">
-            <EmptyState
-              icon={Package}
-              title="No services created yet"
-              description="Create your first tourism service (e.g. Khmer Cooking Class, Deluxe Heritage Suite, or Guided Boat Excursion)."
-              action={
-                <button
-                  type="button"
-                  onClick={handleOpenCreateService}
-                  className="px-3.5 py-2 rounded-md bg-[#003E83] text-white text-xs font-medium shadow-xs"
-                >
-                  Add First Service
-                </button>
-              }
-            />
-          </div>
+          <EmptyState
+            icon={Package}
+            title="No services created yet"
+            description="Create your first tourism service (e.g. Khmer Cooking Class, Deluxe Heritage Suite, or Guided Boat Excursion)."
+            action={
+              <button
+                type="button"
+                onClick={handleOpenCreateService}
+                className="px-3.5 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium shadow-xs transition cursor-pointer"
+              >
+                Add First Service
+              </button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredServices.map((svc) => (
@@ -569,23 +600,29 @@ export default function Listings() {
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEditService(svc)}
-                    className="px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs font-medium flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <Edit size={13} />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteService(svc.id)}
-                    className="px-2.5 py-1.5 rounded-md border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 text-xs font-medium flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <Trash2 size={13} />
-                    <span>Delete</span>
-                  </button>
+                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-gray-500 dark:text-zinc-400">
+                    Bookable Offering
+                  </span>
+                  <TableActionGroup
+                    actions={[
+                      {
+                        key: 'edit',
+                        label: 'Edit Service',
+                        icon: Edit,
+                        tone: 'blue',
+                        onClick: () => handleOpenEditService(svc),
+                      },
+                      {
+                        key: 'delete',
+                        label: 'Delete Service',
+                        icon: Trash2,
+                        tone: 'danger',
+                        menuTone: 'danger',
+                        onClick: () => handleDeleteService(svc.id),
+                      },
+                    ]}
+                  />
                 </div>
               </div>
             ))}
@@ -594,22 +631,20 @@ export default function Listings() {
       ) : activeTab === 'promotions' ? (
         /* PROMOTIONS GRID */
         filteredPromos.length === 0 ? (
-          <div className="p-8 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800">
-            <EmptyState
-              icon={Tag}
-              title="No promotions active"
-              description="Create seasonal discount codes or percentage discounts to attract more travelers."
-              action={
-                <button
-                  type="button"
-                  onClick={handleOpenCreatePromo}
-                  className="px-3.5 py-2 rounded-md bg-amber-600 text-white text-xs font-medium shadow-xs"
-                >
-                  Create First Promo
-                </button>
-              }
-            />
-          </div>
+          <EmptyState
+            icon={Tag}
+            title="No promotions active"
+            description="Create seasonal discount codes or percentage discounts to attract more travelers."
+            action={
+              <button
+                type="button"
+                onClick={handleOpenCreatePromo}
+                className="px-3.5 py-2 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shadow-xs transition cursor-pointer"
+              >
+                Create First Promo
+              </button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredPromos.map((p) => (
@@ -636,32 +671,31 @@ export default function Listings() {
                   <p className="text-xs text-gray-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
                     {p.description || 'Seasonal promotion available to travelers.'}
                   </p>
-
-                  <div className="pt-1.5 text-[11px] text-gray-400 dark:text-zinc-500">
-                    Status:{' '}
-                    <strong className={p.is_active ? 'text-emerald-500 font-semibold' : 'text-gray-400'}>
-                      {p.is_active ? 'Active' : 'Inactive'}
-                    </strong>
-                  </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEditPromo(p)}
-                    className="px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs font-medium flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <Edit size={13} />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePromo(p.id)}
-                    className="px-2.5 py-1.5 rounded-md border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 text-xs font-medium flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <Trash2 size={13} />
-                    <span>Delete</span>
-                  </button>
+                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <Badge variant={p.is_active ? 'success' : 'neutral'}>
+                    {p.is_active ? 'Active' : 'Inactive'}
+                  </Badge>
+                  <TableActionGroup
+                    actions={[
+                      {
+                        key: 'edit',
+                        label: 'Edit Promotion',
+                        icon: Edit,
+                        tone: 'blue',
+                        onClick: () => handleOpenEditPromo(p),
+                      },
+                      {
+                        key: 'delete',
+                        label: 'Delete Promotion',
+                        icon: Trash2,
+                        tone: 'danger',
+                        menuTone: 'danger',
+                        onClick: () => handleDeletePromo(p.id),
+                      },
+                    ]}
+                  />
                 </div>
               </div>
             ))}
@@ -670,22 +704,20 @@ export default function Listings() {
       ) : (
         /* EVENTS GRID */
         filteredEvents.length === 0 ? (
-          <div className="p-8 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800">
-            <EmptyState
-              icon={PartyPopper}
-              title="No events scheduled"
-              description="Publish cultural nights, live music, cooking classes, or tasting workshops to the community."
-              action={
-                <button
-                  type="button"
-                  onClick={handleOpenCreateEvent}
-                  className="px-3.5 py-2 rounded-md bg-purple-600 text-white text-xs font-medium shadow-xs"
-                >
-                  Publish First Event
-                </button>
-              }
-            />
-          </div>
+          <EmptyState
+            icon={PartyPopper}
+            title="No events scheduled"
+            description="Publish cultural nights, live music, cooking classes, or tasting workshops to the community."
+            action={
+              <button
+                type="button"
+                onClick={handleOpenCreateEvent}
+                className="px-3.5 py-2 rounded-md bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium shadow-xs transition cursor-pointer"
+              >
+                Publish First Event
+              </button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredEvents.map((ev) => (
@@ -727,9 +759,15 @@ export default function Listings() {
       {/* SERVICE MODAL */}
       {isServiceModalOpen && (
         <ModalPortal onClose={() => setIsServiceModalOpen(false)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
+          <div
+            onClick={() => setIsServiceModalOpen(false)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop"
+          >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4 max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-3">
               <div>
                 <span className="text-[11px] font-semibold text-[#003E83] dark:text-blue-400 uppercase tracking-wider">
                   Service Offering
@@ -738,6 +776,14 @@ export default function Listings() {
                   {editingService ? 'Edit Experience / Service' : 'Add New Service Listing'}
                 </h3>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsServiceModalOpen(false)}
+                className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                aria-label="Close service modal"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             <form onSubmit={handleServiceSubmit} className="space-y-3.5">
@@ -751,7 +797,7 @@ export default function Listings() {
                   value={serviceName}
                   onChange={(e) => setServiceName(e.target.value)}
                   placeholder="e.g. Traditional Khmer Cooking Class"
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                 />
               </div>
 
@@ -767,7 +813,7 @@ export default function Listings() {
                     required
                     value={servicePrice}
                     onChange={(e) => setServicePrice(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
                 <div>
@@ -779,7 +825,7 @@ export default function Listings() {
                     value={serviceDuration}
                     onChange={(e) => setServiceDuration(e.target.value)}
                     placeholder="2 hours, Full day"
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
                 <div>
@@ -791,7 +837,7 @@ export default function Listings() {
                     min="1"
                     value={serviceCapacity}
                     onChange={(e) => setServiceCapacity(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
               </div>
@@ -805,7 +851,7 @@ export default function Listings() {
                   value={serviceDescription}
                   onChange={(e) => setServiceDescription(e.target.value)}
                   placeholder="Outline what's included, timing, equipment, or pickup details..."
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
+                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition resize-none leading-relaxed"
                 />
               </div>
 
@@ -813,28 +859,31 @@ export default function Listings() {
                 <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
                   Availability Status
                 </label>
-                <select
-                  value={serviceStatus}
-                  onChange={(e) => setServiceStatus(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83]"
-                >
-                  <option value="active">Active & Bookable</option>
-                  <option value="inactive">Inactive (Temporarily Hidden)</option>
-                </select>
+                <div className="relative">
+                  <select
+                    value={serviceStatus}
+                    onChange={(e) => setServiceStatus(e.target.value)}
+                    className="appearance-none w-full pl-3 pr-8 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer transition"
+                  >
+                    <option value="active">Active & Bookable</option>
+                    <option value="inactive">Inactive (Temporarily Hidden)</option>
+                  </select>
+                  <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
+                </div>
               </div>
 
               <div className="pt-3 flex items-center justify-end gap-2 border-t border-gray-200 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => setIsServiceModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700"
+                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-1.5 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium transition shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium transition shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmitting ? 'Saving...' : 'Save Service'}
                 </button>
@@ -848,9 +897,15 @@ export default function Listings() {
       {/* PROMOTION MODAL */}
       {isPromoModalOpen && (
         <ModalPortal onClose={() => setIsPromoModalOpen(false)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
+          <div
+            onClick={() => setIsPromoModalOpen(false)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop"
+          >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4 max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-3">
               <div>
                 <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
                   Promotion Deal
@@ -859,6 +914,14 @@ export default function Listings() {
                   {editingPromo ? 'Edit Promotion Deal' : 'Create Special Promotion'}
                 </h3>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsPromoModalOpen(false)}
+                className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                aria-label="Close promotion modal"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             <form onSubmit={handlePromoSubmit} className="space-y-3.5">
@@ -872,7 +935,7 @@ export default function Listings() {
                   value={promoTitle}
                   onChange={(e) => setPromoTitle(e.target.value)}
                   placeholder="e.g. 15% Early Bird Sunrise Special"
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-500 transition"
                 />
               </div>
 
@@ -886,7 +949,7 @@ export default function Listings() {
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value)}
                     placeholder="ANGKOR15"
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white font-mono uppercase focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 font-mono uppercase focus:outline-none focus:ring-1 focus:ring-amber-500 transition"
                   />
                 </div>
                 <div>
@@ -900,7 +963,7 @@ export default function Listings() {
                     required
                     value={promoDiscount}
                     onChange={(e) => setPromoDiscount(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-500 transition"
                   />
                 </div>
               </div>
@@ -914,7 +977,7 @@ export default function Listings() {
                     type="date"
                     value={promoStartDate}
                     onChange={(e) => setPromoStartDate(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-700 dark:text-zinc-200"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition"
                   />
                 </div>
                 <div>
@@ -926,7 +989,7 @@ export default function Listings() {
                     value={promoEndDate}
                     min={promoStartDate}
                     onChange={(e) => setPromoEndDate(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-700 dark:text-zinc-200"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition"
                   />
                 </div>
               </div>
@@ -940,7 +1003,7 @@ export default function Listings() {
                   value={promoDescription}
                   onChange={(e) => setPromoDescription(e.target.value)}
                   placeholder="Applies to bookings made 3 days in advance..."
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-500 transition resize-none leading-relaxed"
                 />
               </div>
 
@@ -948,14 +1011,14 @@ export default function Listings() {
                 <button
                   type="button"
                   onClick={() => setIsPromoModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700"
+                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium transition shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium transition shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmitting ? 'Saving...' : 'Publish Promotion'}
                 </button>
@@ -969,9 +1032,15 @@ export default function Listings() {
       {/* EVENT MODAL */}
       {isEventModalOpen && (
         <ModalPortal onClose={() => setIsEventModalOpen(false)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
-          <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
+          <div
+            onClick={() => setIsEventModalOpen(false)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop"
+          >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-2xl animate-alert-popup space-y-4 max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-3">
               <div>
                 <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
                   Community Event
@@ -980,6 +1049,14 @@ export default function Listings() {
                   Publish Business Event
                 </h3>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsEventModalOpen(false)}
+                className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                aria-label="Close event modal"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             <form onSubmit={handleEventSubmit} className="space-y-3.5">
@@ -993,7 +1070,7 @@ export default function Listings() {
                   value={eventTitle}
                   onChange={(e) => setEventTitle(e.target.value)}
                   placeholder="e.g. Khmer Traditional Music & Apsara Night"
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-purple-500 transition"
                 />
               </div>
 
@@ -1007,7 +1084,7 @@ export default function Listings() {
                     required
                     value={eventStartDate}
                     onChange={(e) => setEventStartDate(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-700 dark:text-zinc-200"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-purple-500 transition"
                   />
                 </div>
                 <div>
@@ -1019,7 +1096,7 @@ export default function Listings() {
                     value={eventPrice}
                     onChange={(e) => setEventPrice(e.target.value)}
                     placeholder="Free / $10 Admission"
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-purple-500 transition"
                   />
                 </div>
               </div>
@@ -1032,7 +1109,8 @@ export default function Listings() {
                   type="text"
                   value={eventLocation}
                   onChange={(e) => setEventLocation(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  placeholder="e.g. Courtyard Stage, Siem Reap"
+                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-purple-500 transition"
                 />
               </div>
 
@@ -1045,7 +1123,7 @@ export default function Listings() {
                   value={eventDescription}
                   onChange={(e) => setEventDescription(e.target.value)}
                   placeholder="Performers, schedules, seatings, dinner packages..."
-                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-purple-500 transition resize-none leading-relaxed"
                 />
               </div>
 
@@ -1053,14 +1131,14 @@ export default function Listings() {
                 <button
                   type="button"
                   onClick={() => setIsEventModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700"
+                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-1.5 rounded-md bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium transition shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-md bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium transition shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmitting ? 'Publishing...' : 'Publish Event'}
                 </button>

@@ -221,7 +221,7 @@ export default function BusinessHeader({
             </button>
 
             {/* Active Business Switcher Widget */}
-            <div ref={businessDropdownRef} className="relative">
+            <div ref={businessDropdownRef} className="relative min-w-0">
               {selectedBusiness ? (
                 <div>
                   <button
@@ -231,7 +231,7 @@ export default function BusinessHeader({
                       setShowNotifications(false);
                       setShowProfileMenu(false);
                     }}
-                    className="h-10 px-3 py-1 rounded-md bg-white hover:bg-gray-50 dark:bg-zinc-800/90 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700/80 transition-all cursor-pointer text-left shadow-2xs group flex flex-col justify-center min-w-[200px] max-w-[240px] sm:max-w-xs md:max-w-sm"
+                    className="h-10 px-3 py-1 rounded-md bg-white hover:bg-gray-50 dark:bg-zinc-800/90 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700/80 transition-all cursor-pointer text-left shadow-xs group flex flex-col justify-center min-w-0 sm:min-w-[200px] max-w-[180px] sm:max-w-xs md:max-w-sm"
                   >
                     {/* Row 1: Label + Category + Verification Badge */}
                     <div className="flex items-center justify-between gap-2 leading-none">
@@ -246,11 +246,11 @@ export default function BusinessHeader({
                         )}
                       </div>
                       {selectedBusiness.verification_status === 'approved' ? (
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
                           Verified
                         </span>
                       ) : (
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
                           Pending
                         </span>
                       )}
@@ -263,7 +263,7 @@ export default function BusinessHeader({
                       </span>
                       <ChevronDown
                         size={14}
-                        className={`text-gray-400 shrink-0 transition-transform duration-150 group-hover:text-gray-600 dark:group-hover:text-zinc-200 ${
+                        className={`text-gray-400 dark:text-zinc-500 shrink-0 transition-transform duration-150 group-hover:text-gray-600 dark:group-hover:text-zinc-200 ${
                           showBusinessDropdown ? 'rotate-180 text-[#003E83] dark:text-blue-400' : ''
                         }`}
                       />
@@ -272,15 +272,15 @@ export default function BusinessHeader({
 
                   {/* Business Switcher Dropdown */}
                   {showBusinessDropdown && (
-                    <div className="absolute left-0 top-full mt-1.5 w-72 sm:w-80 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-md shadow-xl py-1.5 z-50 animate-dropdown max-h-72 overflow-y-auto">
+                    <div className="absolute left-0 top-full mt-1.5 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-md shadow-xl py-1.5 z-50 animate-dropdown max-h-72 overflow-y-auto">
                       <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500 border-b border-gray-100 dark:border-zinc-800 mb-1 flex items-center justify-between">
                         <span>Switch Business Profile</span>
-                        <span className="text-[10px] font-semibold text-gray-400">
+                        <span className="text-[10px] font-semibold text-gray-400 dark:text-zinc-500">
                           {businesses.length} {businesses.length === 1 ? 'business' : 'businesses'}
                         </span>
                       </div>
                       {businesses.length === 0 ? (
-                        <div className="px-3 py-3 text-xs text-gray-400 text-center">No other businesses registered.</div>
+                        <div className="px-3 py-3 text-xs text-gray-400 dark:text-zinc-500 text-center">No other businesses registered.</div>
                       ) : (
                         businesses.map((biz) => (
                           <button
@@ -315,7 +315,7 @@ export default function BusinessHeader({
                 <button
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent('open-manage-business-modal'))}
-                  className="h-10 px-3 rounded-md border border-dashed border-gray-300 dark:border-zinc-700 text-xs font-semibold text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 cursor-pointer"
+                  className="h-10 px-3 rounded-md border border-dashed border-gray-300 dark:border-zinc-700 text-xs font-semibold text-[#003E83] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <span>+ Register Business Profile</span>
                 </button>
@@ -455,7 +455,7 @@ export default function BusinessHeader({
                 onClick={toggleProfileMenu}
                 className={`h-9 w-9 rounded-md bg-blue-100 dark:bg-zinc-800 text-[#003E83] dark:text-blue-400 border flex items-center justify-center font-bold text-xs overflow-hidden active:scale-95 transition-all duration-150 cursor-pointer ${
                   showProfileMenu
-                    ? 'border-[#003E83] ring-2 ring-blue-200 dark:ring-blue-900/50'
+                    ? 'border-[#003E83] dark:border-blue-500 ring-2 ring-blue-200 dark:ring-blue-900/50'
                     : 'border-gray-200 dark:border-zinc-700'
                 }`}
                 aria-label="User Profile"
@@ -496,27 +496,27 @@ export default function BusinessHeader({
                     <Link
                       to="/business/profile"
                       onClick={() => setShowProfileMenu(false)}
-                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
                     >
-                      <Store size={16} className="text-gray-400" />
+                      <Store size={16} className="text-gray-400 dark:text-zinc-500" />
                       <span>Manage Business Profile</span>
                     </Link>
 
                     <Link
                       to="/business/settings"
                       onClick={() => setShowProfileMenu(false)}
-                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
                     >
-                      <Settings size={16} className="text-gray-400" />
+                      <Settings size={16} className="text-gray-400 dark:text-zinc-500" />
                       <span>Settings & Account</span>
                     </Link>
 
                     <Link
                       to="/"
                       onClick={() => setShowProfileMenu(false)}
-                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-zinc-800 rounded-md transition-colors duration-150"
                     >
-                      <Globe size={16} className="text-blue-500" />
+                      <Globe size={16} className="text-blue-500 dark:text-blue-400" />
                       <span>Switch to Tourist App</span>
                     </Link>
 
@@ -526,7 +526,7 @@ export default function BusinessHeader({
                         setShowProfileMenu(false);
                         setShowLogoutAlert(true);
                       }}
-                      className="border-0 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors duration-150 w-full text-left cursor-pointer"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors duration-150 w-full text-left cursor-pointer"
                     >
                       <LogOut size={16} className="text-red-500 dark:text-red-400" />
                       <span>Log Out</span>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   CalendarCheck,
   Clock,
@@ -7,7 +7,6 @@ import {
   DollarSign,
   Star,
   ChevronRight,
-  ArrowUpRight,
   Plus,
   Calendar,
   Users,
@@ -15,16 +14,26 @@ import {
   Package,
   BarChart3,
   TrendingUp,
-  AlertCircle
+  TrendingDown,
+  MessageSquare,
+  Eye,
+  XCircle
 } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
 import { useAlert } from '../../context/AlertContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Badge from '../../components/common/Badge';
 import EmptyState from '../../components/common/EmptyState';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 import realtimeHub from '../../utils/realtimeHub';
-import { normalizeTrendItems, buildMonotoneSplinePath, getNearestChartIndex } from '../../utils/chartTrends';
+import {
+  normalizeTrendItems,
+  buildMonotoneSplinePath,
+  getNearestChartIndex,
+  getNiceYAxis,
+  formatCompactAxisLabel,
+} from '../../utils/chartTrends';
 
 function BookingStatusDonut({ stats }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
@@ -127,7 +136,7 @@ function BookingStatusDonut({ stats }) {
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="font-bold text-gray-900 dark:text-white">{seg.count}</span>
-              <span className="text-[11px] text-gray-400 w-8 text-right">{seg.pct}%</span>
+              <span className="text-[11px] text-gray-400 dark:text-zinc-500 w-8 text-right">{seg.pct}%</span>
             </div>
           </div>
         ))}
@@ -153,20 +162,22 @@ function DashboardPerformanceChart({ items = [] }) {
     { key: 'bookings', label: 'Bookings', color: '#2563eb', axis: 'left', format: (v) => `${Number(v).toLocaleString()} bookings` },
   ];
 
-  const width = 640;
-  const height = 220;
-  const left = 40;
+  const width = 760;
+  const height = 240;
+  const left = 36;
   const right = 48;
-  const top = 20;
+  const top = 16;
   const bottom = 36;
   const chartHeight = height - top - bottom;
   const chartWidth = width - left - right;
 
-  const maxCount = Math.max(1, ...items.map((it) => Math.max(Number(it.guests) || 0, Number(it.bookings) || 0)));
-  const countAxisMax = Math.max(4, Math.ceil(maxCount / 4) * 4);
+  const maxCount = Math.max(0, ...items.map((it) => Math.max(Number(it.guests) || 0, Number(it.bookings) || 0)));
+  const countAxis = getNiceYAxis(maxCount, false, 4);
+  const countAxisMax = Math.max(1, countAxis.max);
 
-  const maxRev = Math.max(1, ...items.map((it) => Number(it.revenue) || 0));
-  const revAxisMax = Math.max(4, Math.ceil(maxRev / 4) * 4);
+  const maxRev = Math.max(0, ...items.map((it) => Number(it.revenue) || 0));
+  const revAxis = getNiceYAxis(maxRev, true, 4);
+  const revAxisMax = Math.max(1, revAxis.max);
 
   const tickFractions = [0, 0.25, 0.5, 0.75, 1];
 
@@ -192,14 +203,16 @@ function DashboardPerformanceChart({ items = [] }) {
     return { ...s, pts, linePath, areaPath };
   });
 
-  const labels = items.map((item, idx) => ({
+  const rawLabels = items.map((item) => item.label || item.month || item.date || '');
+  const labels = rawLabels.map((fullLabel, idx) => ({
     x: getX(idx),
-    label: item.label || item.month || item.date || '',
+    fullLabel,
+    label: formatCompactAxisLabel(fullLabel, idx, rawLabels),
   }));
 
   return (
     <div className="space-y-3 select-none">
-      <div className="h-56 w-full relative">
+      <div className="h-60 sm:h-64 w-full relative">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="h-full w-full overflow-visible chart-reveal cursor-crosshair"
@@ -211,15 +224,17 @@ function DashboardPerformanceChart({ items = [] }) {
           <defs>
             {seriesList.map((s) => (
               <linearGradient key={s.key} id={`dash-mix-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={s.color} stopOpacity="0.28" />
-                <stop offset="95%" stopColor={s.color} stopOpacity="0.02" />
+                <stop offset="5%" stopColor={s.color} stopOpacity="0.18" />
+                <stop offset="95%" stopColor={s.color} stopOpacity="0.01" />
               </linearGradient>
             ))}
           </defs>
 
           {/* Horizontal Dashed Gridlines + Left (Count) & Right (Revenue $) Y-Axes */}
-          {tickFractions.map((frac) => {
+          {tickFractions.map((frac, tickIdx) => {
             const y = top + chartHeight - frac * chartHeight;
+            const countTick = countAxis.ticks[tickIdx] ?? Math.round(frac * countAxisMax);
+            const revTick = revAxis.ticks[tickIdx] ?? Math.round(frac * revAxisMax);
             return (
               <g key={frac}>
                 <line
@@ -230,17 +245,17 @@ function DashboardPerformanceChart({ items = [] }) {
                   className="stroke-gray-200 dark:stroke-zinc-800"
                   strokeDasharray="3 3"
                 />
-                <text x={left - 8} y={y + 3.5} textAnchor="end" className="fill-gray-400 dark:fill-zinc-500 text-[10px] font-mono">
-                  {Math.round(frac * countAxisMax)}
+                <text x={left - 8} y={y + 3.5} textAnchor="end" className="fill-gray-400 dark:fill-zinc-500 text-[11px] font-mono">
+                  {countTick}
                 </text>
-                <text x={width - right + 8} y={y + 3.5} textAnchor="start" className="fill-emerald-600/80 dark:fill-emerald-400/80 text-[10px] font-mono">
-                  ${Math.round(frac * revAxisMax)}
+                <text x={width - right + 8} y={y + 3.5} textAnchor="start" className="fill-emerald-600/80 dark:fill-emerald-400/80 text-[11px] font-mono">
+                  ${revTick.toLocaleString()}
                 </text>
               </g>
             );
           })}
 
-          {/* Smooth Area Fills & Curves for All 3 Series */}
+          {/* Smooth Area Fills, Curves & Data Points for All 3 Series */}
           {seriesPoints.map((s) => (
             <g key={s.key}>
               {s.areaPath && <path d={s.areaPath} fill={`url(#dash-mix-${s.key})`} className="chart-smooth-path" />}
@@ -255,37 +270,35 @@ function DashboardPerformanceChart({ items = [] }) {
                   className="chart-smooth-path"
                 />
               ) : s.pts.length === 1 && (
-                <circle cx={s.pts[0].x} cy={s.pts[0].y} r="5" fill="#ffffff" stroke={s.color} strokeWidth="2.5" />
+                <circle cx={s.pts[0].x} cy={s.pts[0].y} r="5" className="fill-white dark:fill-zinc-900" stroke={s.color} strokeWidth="2.5" />
               )}
+              {s.pts.map((pt, ptIdx) => (
+                <circle
+                  key={`${s.key}-dot-${ptIdx}`}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={hoveredIdx === ptIdx ? 4.5 : 2.75}
+                  className="fill-white dark:fill-zinc-900 transition-all duration-150"
+                  stroke={s.color}
+                  strokeWidth={hoveredIdx === ptIdx ? 2.25 : 1.75}
+                />
+              ))}
             </g>
           ))}
 
-          {/* Hover Crosshair, Active Points & X-Axis Labels */}
+          {/* Hover Crosshair & X-Axis Labels */}
           {labels.map((item, index) => {
             const isHovered = hoveredIdx === index;
             return (
               <g key={index}>
                 {isHovered && (
-                  <>
-                    <line x1={item.x} y1={top} x2={item.x} y2={top + chartHeight} stroke="#cbd5e1" strokeWidth="1" />
-                    {seriesPoints.map((s) => (
-                      <circle
-                        key={s.key}
-                        cx={s.pts[index].x}
-                        cy={s.pts[index].y}
-                        r="4.5"
-                        fill="#ffffff"
-                        stroke={s.color}
-                        strokeWidth="2.25"
-                      />
-                    ))}
-                  </>
+                  <line x1={item.x} y1={top} x2={item.x} y2={top + chartHeight} stroke="currentColor" className="text-gray-300 dark:text-zinc-700" strokeWidth="1" />
                 )}
                 <text
                   x={item.x}
                   y={height - 12}
                   textAnchor="middle"
-                  className={`text-[10px] transition-colors duration-150 ${isHovered ? 'fill-gray-900 dark:fill-white font-bold' : 'fill-gray-500 dark:fill-zinc-400 font-medium'}`}
+                  className={`text-[11px] transition-colors duration-150 ${isHovered ? 'fill-gray-900 dark:fill-white font-bold' : 'fill-gray-500 dark:fill-zinc-400 font-medium'}`}
                 >
                   {item.label}
                 </text>
@@ -296,11 +309,11 @@ function DashboardPerformanceChart({ items = [] }) {
 
         {hoveredIdx !== null && items[hoveredIdx] && (
           <div
-            className="absolute z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-md shadow-md text-xs space-y-1 min-w-[175px] transition-all duration-150 ease-out"
-            style={{ left: `${Math.min(68, Math.max(8, (hoveredIdx / Math.max(1, items.length - 1)) * 100))}%`, top: '6px' }}
+            className="absolute z-20 pointer-events-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-2.5 rounded-md shadow-md text-xs space-y-1 min-w-[160px] max-w-[calc(100%-1rem)] transition-all duration-150 ease-out"
+            style={{ left: `${Math.min(56, Math.max(4, (hoveredIdx / Math.max(1, items.length - 1)) * 100))}%`, top: '6px' }}
           >
             <div className="font-bold text-gray-900 dark:text-white border-b border-gray-100 dark:border-zinc-800 pb-1">
-              {labels[hoveredIdx].label}
+              {labels[hoveredIdx].fullLabel}
             </div>
             {seriesPoints.map((s) => (
               <div key={s.key} className="flex items-center justify-between gap-3">
@@ -336,6 +349,7 @@ function DashboardPerformanceChart({ items = [] }) {
 
 export default function BusinessDashboard() {
   const { selectedBusiness } = useOutletContext();
+  const navigate = useNavigate();
   const { showSuccess, showError, showConfirm } = useAlert();
 
   const [bookingStats, setBookingStats] = useState(null);
@@ -348,11 +362,12 @@ export default function BusinessDashboard() {
   const loadDashboardData = useCallback(async (isSilent = false) => {
     if (!isSilent) setIsLoading(true);
     try {
+      const bizParams = selectedBusiness?.id ? { business_id: selectedBusiness.id } : {};
       const [statsRes, bookingsRes, reportsRes] = await Promise.allSettled([
-        businessOwnerService.getBookingStatistics(),
-        businessOwnerService.getBookings({ per_page: 5 }),
+        businessOwnerService.getBookingStatistics(bizParams),
+        businessOwnerService.getBookings({ ...bizParams, per_page: 5 }),
         businessOwnerService.getReports({
-          business_id: selectedBusiness?.id,
+          ...bizParams,
           timeframe: 'all_time',
         }),
       ]);
@@ -476,19 +491,34 @@ export default function BusinessDashboard() {
     ];
   }, [reportsData, businessStats, bookingStats]);
 
+  const pipelineStats = useMemo(() => {
+    const summary = reportsData?.summary || {};
+    const confirmed = Number(bookingStats?.confirmed_bookings ?? bookingStats?.confirmed ?? summary.confirmed_bookings ?? 0);
+    const completed = Number(bookingStats?.completed_bookings ?? bookingStats?.completed ?? summary.completed_bookings ?? 0);
+    const pending = Number(bookingStats?.pending_bookings ?? bookingStats?.pending ?? summary.pending_bookings ?? 0);
+    const cancelled =
+      Number(bookingStats?.cancelled_bookings ?? bookingStats?.cancelled ?? summary.cancelled_bookings ?? 0) +
+      Number(summary.rejected_bookings ?? 0);
+    const total = Number(
+      bookingStats?.total_bookings ?? bookingStats?.total ?? summary.total_bookings ?? (confirmed + completed + pending + cancelled)
+    );
+    const totalRevenue = Number(bookingStats?.total_revenue ?? summary.total_revenue ?? businessStats?.total_revenue ?? 0);
+
+    return { confirmed, completed, pending, cancelled, total, totalRevenue };
+  }, [bookingStats, reportsData, businessStats]);
+
   const fulfillmentRate = useMemo(() => {
-    const confirmed = Number(bookingStats?.confirmed) || 0;
-    const completed = Number(bookingStats?.completed) || 0;
-    const total = Number(bookingStats?.total_bookings) || Number(bookingStats?.total) || (confirmed + completed) || 1;
-    return Math.min(100, Math.round(((confirmed + completed) / Math.max(1, total)) * 100));
-  }, [bookingStats]);
+    const { confirmed, completed, total } = pipelineStats;
+    const denom = Math.max(1, total || confirmed + completed);
+    return Math.min(100, Math.round(((confirmed + completed) / denom) * 100));
+  }, [pipelineStats]);
 
   // Primary Platform KPIs (matching tourism-admin DashboardStats)
   const statsCards = [
     {
       title: 'Total Bookings',
-      value: bookingStats?.total_bookings || bookingStats?.total || recentBookings.length,
-      subtext: `${bookingStats?.confirmed || 0} confirmed • ${bookingStats?.pending || 0} pending`,
+      value: pipelineStats.total || recentBookings.length,
+      subtext: `${pipelineStats.confirmed} confirmed • ${pipelineStats.pending} pending`,
       change: 'Active Queue',
       trend: 'up',
       icon: CalendarCheck,
@@ -497,17 +527,17 @@ export default function BusinessDashboard() {
     },
     {
       title: 'Pending Actions',
-      value: bookingStats?.pending || 0,
+      value: pipelineStats.pending,
       subtext: 'Requires confirmation or review',
-      change: bookingStats?.pending > 0 ? `${bookingStats.pending} pending` : 'All clear',
-      trend: bookingStats?.pending > 0 ? 'up' : 'down',
+      change: pipelineStats.pending > 0 ? `${pipelineStats.pending} pending` : 'All clear',
+      trend: pipelineStats.pending > 0 ? 'up' : 'down',
       icon: Clock,
       color: 'text-amber-600 dark:text-amber-400',
       bg: 'bg-amber-50 dark:bg-amber-950/40',
     },
     {
       title: 'Gross Revenue',
-      value: `$${Number(bookingStats?.total_revenue || businessStats?.total_revenue || 0).toLocaleString()}`,
+      value: `$${pipelineStats.totalRevenue.toLocaleString()}`,
       subtext: 'Across completed customer bookings',
       change: '+100%',
       trend: 'up',
@@ -517,9 +547,11 @@ export default function BusinessDashboard() {
     },
     {
       title: 'Customer Rating',
-      value: `${selectedBusiness?.rating ? Number(selectedBusiness.rating).toFixed(1) : '5.0'} / 5`,
-      subtext: 'Based on verified customer feedback',
-      change: '+0.1',
+      value: `${Number(reportsData?.ratings_breakdown?.average_rating ?? selectedBusiness?.rating ?? 0) > 0 ? Number(reportsData?.ratings_breakdown?.average_rating ?? selectedBusiness?.rating).toFixed(1) : '5.0'} / 5`,
+      subtext: reportsData?.ratings_breakdown?.total_reviews
+        ? `Based on ${reportsData.ratings_breakdown.total_reviews} verified reviews`
+        : 'Based on verified customer feedback',
+      change: reportsData?.ratings_breakdown?.total_reviews ? `${reportsData.ratings_breakdown.total_reviews} reviews` : 'Rated',
       trend: 'up',
       icon: Star,
       color: 'text-yellow-500 dark:text-yellow-400',
@@ -543,17 +575,17 @@ export default function BusinessDashboard() {
       <div className="mb-6 md:mb-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
                 Business Dashboard
               </h1>
               {isVerified ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Verified Business
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                   {selectedBusiness?.verification_status || 'Pending Verification'}
                 </span>
@@ -616,7 +648,7 @@ export default function BusinessDashboard() {
                     stat.trend === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  <TrendingUp className="w-3.5 h-3.5" />
+                  {stat.trend === 'down' ? <TrendingDown className="w-3.5 h-3.5" /> : <TrendingUp className="w-3.5 h-3.5" />}
                   <span>{stat.change}</span>
                 </div>
               </div>
@@ -647,14 +679,14 @@ export default function BusinessDashboard() {
             </div>
           </div>
 
-          <div className="pt-3 mt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-xs text-gray-500 dark:text-zinc-400">
+          <div className="pt-3 mt-2 border-t border-gray-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-zinc-400">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Real-time updated verified booking records</span>
             </span>
             <Link
               to="/business/reports"
-              className="text-[#003E83] dark:text-blue-400 font-semibold hover:underline flex items-center gap-1"
+              className="text-[#003E83] dark:text-blue-400 font-semibold hover:underline flex items-center gap-1 shrink-0"
             >
               <span>Detailed Financial Statements</span>
               <ChevronRight size={13} />
@@ -665,25 +697,25 @@ export default function BusinessDashboard() {
         {/* Right (1 col): Reservation Status & Fulfillment Health */}
         <div className="bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-3.5 border-b border-gray-100 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <BarChart3 size={16} className="text-[#003E83] dark:text-blue-400" />
-                <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
+            <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-gray-100 dark:border-zinc-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <BarChart3 size={16} className="text-[#003E83] dark:text-blue-400 shrink-0" />
+                <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
                   Booking Pipeline Health
                 </h3>
               </div>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/60 shrink-0">
                 {fulfillmentRate}% Success
               </span>
             </div>
 
             <div className="py-4">
-              <BookingStatusDonut stats={bookingStats} />
+              <BookingStatusDonut stats={pipelineStats} />
             </div>
           </div>
 
           {/* Action Needed Card if there are pending bookings */}
-          {bookingStats?.pending > 0 ? (
+          {pipelineStats.pending > 0 ? (
             <Link
               to="/business/bookings"
               className="mt-3 p-3 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/40 transition group"
@@ -691,7 +723,7 @@ export default function BusinessDashboard() {
               <div className="flex items-center gap-2">
                 <Clock size={15} className="text-amber-600 dark:text-amber-400 shrink-0 animate-pulse" />
                 <span>
-                  <strong>{bookingStats.pending} pending</strong> awaiting confirmation
+                  <strong>{pipelineStats.pending} pending</strong> awaiting confirmation
                 </span>
               </div>
               <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -710,8 +742,8 @@ export default function BusinessDashboard() {
         {/* Recent Customer Bookings Table */}
         <div className="lg:col-span-2 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-3.5 border-b border-gray-100 dark:border-zinc-800 mb-3">
-              <div>
+            <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-gray-100 dark:border-zinc-800 mb-3">
+              <div className="min-w-0">
                 <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
                   Recent Customer Bookings
                 </h3>
@@ -721,7 +753,7 @@ export default function BusinessDashboard() {
               </div>
               <Link
                 to="/business/bookings"
-                className="text-xs font-semibold text-[#003E83] dark:text-blue-400 hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-[#003E83] dark:text-blue-400 hover:underline flex items-center gap-1 shrink-0"
               >
                 <span>View All Bookings</span>
                 <ChevronRight size={14} />
@@ -733,19 +765,17 @@ export default function BusinessDashboard() {
                 <LoadingSpinner text="Loading bookings queue..." />
               </div>
             ) : recentBookings.length === 0 ? (
-              <div className="py-8">
-                <EmptyState
-                  icon={CalendarCheck}
-                  title="No bookings received yet"
-                  description="When travelers book your experiences or reserve with your business, they will appear here in real time."
-                />
-              </div>
+              <EmptyState
+                icon={CalendarCheck}
+                title="No bookings received yet"
+                description="When travelers book your experiences or reserve with your business, they will appear here in real time."
+              />
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-zinc-800">
                 {recentBookings.map((b) => (
                   <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="text-[11px] font-mono font-bold text-gray-500 dark:text-zinc-400">
                           #{b.booking_reference || b.id}
                         </span>
@@ -759,13 +789,13 @@ export default function BusinessDashboard() {
                       <div className="text-xs font-medium text-gray-900 dark:text-white truncate">
                         {b.service?.name || b.place?.name || b.business?.name || 'Tourism Service Offering'}
                       </div>
-                      <div className="text-[11px] text-gray-500 dark:text-zinc-400 mt-0.5 flex items-center gap-3">
+                      <div className="text-[11px] text-gray-500 dark:text-zinc-400 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="flex items-center gap-1">
-                          <Calendar size={12} className="text-gray-400 shrink-0" />
+                          <Calendar size={12} className="text-gray-400 dark:text-zinc-500 shrink-0" />
                           <span>{b.booking_date}</span>
                         </span>
                         <span className="flex items-center gap-1">
-                          <Users size={12} className="text-gray-400 shrink-0" />
+                          <Users size={12} className="text-gray-400 dark:text-zinc-500 shrink-0" />
                           <span>{b.guests_count || 1} guest(s)</span>
                         </span>
                         {b.total_amount && (
@@ -777,31 +807,37 @@ export default function BusinessDashboard() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      {b.status === 'pending' ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleConfirmBooking(b.id)}
-                            className="px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer"
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRejectBooking(b.id)}
-                            className="px-2.5 py-1.5 rounded-md border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold transition cursor-pointer"
-                          >
-                            Decline
-                          </button>
-                        </>
-                      ) : (
-                        <Link
-                          to="/business/bookings"
-                          className="px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 text-xs font-semibold transition"
-                        >
-                          Details
-                        </Link>
-                      )}
+                      <TableActionGroup
+                        actions={[
+                          {
+                            key: 'view',
+                            label: 'View Booking Details',
+                            icon: Eye,
+                            tone: 'purple',
+                            onClick: () => navigate('/business/bookings'),
+                          },
+                          ...(b.status === 'pending'
+                            ? [
+                                {
+                                  key: 'confirm',
+                                  label: 'Confirm Booking',
+                                  icon: CheckCircle2,
+                                  tone: 'blue',
+                                  menuTone: 'success',
+                                  onClick: () => handleConfirmBooking(b.id),
+                                },
+                                {
+                                  key: 'reject',
+                                  label: 'Decline Booking',
+                                  icon: XCircle,
+                                  tone: 'danger',
+                                  menuTone: 'danger',
+                                  onClick: () => handleRejectBooking(b.id),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </div>
                   </div>
                 ))}
@@ -810,64 +846,114 @@ export default function BusinessDashboard() {
           </div>
         </div>
 
-        {/* Customer Feedback & Performance Summary */}
+        {/* Customer Feedback & Ratings Summary */}
         <div className="bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div>
-            <div className="flex items-center justify-between pb-3.5 border-b border-gray-100 dark:border-zinc-800 mb-3">
-              <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                Customer Feedback
-              </h3>
+            <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-gray-100 dark:border-zinc-800 mb-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <MessageSquare size={16} className="text-[#003E83] dark:text-blue-400 shrink-0" />
+                  <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                    Customer Feedback
+                  </h3>
+                </div>
+                <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 truncate">
+                  Recent guest ratings and review comments
+                </p>
+              </div>
               <Link
                 to="/business/reviews"
-                className="text-xs font-semibold text-[#003E83] dark:text-blue-400 hover:underline"
+                className="text-xs font-semibold text-[#003E83] dark:text-blue-400 hover:underline flex items-center gap-1 shrink-0"
               >
-                All Reviews
+                <span>All Reviews</span>
+                <ChevronRight size={14} />
               </Link>
             </div>
 
-            {recentReviews.length === 0 ? (
-              <div className="p-6 text-center rounded-md border border-dashed border-gray-200 dark:border-zinc-800 text-xs text-gray-400 dark:text-zinc-500">
-                No customer reviews recorded yet.
+            {isLoading ? (
+              <div className="py-12">
+                <LoadingSpinner text="Loading customer reviews..." />
+              </div>
+            ) : recentReviews.length === 0 ? (
+              <div className="py-8 px-4 text-center flex flex-col items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-500 dark:text-amber-400 flex items-center justify-center mb-2.5">
+                  <Star size={18} />
+                </div>
+                <p className="text-xs font-semibold text-gray-800 dark:text-zinc-200">
+                  No customer reviews recorded yet
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1 max-w-[220px]">
+                  Verified ratings and feedback from travelers will appear here.
+                </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {recentReviews.map((r) => (
-                  <div
-                    key={r.id}
-                    className="p-3 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/60 text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-gray-800 dark:text-zinc-200">
-                        {r.user?.name || 'Customer'}
-                      </span>
-                      <div className="flex items-center gap-1 text-amber-500 font-bold">
-                        <Star size={12} className="fill-amber-400" />
-                        <span>{r.rating || 5}</span>
+              <div className="space-y-2.5">
+                {recentReviews.map((r) => {
+                  const reviewerName = r.user?.name || r.user_name || 'Customer';
+                  const hasReply = Boolean(r.owner_reply || r.reply || r.replies?.length);
+                  return (
+                    <div
+                      key={r.id}
+                      className="p-3 rounded-md bg-gray-50/80 dark:bg-zinc-800/60 border border-gray-200/80 dark:border-zinc-700/60 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 flex items-center justify-center font-bold text-[11px] uppercase shrink-0">
+                            {reviewerName.charAt(0)}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-semibold text-gray-900 dark:text-white block truncate">
+                              {reviewerName}
+                            </span>
+                            {(r.date || r.created_at) && (
+                              <span className="text-[10px] text-gray-400 dark:text-zinc-500 block">
+                                {r.date || new Date(r.created_at).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 font-bold text-[11px] shrink-0">
+                          <Star size={11} className="fill-amber-400 text-amber-400" />
+                          <span>{Number(r.rating || 5).toFixed(1)}</span>
+                        </span>
                       </div>
+                      {r.comment && (
+                        <p className="text-gray-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">
+                          {r.comment}
+                        </p>
+                      )}
+                      {hasReply && (
+                        <div className="flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5">
+                          <CheckCircle2 size={11} />
+                          <span>Replied</span>
+                        </div>
+                      )}
                     </div>
-                    <p className="text-gray-600 dark:text-zinc-300 line-clamp-2">
-                      {r.comment}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Quick Action Box */}
-          <div className="p-3.5 rounded-md bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 text-xs space-y-1.5">
-            <span className="font-bold text-[#003E83] dark:text-blue-300 block">
-              Financial Statements
+          {/* Feedback Footer */}
+          <div className="pt-3 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-gray-500 dark:text-zinc-400">
+              <Star size={13} className="fill-amber-400 text-amber-400 shrink-0" />
+              <span>
+                <strong className="text-gray-800 dark:text-zinc-200">
+                  {Number(reportsData?.ratings_breakdown?.average_rating ?? selectedBusiness?.rating ?? 0) > 0
+                    ? Number(reportsData?.ratings_breakdown?.average_rating ?? selectedBusiness?.rating).toFixed(1)
+                    : '5.0'} / 5
+                </strong>{' '}
+                avg ({reportsData?.ratings_breakdown?.total_reviews ?? recentReviews.length} reviews)
+              </span>
             </span>
-            <p className="text-gray-600 dark:text-zinc-400 text-[11px] leading-relaxed">
-              Generate monthly revenue statements and download booking activity in CSV spreadsheet format.
-            </p>
             <Link
-              to="/business/reports"
-              className="font-semibold text-[#003E83] dark:text-blue-400 hover:underline inline-flex items-center gap-1 text-xs pt-1"
+              to="/business/reviews"
+              className="text-[#003E83] dark:text-blue-400 font-semibold hover:underline flex items-center gap-1 shrink-0"
             >
-              <span>Open Reports & Export</span>
-              <ArrowUpRight size={13} />
+              <span>Manage Replies</span>
+              <ChevronRight size={13} />
             </Link>
           </div>
         </div>

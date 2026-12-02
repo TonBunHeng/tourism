@@ -17,7 +17,8 @@ import {
   Phone, 
   Mail,
   Search,
-  RefreshCw
+  RefreshCw,
+  ChevronDown
 } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
 import { useAlert } from '../../context/AlertContext';
@@ -25,6 +26,7 @@ import LoadingSpinner, { CircularSpinner } from '../../components/common/Loading
 import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
 import ModalPortal from '../../components/common/ModalPortal';
+import TableActionGroup from '../../components/common/TableActionGroup';
 import { setPageTitle } from '../../utils/PagesTitle';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
 
@@ -274,7 +276,7 @@ export default function Staff() {
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-medium shadow-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs sm:text-sm font-medium shadow-xs transition-colors cursor-pointer"
             >
               <UserPlus size={15} />
               <span>Add Staff Member</span>
@@ -319,19 +321,20 @@ export default function Staff() {
       <div className="bg-white dark:bg-zinc-900 p-3 sm:p-4 rounded-md border border-gray-200 dark:border-zinc-800 shadow-xs mb-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search staff by name, email, or role..."
-              className="w-full pl-9 pr-8 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+              className="w-full pl-9 pr-8 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer"
+                aria-label="Clear search"
               >
                 <X size={14} />
               </button>
@@ -339,23 +342,26 @@ export default function Staff() {
           </div>
 
           <div className="flex items-center gap-2">
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
-            >
-              <option value="">All Operational Roles</option>
-              {ROLE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="appearance-none pl-3 pr-8 py-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs sm:text-sm text-gray-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer transition"
+              >
+                <option value="">All Operational Roles</option>
+                {ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
+            </div>
             {roleFilter && (
               <button
                 type="button"
                 onClick={() => setRoleFilter('')}
-                className="p-1.5 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                 title="Clear role filter"
               >
                 <X size={14} />
@@ -371,40 +377,48 @@ export default function Staff() {
           <LoadingSpinner text="Retrieving operational staff roster..." />
         </div>
       ) : filteredStaff.length === 0 ? (
-        <div className="py-12 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800">
-          <EmptyState
-            icon={Users}
-            title={searchTerm || roleFilter ? "No staff members match current filter" : "No staff members recorded"}
-            description={
-              searchTerm || roleFilter 
-                ? "Try clearing search keywords or resetting role filters." 
-                : "You have not added any operational staff to this business roster yet."
-            }
-            action={
-              !searchTerm && !roleFilter ? (
-                <button
-                  type="button"
-                  onClick={handleOpenAdd}
-                  className="px-3.5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-medium shadow-xs transition-colors cursor-pointer"
-                >
-                  Add First Staff Member
-                </button>
-              ) : null
-            }
-          />
-        </div>
+        <EmptyState
+          icon={Users}
+          title={searchTerm || roleFilter ? "No staff members match current filter" : "No staff members recorded"}
+          description={
+            searchTerm || roleFilter 
+              ? "Try clearing search keywords or resetting role filters." 
+              : "You have not added any operational staff to this business roster yet."
+          }
+          action={
+            !searchTerm && !roleFilter ? (
+              <button
+                type="button"
+                onClick={handleOpenAdd}
+                className="px-3.5 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium shadow-xs transition-colors cursor-pointer"
+              >
+                Add First Staff Member
+              </button>
+            ) : null
+          }
+        />
       ) : (
-        <div className="rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-gray-900 dark:text-white tracking-tight">
+              Staff Roster
+            </h2>
+            <span className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
+              {filteredStaff.length} member{filteredStaff.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+
+          <div className="rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-gray-50/80 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 font-semibold border-b border-gray-200 dark:border-zinc-800 uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3 px-4 sm:px-6">Employee Name</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4">Permissions</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
+                  <th className="py-3 px-4 sm:px-6 whitespace-nowrap">Employee Name</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Role</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Contact</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Permissions</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
+                  <th className="py-3 px-4 sm:px-6 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-300">
@@ -449,7 +463,7 @@ export default function Staff() {
                             staff.permissions.map((perm) => (
                               <span
                                 key={perm}
-                                className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-blue-50 dark:bg-blue-950/40 text-[#002D62] dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/40"
+                                className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-blue-50 dark:bg-blue-950/40 text-[#003E83] dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/40"
                               >
                                 {perm.replace(/_/g, ' ')}
                               </span>
@@ -462,25 +476,26 @@ export default function Staff() {
                       <td className="py-3.5 px-4 text-center">
                         <Badge variant="success" size="xs">Active</Badge>
                       </td>
-                      <td className="py-3.5 px-4 sm:px-6 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(staff)}
-                            className="p-1.5 rounded-md border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs"
-                            title="Edit Role & Permissions"
-                          >
-                            <Edit3 size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteStaff(staff.id, staffName)}
-                            className="p-1.5 rounded-md border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-zinc-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 hover:text-rose-700 transition-colors cursor-pointer shadow-2xs"
-                            title="Remove Staff"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                      <td className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
+                        <TableActionGroup
+                          actions={[
+                            {
+                              key: 'edit',
+                              label: 'Edit Role & Permissions',
+                              icon: Edit3,
+                              tone: 'blue',
+                              onClick: () => handleOpenEdit(staff),
+                            },
+                            {
+                              key: 'delete',
+                              label: 'Remove Staff',
+                              icon: Trash2,
+                              tone: 'danger',
+                              menuTone: 'danger',
+                              onClick: () => handleDeleteStaff(staff.id, staffName),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -488,21 +503,36 @@ export default function Staff() {
               </tbody>
             </table>
           </div>
+          </div>
         </div>
       )}
 
       {/* Add / Edit Staff Modal */}
       {isModalOpen && (
         <ModalPortal onClose={() => setIsModalOpen(false)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
-            <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-alert-popup">
-              <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-zinc-800">
-                <div className="flex items-center gap-2">
-                  <Users size={16} className="text-[#002D62] dark:text-blue-400" />
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+          <div
+            onClick={() => setIsModalOpen(false)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-alert-popup"
+            >
+              <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-200 dark:border-zinc-800">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Users size={16} className="text-[#003E83] dark:text-blue-400 shrink-0" />
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
                     {editingStaff ? 'Edit Staff Member' : 'Add New Staff Member'}
                   </h3>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                  aria-label="Close staff modal"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
               <form onSubmit={handleSubmit} className="p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
@@ -516,7 +546,7 @@ export default function Staff() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Sokha Chan"
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
 
@@ -532,7 +562,7 @@ export default function Staff() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="staff@example.com"
-                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62] disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                   <div>
@@ -544,7 +574,7 @@ export default function Staff() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+855 12 345 678"
-                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
                 </div>
@@ -553,17 +583,20 @@ export default function Staff() {
                   <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
                     Operational Business Role
                   </label>
-                  <select
-                    value={businessRole}
-                    onChange={(e) => setBusinessRole(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#002D62]"
-                  >
-                    {ROLE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={businessRole}
+                      onChange={(e) => setBusinessRole(e.target.value)}
+                      className="appearance-none w-full pl-3 pr-8 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer transition"
+                    >
+                      {ROLE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
+                  </div>
                 </div>
 
                 <div>
@@ -577,7 +610,7 @@ export default function Staff() {
                           type="checkbox"
                           checked={selectedPermissions.includes(perm.key)}
                           onChange={() => handleTogglePermission(perm.key)}
-                          className="rounded text-[#002D62] focus:ring-[#002D62]"
+                          className="rounded-md text-[#003E83] focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer"
                         />
                         <span className="text-gray-800 dark:text-zinc-200 text-xs">{perm.label}</span>
                       </label>
@@ -589,14 +622,14 @@ export default function Staff() {
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 transition cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-4 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-medium transition shadow-xs disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-1.5 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium transition shadow-xs disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting ? 'Saving...' : editingStaff ? 'Update Member' : 'Add Staff Member'}
                   </button>

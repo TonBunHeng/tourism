@@ -11,7 +11,8 @@ import {
   CalendarCheck,
   Heart,
   Compass,
-  Award
+  Award,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAlert } from '../../context/AlertContext';
@@ -183,6 +184,9 @@ export default function Profile() {
     }
   };
 
+  const profileFieldClass =
+    'w-full px-4 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#002D62] dark:focus:ring-blue-500 transition';
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Title */}
@@ -296,7 +300,7 @@ export default function Profile() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
         {/* Card 1: Profile Details & Preferences */}
         <div className="flex flex-col justify-between rounded-md bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-md transition-all overflow-hidden">
-          <form onSubmit={handleProfileSubmit} className="flex flex-col h-full justify-between">
+          <form onSubmit={handleProfileSubmit} className="flex flex-col flex-1 justify-between">
             <div>
               {/* Card Header */}
               <div className="p-6 pb-4 border-b border-slate-100 dark:border-zinc-800">
@@ -323,7 +327,8 @@ export default function Profile() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    placeholder="Enter your full name"
+                    className={profileFieldClass}
                   />
                 </div>
 
@@ -332,11 +337,11 @@ export default function Profile() {
                     Phone Number
                   </label>
                   <input
-                    type="text"
+                    type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+855 12 345 678"
-                    className="w-full px-4 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={profileFieldClass}
                   />
                 </div>
 
@@ -344,36 +349,48 @@ export default function Profile() {
                   <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
                     Current Location / Province
                   </label>
-                  <select
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  >
-                    <option value="Siem Reap">Siem Reap</option>
-                    <option value="Phnom Penh">Phnom Penh</option>
-                    <option value="Battambang">Battambang</option>
-                    <option value="Kampot">Kampot</option>
-                    <option value="Kep">Kep</option>
-                    <option value="Preah Sihanouk">Preah Sihanouk (Kompong Som)</option>
-                    <option value="Koh Kong">Koh Kong</option>
-                    <option value="Mondulkiri">Mondulkiri</option>
-                    <option value="Ratanakiri">Ratanakiri</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className={`${profileFieldClass} appearance-none pr-10 cursor-pointer`}
+                    >
+                      <option value="Siem Reap">Siem Reap</option>
+                      <option value="Phnom Penh">Phnom Penh</option>
+                      <option value="Battambang">Battambang</option>
+                      <option value="Kampot">Kampot</option>
+                      <option value="Kep">Kep</option>
+                      <option value="Preah Sihanouk">Preah Sihanouk (Kompong Som)</option>
+                      <option value="Koh Kong">Koh Kong</option>
+                      <option value="Mondulkiri">Mondulkiri</option>
+                      <option value="Ratanakiri">Ratanakiri</option>
+                    </select>
+                    <ChevronDown
+                      size={15}
+                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500"
+                    />
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
                     Preferred Language
                   </label>
-                  <select
-                    defaultValue="en"
-                    className="w-full px-4 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#002D62]"
-                  >
-                    <option value="en">English (Official)</option>
-                    <option value="km">ខ្មែរ (Khmer)</option>
-                    <option value="fr">Français (French)</option>
-                    <option value="zh">中文 (Chinese)</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      defaultValue="en"
+                      className={`${profileFieldClass} appearance-none pr-10 cursor-pointer`}
+                    >
+                      <option value="en">English (Official)</option>
+                      <option value="km">ខ្មែរ (Khmer)</option>
+                      <option value="fr">Français (French)</option>
+                      <option value="zh">中文 (Chinese)</option>
+                    </select>
+                    <ChevronDown
+                      size={15}
+                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -385,7 +402,7 @@ export default function Profile() {
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder="e.g. Passionate explorer fascinated by ancient Khmer temples..."
-                    className="w-full px-4 py-2.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#002D62]"
+                    className={`${profileFieldClass} resize-none leading-relaxed`}
                   />
                 </div>
               </div>

@@ -11,7 +11,9 @@ import {
   ShieldCheck,
   TrendingUp,
   Percent,
-  RefreshCw
+  RefreshCw,
+  ChevronDown,
+  X
 } from 'lucide-react';
 import businessOwnerService from '../../services/businessOwnerService';
 import { useAlert } from '../../context/AlertContext';
@@ -197,7 +199,7 @@ export default function Payouts() {
               type="button"
               onClick={handleOpenRequest}
               disabled={availableBalance <= 0}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs sm:text-sm font-medium shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs sm:text-sm font-medium shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
             >
               <ArrowUpRight size={15} />
               <span>Request Payout</span>
@@ -254,36 +256,34 @@ export default function Payouts() {
             <LoadingSpinner text="Retrieving payout history..." />
           </div>
         ) : payoutsList.length === 0 ? (
-          <div className="py-12 bg-white dark:bg-zinc-900 rounded-md border border-gray-200 dark:border-zinc-800">
-            <EmptyState
-              icon={DollarSign}
-              title="No payout transactions yet"
-              description="When you request net earnings withdrawals, they will appear here with settlement references."
-              action={
-                <button
-                  type="button"
-                  onClick={handleOpenRequest}
-                  disabled={availableBalance <= 0}
-                  className="px-3.5 py-2 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-medium shadow-xs disabled:opacity-50 cursor-pointer"
-                >
-                  Request First Payout
-                </button>
-              }
-            />
-          </div>
+          <EmptyState
+            icon={DollarSign}
+            title="No payout transactions yet"
+            description="When you request net earnings withdrawals, they will appear here with settlement references."
+            action={
+              <button
+                type="button"
+                onClick={handleOpenRequest}
+                disabled={availableBalance <= 0}
+                className="px-3.5 py-2 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Request First Payout
+              </button>
+            }
+          />
         ) : (
           <div className="rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-50/80 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 font-semibold border-b border-gray-200 dark:border-zinc-800 uppercase tracking-wider text-[11px]">
                   <tr>
-                    <th className="py-3 px-4 sm:px-6">Reference</th>
-                    <th className="py-3 px-4">Amount</th>
-                    <th className="py-3 px-4">Destination Method</th>
-                    <th className="py-3 px-4">Account Details</th>
-                    <th className="py-3 px-4">Date Requested</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 sm:px-6 text-right">Settlement Trace</th>
+                    <th className="py-3 px-4 sm:px-6 whitespace-nowrap">Reference</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Amount</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Destination Method</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Account Details</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Date Requested</th>
+                    <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
+                    <th className="py-3 px-4 sm:px-6 text-right whitespace-nowrap">Settlement Trace</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-zinc-800 text-gray-700 dark:text-zinc-300">
@@ -329,21 +329,35 @@ export default function Payouts() {
       {/* Request Payout Modal */}
       {isModalOpen && (
         <ModalPortal onClose={() => setIsModalOpen(false)}>
-          <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop">
-            <div className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-alert-popup">
-              <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-zinc-800">
-                <div className="flex items-center gap-2">
-                  <ArrowUpRight size={16} className="text-[#002D62] dark:text-blue-400" />
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+          <div
+            onClick={() => setIsModalOpen(false)}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-alert-backdrop"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-md bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-alert-popup"
+            >
+              <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-200 dark:border-zinc-800">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ArrowUpRight size={16} className="text-[#003E83] dark:text-blue-400 shrink-0" />
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
                     Request Net Earnings Payout
                   </h3>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="p-1.5 rounded-md text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
+                  aria-label="Close payout modal"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
               <form onSubmit={handleSubmitPayout} className="p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 rounded-md flex items-center justify-between">
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 rounded-md flex items-center justify-between gap-2">
                   <span className="text-emerald-800 dark:text-emerald-300 font-medium">Available Withdrawable Balance:</span>
-                  <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm shrink-0">
                     ${availableBalance.toFixed(2)} USD
                   </span>
                 </div>
@@ -361,7 +375,7 @@ export default function Payouts() {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="e.g. 250.00"
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm font-mono text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                   />
                 </div>
 
@@ -369,15 +383,18 @@ export default function Payouts() {
                   <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
                     Payout Method
                   </label>
-                  <select
-                    value={payoutMethod}
-                    onChange={(e) => setPayoutMethod(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#002D62]"
-                  >
-                    <option value="bakong">Bakong Wallet / KHQR Account</option>
-                    <option value="aba_account">ABA Bank Account</option>
-                    <option value="bank_transfer">ACLEDA / Local Commercial Bank</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={payoutMethod}
+                      onChange={(e) => setPayoutMethod(e.target.value)}
+                      className="appearance-none w-full pl-3 pr-8 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 cursor-pointer transition"
+                    >
+                      <option value="bakong">Bakong Wallet / KHQR Account</option>
+                      <option value="aba_account">ABA Bank Account</option>
+                      <option value="bank_transfer">ACLEDA / Local Commercial Bank</option>
+                    </select>
+                    <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -391,7 +408,7 @@ export default function Payouts() {
                       value={accountName}
                       onChange={(e) => setAccountName(e.target.value)}
                       placeholder="Full Name on Account"
-                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
                   <div>
@@ -404,7 +421,7 @@ export default function Payouts() {
                       value={accountNumber}
                       onChange={(e) => setAccountNumber(e.target.value)}
                       placeholder={payoutMethod === 'bakong' ? 'e.g. phone or user@devb' : 'e.g. 001 234 567'}
-                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+                      className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm font-mono text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition"
                     />
                   </div>
                 </div>
@@ -418,7 +435,7 @@ export default function Payouts() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Optional bank transfer instructions or memo..."
-                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#002D62]"
+                    className="w-full px-3 py-1.5 rounded-md bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-[#003E83] dark:focus:ring-blue-500 transition resize-none leading-relaxed"
                   />
                 </div>
 
@@ -426,14 +443,14 @@ export default function Payouts() {
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-md text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 transition cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-4 py-1.5 rounded-md bg-[#002D62] hover:bg-[#001f44] text-white text-xs font-medium transition shadow-xs disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-1.5 rounded-md bg-[#003E83] hover:bg-[#002e62] text-white text-xs font-medium transition shadow-xs disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting ? 'Submitting...' : 'Submit Payout Request'}
                   </button>
