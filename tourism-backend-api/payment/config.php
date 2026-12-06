@@ -136,6 +136,10 @@ class PaymentConfig
         $this->config = [
             'environment'    => $environment,
             'is_production'  => $isProduction,
+            // Sandbox-only demo mode: lets the authenticated owner settle a payment without a real
+            // ABA confirmation. Off unless PAYMENT_ALLOW_SIMULATION=true, and never in production.
+            'allow_simulation' => !$isProduction
+                && filter_var($this->env('PAYMENT_ALLOW_SIMULATION', 'false'), FILTER_VALIDATE_BOOLEAN),
             'merchant_id'    => $this->env('ABA_PAYWAY_MERCHANT_ID', 'ec000002') ?: 'ec000002',
             'api_key'        => $this->env('ABA_PAYWAY_API_KEY', '') ?: '',
             'merchant_name'  => $this->env('ABA_PAYWAY_MERCHANT_NAME', 'AngkorVerses Official') ?: 'AngkorVerses Official',
@@ -174,6 +178,11 @@ class PaymentConfig
     public function isProduction(): bool
     {
         return (bool) $this->config['is_production'];
+    }
+
+    public function allowsSimulation(): bool
+    {
+        return (bool) ($this->config['allow_simulation'] ?? false);
     }
 
     public function getEnvironment(): string

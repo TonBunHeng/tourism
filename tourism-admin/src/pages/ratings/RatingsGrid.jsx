@@ -1,4 +1,4 @@
-import { ThumbsUp, ThumbsDown, Eye, Clock, Calendar, MapPin, User, Trash2 } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, Eye, Clock, Calendar, MapPin, User, Trash2, Check } from 'lucide-react';
 import { getStatusColor, renderStars } from '../../utils/StatusUtils';
 import { useLanguage } from '../../i18n';
 

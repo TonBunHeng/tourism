@@ -270,13 +270,6 @@ const Reports = {
   // Filters Toolbar
   filterAnalytics: "Filter Analytics",
   recordsCount: "({count} records)",
-  datasetAll: "All Datasets (Global)",
-  datasetPlaces: "Places & Attractions",
-  datasetEvents: "Events & Festivals",
-  datasetUsers: "Users & Accounts",
-  datasetReviews: "Ratings & Reviews",
-  datasetCategories: "Categories",
-
   statusAllOptions: "All Statuses",
   statusActivePublished: "Active / Published",
   statusPendingUpcoming: "Pending / Upcoming",

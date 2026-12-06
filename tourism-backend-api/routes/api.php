@@ -109,38 +109,43 @@ Route::prefix('payments')->group(function () {
         return response()->json($response, 200);
     });
 
-    Route::post('/create', function (\Illuminate\Http\Request $request) {
-        require_once base_path('payment/PaymentController.php');
-        $controller = new \Payment\PaymentController();
-        $userId = $request->user()?->id;
-        $response = $controller->create($request->all(), $userId);
-        return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
+    // Payment actions require an authenticated owner (ownership is enforced in the controller).
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/create', function (\Illuminate\Http\Request $request) {
+            require_once base_path('payment/PaymentController.php');
+            $controller = new \Payment\PaymentController();
+            $userId = $request->user()?->id;
+            $response = $controller->create($request->all(), $userId);
+            return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
+        });
+
+        Route::get('/{id}', function (\Illuminate\Http\Request $request, $id) {
+            require_once base_path('payment/PaymentController.php');
+            $controller = new \Payment\PaymentController();
+            $userId = $request->user()?->id;
+            $response = $controller->show($id, $userId);
+            return response()->json($response, ($response['success'] ?? false) ? 200 : 404);
+        })->where('id', '[0-9]+');
+
+        Route::get('/{id}/status', function (\Illuminate\Http\Request $request, $id) {
+            require_once base_path('payment/PaymentController.php');
+            $controller = new \Payment\PaymentController();
+            $userId = $request->user()?->id;
+            $response = $controller->status($id, $userId);
+            return response()->json($response, ($response['success'] ?? false) ? 200 : 400);
+        })->where('id', '[0-9]+');
+
+        Route::post('/{id}/retry', function (\Illuminate\Http\Request $request, $id) {
+            require_once base_path('payment/PaymentController.php');
+            $controller = new \Payment\PaymentController();
+            $userId = $request->user()?->id;
+            $response = $controller->retry($id, $request->all(), $userId);
+            return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
+        })->where('id', '[0-9]+');
     });
 
-    Route::get('/{id}', function (\Illuminate\Http\Request $request, $id) {
-        require_once base_path('payment/PaymentController.php');
-        $controller = new \Payment\PaymentController();
-        $userId = $request->user()?->id;
-        $response = $controller->show($id, $userId);
-        return response()->json($response, ($response['success'] ?? false) ? 200 : 404);
-    })->where('id', '[0-9]+');
-
-    Route::get('/{id}/status', function (\Illuminate\Http\Request $request, $id) {
-        require_once base_path('payment/PaymentController.php');
-        $controller = new \Payment\PaymentController();
-        $userId = $request->user()?->id;
-        $response = $controller->status($id, $userId);
-        return response()->json($response, ($response['success'] ?? false) ? 200 : 400);
-    })->where('id', '[0-9]+');
-
-    Route::post('/{id}/retry', function (\Illuminate\Http\Request $request, $id) {
-        require_once base_path('payment/PaymentController.php');
-        $controller = new \Payment\PaymentController();
-        $userId = $request->user()?->id;
-        $response = $controller->retry($id, $request->all(), $userId);
-        return response()->json($response, ($response['success'] ?? false) ? 201 : 422);
-    })->where('id', '[0-9]+');
-
+    // Public: ABA PayWay server-to-server callback. Never simulated; settlement requires
+    // ABA's check-transaction confirmation.
     Route::post('/webhook', function (\Illuminate\Http\Request $request) {
         require_once base_path('payment/PaymentService.php');
         $service = new \Payment\PaymentService();
@@ -151,9 +156,14 @@ Route::prefix('payments')->group(function () {
         }
         try {
             $result = $service->verifyAndSettlePayment($ref, $payload);
-            return response()->json(['status' => 0, 'message' => 'Webhook processed successfully.', 'data' => $result], 200);
+            return response()->json([
+                'status' => 0,
+                'message' => 'Webhook processed successfully.',
+                'data' => ['payment_status' => $result['payment']['status'] ?? null],
+            ], 200);
         } catch (\Exception $e) {
-            return response()->json(['status' => 1, 'message' => $e->getMessage()], 500);
+            report($e);
+            return response()->json(['status' => 1, 'message' => 'Webhook processing failed.'], 500);
         }
     });
 });

@@ -348,51 +348,21 @@ class TravelAuthController extends Controller
         $validated = $request->validated();
         RateLimiter::hit($throttleKey, 60);
 
-        $googleId = $validated['google_id'] ?? null;
-        $email = $validated['email'] ?? null;
-        $name = $validated['name'] ?? null;
-        $avatar = $validated['avatar'] ?? null;
+        // Identity comes only from Google. Client-supplied google_id/email/name/avatar are ignored:
+        // trusting them would let anyone sign in as any user just by sending that user's email.
+        $profile = $this->verifyGoogleToken(
+            $validated['id_token'] ?? $validated['token'] ?? null,
+            $validated['access_token'] ?? null
+        );
 
-        // If an ID token or access token was provided, attempt verification with Google
-        $idToken = $validated['id_token'] ?? $validated['token'] ?? null;
-        $accessToken = $validated['access_token'] ?? null;
-
-        if ($idToken && (!$googleId || !$email)) {
-            try {
-                $response = Http::get("https://oauth2.googleapis.com/tokeninfo", [
-                    'id_token' => $idToken,
-                ]);
-
-                if ($response->successful()) {
-                    $payload = $response->json();
-                    $googleId = $payload['sub'] ?? $googleId;
-                    $email = $payload['email'] ?? $email;
-                    $name = $payload['name'] ?? $name;
-                    $avatar = $payload['picture'] ?? $avatar;
-                }
-            } catch (\Throwable $e) {
-                // proceed with client payload
-            }
+        if (!$profile) {
+            return $this->errorResponse('Invalid or expired Google credentials. Please sign in with Google again.', 401);
         }
 
-        if ($accessToken && (!$googleId || !$email)) {
-            try {
-                $response = Http::withToken($accessToken)->get("https://www.googleapis.com/oauth2/v3/userinfo");
-                if ($response->successful()) {
-                    $payload = $response->json();
-                    $googleId = $payload['sub'] ?? $googleId;
-                    $email = $payload['email'] ?? $email;
-                    $name = $payload['name'] ?? $name;
-                    $avatar = $payload['picture'] ?? $avatar;
-                }
-            } catch (\Throwable $e) {
-                // proceed with client payload
-            }
-        }
-
-        if (!$email && !$googleId) {
-            return $this->errorResponse('Unable to identify Google account. Please provide valid Google account details.', 422);
-        }
+        $googleId = (string) $profile['sub'];
+        $email = (string) $profile['email'];
+        $name = $profile['name'] ?? null;
+        $avatar = $profile['picture'] ?? null;
 
         $user = null;
         if ($googleId) {
@@ -469,25 +439,70 @@ class TravelAuthController extends Controller
         ], 'Google authentication successful.');
     }
 
+    /**
+     * Verify a Google ID token (or OAuth access token) with Google and return its profile, or null.
+     * The token must be issued for our GOOGLE_CLIENT_ID, unexpired, and carry a verified email.
+     */
+    private function verifyGoogleToken(?string $idToken, ?string $accessToken): ?array
+    {
+        $clientId = (string) config('services.google.client_id');
+        if ($clientId === '' || (!$idToken && !$accessToken)) {
+            return null;
+        }
+
+        try {
+            $response = Http::timeout(10)->get(
+                'https://oauth2.googleapis.com/tokeninfo',
+                $idToken ? ['id_token' => $idToken] : ['access_token' => $accessToken]
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            return null;
+        }
+
+        $payload = $response->successful() ? $response->json() : null;
+        if (!is_array($payload)) {
+            return null;
+        }
+
+        $audience = $payload['aud'] ?? $payload['azp'] ?? null;
+        $emailVerified = filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $notExpired = empty($payload['exp']) || (int) $payload['exp'] > time();
+        $issuerOk = !$idToken || in_array($payload['iss'] ?? '', ['accounts.google.com', 'https://accounts.google.com'], true);
+
+        if ($audience !== $clientId || empty($payload['sub']) || empty($payload['email']) || !$emailVerified || !$notExpired || !$issuerOk) {
+            return null;
+        }
+
+        // Access-token tokeninfo has no name/picture; fetch them (best effort) after verification.
+        if (!$idToken && empty($payload['name'])) {
+            try {
+                $info = Http::timeout(10)->withToken($accessToken)->get('https://www.googleapis.com/oauth2/v3/userinfo');
+                if ($info->successful() && ($info->json('sub') === $payload['sub'])) {
+                    $payload['name'] = $info->json('name');
+                    $payload['picture'] = $info->json('picture');
+                }
+            } catch (\Throwable $e) {
+                // name/picture are optional
+            }
+        }
+
+        return $payload;
+    }
+
     public function redirectToGoogle(Request $request)
     {
         try {
             $clientId = config('services.google.client_id');
             $clientSecret = config('services.google.client_secret');
 
-            // Capture the originating frontend URL dynamically across localhost, Wi-Fi LAN, or public domains
-            $frontendUrl = $this->resolveFrontendUrl($request);
-            $referer = $request->header('Referer');
-            if ($referer && !str_contains($referer, 'google.com') && !str_contains($referer, 'accounts.google')) {
-                $cleanReferer = preg_replace('#/(login|register).*$#', '', $referer);
-                if (filter_var($cleanReferer, FILTER_VALIDATE_URL)) {
-                    $frontendUrl = rtrim($cleanReferer, '/');
-                }
+            // Originating frontend (query or Referer), accepted only if it is one of our own frontends.
+            $candidate = $request->query('frontend_url');
+            if (!is_string($candidate) || $candidate === '') {
+                $referer = $request->header('Referer');
+                $candidate = $referer ? preg_replace('#/(login|register).*$#', '', $referer) : null;
             }
-
-            if ($request->filled('frontend_url') && filter_var($request->query('frontend_url'), FILTER_VALIDATE_URL)) {
-                $frontendUrl = rtrim($request->query('frontend_url'), '/');
-            }
+            $frontendUrl = $this->safeFrontendUrl($request, $candidate);
 
             if (empty($clientId) || $clientId === 'your_google_client_id_here') {
                 return redirect($frontendUrl . '/login?error=' . urlencode('Google OAuth is not configured yet. Please set GOOGLE_CLIENT_ID in backend .env.'));
@@ -505,36 +520,16 @@ class TravelAuthController extends Controller
 
             return $driver->stateless()->with(['state' => $statePayload])->redirect();
         } catch (\Throwable $e) {
-            $frontendUrl = $this->resolveFrontendUrl($request);
+            $frontendUrl = $this->safeFrontendUrl($request);
             return redirect($frontendUrl . '/login?error=' . urlencode('Google connection error: ' . $e->getMessage()));
         }
     }
 
     public function handleGoogleCallback(Request $request)
     {
-        // Default frontend URL
-        $frontendUrl = $this->resolveFrontendUrl($request);
-
-        // Extract originating frontend URL from state parameter if present
-        $state = $request->query('state');
-        if ($state) {
-            try {
-                $decoded = json_decode(base64_decode($state), true);
-                if (!empty($decoded['frontend_url']) && filter_var($decoded['frontend_url'], FILTER_VALIDATE_URL)) {
-                    $candidateUrl = rtrim($decoded['frontend_url'], '/');
-                    if (!str_contains($candidateUrl, 'google.com') && !str_contains($candidateUrl, 'accounts.google')) {
-                        $frontendUrl = $candidateUrl;
-                    }
-                }
-            } catch (\Throwable $e) {
-                // fallback to FRONTEND_URL
-            }
-        }
-
-        // Safety guarantee: Ensure frontendUrl never points to google.com
-        if (str_contains($frontendUrl, 'google.com') || str_contains($frontendUrl, 'accounts.google')) {
-            $frontendUrl = $this->resolveFrontendUrl($request);
-        }
+        // The OAuth state is attacker-controllable: only redirect to one of our own frontends,
+        // otherwise the login token below could be delivered to a third-party site.
+        $frontendUrl = $this->safeFrontendUrl($request, $this->frontendUrlFromState($request->query('state')));
 
         try {
             /** @var \Laravel\Socialite\Two\AbstractProvider $driver */
@@ -613,6 +608,7 @@ class TravelAuthController extends Controller
 
         $token = $user->createToken('travel_google_auth_token')->plainTextToken;
 
-        return redirect($frontendUrl . '/auth/callback?token=' . urlencode($token) . '&user=' . urlencode(json_encode(new TravelUserResource($user))));
+        // Token goes in the URL fragment (#), which browsers never send to servers or proxy logs.
+        return redirect($frontendUrl . '/auth/callback#token=' . urlencode($token) . '&user=' . urlencode(json_encode(new TravelUserResource($user))));
     }
 }

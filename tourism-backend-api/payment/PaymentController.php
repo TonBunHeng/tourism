@@ -144,7 +144,7 @@ class PaymentController
             return $this->respondError("Payment record '{$id}' not found.", 404);
         }
 
-        if ($userId !== null && (int) $payment['user_id'] !== $userId) {
+        if ($userId === null || (int) $payment['user_id'] !== $userId) {
             return $this->respondError('Unauthorized to view this payment.', 403);
         }
 
@@ -186,7 +186,7 @@ class PaymentController
      * Check payment status against bank gateway and update database.
      * GET /api/payments/{id}/status
      */
-    public function status(int|string $id, ?int $userId = null, array $payload = []): array
+    public function status(int|string $id, ?int $userId = null, array $payload = [], bool $allowSimulation = false): array
     {
         $payment = is_numeric($id)
             ? $this->service->findPaymentById((int) $id)
@@ -196,12 +196,12 @@ class PaymentController
             return $this->respondError("Payment record '{$id}' not found.", 404);
         }
 
-        if ($userId !== null && (int) $payment['user_id'] !== $userId) {
+        if ($userId === null || (int) $payment['user_id'] !== $userId) {
             return $this->respondError('Unauthorized to inspect this payment.', 403);
         }
 
         try {
-            $settled = $this->service->verifyAndSettlePayment($payment['id'], $payload);
+            $settled = $this->service->verifyAndSettlePayment($payment['id'], $payload, $allowSimulation);
 
             $data = [
                 'id'                => (int) $settled['payment']['id'],
@@ -240,6 +240,10 @@ class PaymentController
 
         if (!$payment) {
             return $this->respondError("Payment record '{$id}' not found.", 404);
+        }
+
+        if ($userId === null || (int) $payment['user_id'] !== $userId) {
+            return $this->respondError('Unauthorized to retry this payment.', 403);
         }
 
         try {

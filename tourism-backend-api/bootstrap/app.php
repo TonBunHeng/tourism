@@ -13,7 +13,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
+        // Only trust X-Forwarded-* from known proxies, otherwise clients can spoof their IP and
+        // bypass IP blocking and login rate limits. Default: local reverse proxies/tunnels only.
+        // Behind a cloud load balancer set TRUSTED_PROXIES (comma-separated IPs/CIDRs, or *).
+        $trustedProxies = env('TRUSTED_PROXIES', '127.0.0.1,::1');
+        $middleware->trustProxies(at: $trustedProxies === '*'
+            ? '*'
+            : array_values(array_filter(array_map('trim', explode(',', $trustedProxies)))));
         $middleware->alias([
             'admin.role' => \App\Http\Middleware\EnsureAdminRole::class,
             'role' => \App\Http\Middleware\EnsureRole::class,

@@ -15,8 +15,14 @@ class TravelSocialAuthTest extends TestCase
 
     public function test_google_login_with_api_id_token_verification()
     {
+        config(['services.google.client_id' => 'test-client-id.apps.googleusercontent.com']);
+
         Http::fake([
             'https://oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => 'test-client-id.apps.googleusercontent.com',
+                'iss' => 'https://accounts.google.com',
+                'email_verified' => 'true',
+                'exp' => (string) (time() + 3600),
                 'sub' => 'google_123456789',
                 'email' => 'realuser@gmail.com',
                 'name' => 'Real Google User',
@@ -71,7 +77,7 @@ class TravelSocialAuthTest extends TestCase
         $response = $this->get('/api/travel/auth/google/callback');
 
         $response->assertRedirect();
-        $this->assertStringContainsString('/auth/callback?token=', $response->getTargetUrl());
+        $this->assertStringContainsString('/auth/callback#token=', $response->getTargetUrl());
 
         $this->assertDatabaseHas('users', [
             'email' => 'socialite_google@gmail.com',

@@ -28,10 +28,13 @@ return [
         'http://127.0.0.1:5174',
         'http://localhost:5175',
         'http://127.0.0.1:5175',
+        // Deployed frontends, e.g. CORS_ALLOWED_ORIGINS="https://admin.example.com,https://travel.example.com"
+        ...array_values(array_filter(array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', ''))))),
     ],
 
     'allowed_origins_patterns' => [
-        '#^https?://(localhost|127\.0\.0\.1|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[\w\.-]+)(:\d+)?$#',
+        // Local machine and private LAN addresses only (10.x, 172.16-31.x, 192.168.x), for testing on Wi-Fi.
+        '#^https?://(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|192\.168(\.\d{1,3}){2})(:\d+)?$#',
     ],
 
     'allowed_headers' => ['*'],

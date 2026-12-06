@@ -64,7 +64,9 @@ class TravelPaymentController extends Controller
     public function verify(Request $request, int|string $id): JsonResponse
     {
         $user = $request->user();
-        $res = $this->paymentController->status($id, $user?->id, $request->all());
+        // Authenticated owner only (status() enforces ownership); simulation still requires
+        // PAYMENT_ALLOW_SIMULATION=true in a non-production environment.
+        $res = $this->paymentController->status($id, $user?->id, $request->all(), true);
 
         if (!($res['success'] ?? false)) {
             return $this->errorResponse($res['message'] ?? 'Payment verification failed.', 400);
@@ -89,15 +91,17 @@ class TravelPaymentController extends Controller
         }
 
         try {
+            // Never simulated: settlement requires ABA's check-transaction confirmation.
             $result = $this->paymentService->verifyAndSettlePayment($reference, $payload);
             return response()->json([
                 'success' => true,
                 'message' => 'Webhook processed successfully.',
                 'status'  => 0,
-                'data'    => $result,
+                'data'    => ['payment_status' => $result['payment']['status'] ?? null],
             ]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage(), 'status' => 1], 500);
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Webhook processing failed.', 'status' => 1], 500);
         }
     }
 
