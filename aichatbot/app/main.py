@@ -14,10 +14,11 @@ app = FastAPI(
     debug=settings.DEBUG
 )
 
-# CORS configuration
+# CORS: only configured origins (plus localhost / private LAN in the regex) may call from browsers.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

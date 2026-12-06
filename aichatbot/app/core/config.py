@@ -59,8 +59,10 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     PORT: int = 8001
     DEBUG: bool = False
+    # Browser origins allowed to call this API. "*" is ignored: list real origins only.
+    # Deployed frontends go here, e.g. CORS_ORIGINS=["https://travel.example.com"].
     CORS_ORIGINS: List[str] = [
-        "*",
+        "https://angkorvers.vercel.app",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:5175",
@@ -70,6 +72,12 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://127.0.0.1:3000"
     ]
+    # Also allowed: localhost and private LAN addresses (10.x, 172.16-31.x, 192.168.x) on any
+    # port, so phones on the same Wi-Fi work in development. Set to "" to turn off.
+    CORS_ORIGIN_REGEX: str = (
+        r"^https?://(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}"
+        r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|192\.168(\.\d{1,3}){2})(:\d+)?$"
+    )
     
     # Rate Limiting & Security
     RATE_LIMIT_PER_MINUTE: int = 60
@@ -93,6 +101,19 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    @field_validator("CORS_ORIGINS", mode="after")
+    @classmethod
+    def drop_wildcard_origins(cls, v: List[str]) -> List[str]:
+        cleaned = []
+        for origin in v:
+            origin = (origin or "").strip().rstrip("/")
+            if origin == "*":
+                print("CORS: ignoring '*' in CORS_ORIGINS; list allowed origins explicitly.")
+                continue
+            if origin and origin not in cleaned:
+                cleaned.append(origin)
+        return cleaned
 
     @field_validator("DATA_DIR", mode="after")
     @classmethod
