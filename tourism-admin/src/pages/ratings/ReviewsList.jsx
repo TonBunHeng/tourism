@@ -7,7 +7,8 @@ import {
   Bot,
   Eye,
   Trash2,
-  User
+  User,
+  Check
 } from 'lucide-react';
 
 const getStatusColor = (status) => {

@@ -84,11 +84,14 @@ def test_offline_safe_math():
     res2 = offline_knowledge_service.synthesize_response("120 + 380")
     assert "500" in res2
 
-def test_api_chat_stream_and_sessions():
+def test_api_chat_stream_and_sessions(monkeypatch):
     """Verify streaming endpoint, session rename, and search over HTTP API."""
     from fastapi.testclient import TestClient
     from app.main import app
+    from app.core.config import settings
     
+    monkeypatch.setattr(settings, "INTERNAL_API_KEY", "test-internal-key")
+    internal = {"X-Internal-Api-Key": "test-internal-key"}
     client = TestClient(app)
     
     # Test streaming endpoint
@@ -106,13 +109,14 @@ def test_api_chat_stream_and_sessions():
     # Test session rename endpoint
     rename_resp = client.patch(
         "/api/chat/sessions/test_stream_sid_888",
-        json={"title": "Stream & Math Test Session"}
+        json={"title": "Stream & Math Test Session"},
+        headers=internal,
     )
     assert rename_resp.status_code == 200
     assert rename_resp.json()["success"] is True
     
     # Test session search endpoint
-    search_resp = client.get("/api/chat/sessions/search?q=Stream")
+    search_resp = client.get("/api/chat/sessions/search?q=Stream", headers=internal)
     assert search_resp.status_code == 200
     assert search_resp.json()["success"] is True
     assert any(s["session_id"] == "test_stream_sid_888" for s in search_resp.json()["data"])

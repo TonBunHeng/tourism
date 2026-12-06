@@ -116,6 +116,14 @@ class AbaPaywayPaymentSystemTest extends TestCase
      */
     public function test_payment_creation_rejects_unsupported_methods(): void
     {
+        \Laravel\Sanctum\Sanctum::actingAs(\App\Models\User::create([
+            'role' => \App\Models\User::ROLE_USER,
+            'name' => 'Payment Tester',
+            'email' => 'payment.tester@example.com',
+            'password_hash' => \Illuminate\Support\Facades\Hash::make('password123'),
+            'status' => 'Active',
+        ]));
+
         $response = $this->postJson('/api/payments/create', [
             'booking_id'     => 99999,
             'payment_method' => 'unsupported_cryptocurrency',

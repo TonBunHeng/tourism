@@ -1,10 +1,19 @@
 import os
+import re
 import sqlite3
 import json
 import uuid
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from app.core.config import settings
+
+# Session ID formats issued before IDs were made unguessable: Laravel's per-day
+# user_<id>_<YYYYMMDD> and the chatbot's 32-bit session_<8 hex>. Anyone could guess
+# these and read the history behind them, so they are never reused.
+LEGACY_SESSION_ID_RE = re.compile(r"^#?(user_\d+_\d{8}|session_[0-9a-f]{8})$")
+
+def is_legacy_session_id(session_id: Optional[str]) -> bool:
+    return bool(session_id) and bool(LEGACY_SESSION_ID_RE.match(session_id.strip()))
 
 class MemoryService:
     def __init__(self, db_path: str = settings.SQLITE_DB_PATH):
@@ -123,8 +132,10 @@ class MemoryService:
             print(f"MemoryService JSON sync note: {e}")
 
     def get_or_create_session_id(self, session_id: Optional[str] = None) -> str:
-        if not session_id or not session_id.strip():
-            return f"session_{uuid.uuid4().hex[:8]}"
+        # Full 128-bit random ID: the session ID is what grants access to its history.
+        # Legacy guessable IDs get a fresh one instead of reopening their history.
+        if not session_id or not session_id.strip() or is_legacy_session_id(session_id):
+            return f"session_{uuid.uuid4().hex}"
         return session_id.strip()
 
     def add_message(self, session_id: str, role: str, content: str, metadata: Optional[Dict[str, Any]] = None):

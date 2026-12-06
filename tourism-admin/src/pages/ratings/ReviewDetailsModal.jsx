@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { X, Check, User, Calendar, MapPin, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { X, Check, User, Calendar, MapPin, ThumbsUp, ThumbsDown, Reply } from 'lucide-react';
 import { getStatusColor, renderStars } from '../../utils/StatusUtils';
 import { useLanguage } from '../../i18n';
 
@@ -7,7 +7,8 @@ export default function ReviewDetailsModal({
   isOpen,
   review,
   onClose,
-  onStatusChange
+  onStatusChange,
+  onReply
 }) {
   const { t } = useLanguage();
 
@@ -186,13 +187,25 @@ export default function ReviewDetailsModal({
               </button>
             </div>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="ml-auto py-2 px-4 rounded-md bg-[var(--color-surface-hover-light)] dark:bg-[var(--color-surface-hover-dark)] hover:bg-[var(--color-border-subtle-light)] dark:hover:bg-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-medium text-xs transition-colors cursor-pointer"
-          >
-            {t('ratings.closeBtn', 'Close')}
-          </button>
+          <div className="ml-auto flex gap-2">
+            {onReply && (
+              <button
+                type="button"
+                onClick={() => onReply(review)}
+                className="py-2 px-3 rounded-md bg-[#003E83] hover:bg-[#002e62] dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-medium text-xs transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <Reply className="w-3.5 h-3.5" />
+                {t('ratings.tooltipReply', 'Reply')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="py-2 px-4 rounded-md bg-[var(--color-surface-hover-light)] dark:bg-[var(--color-surface-hover-dark)] hover:bg-[var(--color-border-subtle-light)] dark:hover:bg-[var(--color-border-dark)] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-medium text-xs transition-colors cursor-pointer"
+            >
+              {t('ratings.closeBtn', 'Close')}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import time
 import uuid
 import json
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
@@ -12,8 +12,16 @@ from app.services.memory_service import memory_service
 from app.services.suggestion_service import suggestion_service
 from app.core.security import security_service
 from app.utils.validators import validate_chat_message
+from app.api.dependencies import require_internal_api_key
 
 router = APIRouter(tags=["Chat"])
+
+# Session management (list/read/rename/delete any conversation) is server-to-server only:
+# every route here requires the X-Internal-Api-Key header. Browsers must not call these.
+sessions_router = APIRouter(
+    tags=["Chat Sessions (internal)"],
+    dependencies=[Depends(require_internal_api_key)],
+)
 
 class TourismChatMessageRequest(BaseModel):
     message: Optional[str] = None
@@ -170,9 +178,9 @@ def get_chat_suggestions_get(
         "suggestions": res.get("suggestions", [])
     }
 
-@router.get("/chat/sessions")
-@router.get("/chats")
-@router.get("/travel/chats")
+@sessions_router.get("/chat/sessions")
+@sessions_router.get("/chats")
+@sessions_router.get("/travel/chats")
 def get_chat_sessions():
     """List all active chat conversations."""
     sessions = memory_service.get_all_sessions()
@@ -182,7 +190,7 @@ def get_chat_sessions():
         "data": sessions
     }
 
-@router.get("/chat/sessions/search")
+@sessions_router.get("/chat/sessions/search")
 def search_chat_sessions(q: str = ""):
     """Search conversations by keyword."""
     if not q or not q.strip():
@@ -195,8 +203,8 @@ def search_chat_sessions(q: str = ""):
         "data": results
     }
 
-@router.post("/chats")
-@router.post("/travel/chats")
+@sessions_router.post("/chats")
+@sessions_router.post("/travel/chats")
 def create_chat(payload: TourismCreateChatRequest):
     """Create new chat conversation."""
     text = payload.message or payload.message_text or "New Conversation"
@@ -223,9 +231,9 @@ def create_chat(payload: TourismCreateChatRequest):
         }
     }
 
-@router.get("/chat/sessions/{session_id}")
-@router.get("/chats/{session_id}")
-@router.get("/travel/chats/{session_id}")
+@sessions_router.get("/chat/sessions/{session_id}")
+@sessions_router.get("/chats/{session_id}")
+@sessions_router.get("/travel/chats/{session_id}")
 def get_chat_session(session_id: str):
     """Get message history for a specific session."""
     history = memory_service.get_history(session_id, limit=50)
@@ -241,9 +249,9 @@ def get_chat_session(session_id: str):
         }
     }
 
-@router.patch("/chat/sessions/{session_id}")
-@router.patch("/chats/{session_id}")
-@router.put("/chat/sessions/{session_id}/title")
+@sessions_router.patch("/chat/sessions/{session_id}")
+@sessions_router.patch("/chats/{session_id}")
+@sessions_router.put("/chat/sessions/{session_id}/title")
 def rename_chat_session(session_id: str, payload: RenameSessionRequest):
     """Rename a specific chat conversation."""
     clean_id = session_id.strip()
@@ -259,8 +267,8 @@ def rename_chat_session(session_id: str, payload: RenameSessionRequest):
         "title": payload.title.strip()
     }
 
-@router.post("/chats/{session_id}/messages")
-@router.post("/travel/chats/{session_id}/messages")
+@sessions_router.post("/chats/{session_id}/messages")
+@sessions_router.post("/travel/chats/{session_id}/messages")
 def send_chat_message_to_session(session_id: str, payload: TourismChatMessageRequest, req: Request):
     """Send message to a specific conversation."""
     client_ip = req.client.host if req.client else "127.0.0.1"
@@ -302,9 +310,9 @@ def send_chat_message_to_session(session_id: str, payload: TourismChatMessageReq
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.delete("/chat/sessions")
-@router.delete("/chat/sessions/all")
-@router.delete("/chats")
+@sessions_router.delete("/chat/sessions")
+@sessions_router.delete("/chat/sessions/all")
+@sessions_router.delete("/chats")
 def clear_all_sessions():
     """Clear all chat sessions."""
     memory_service.delete_all_sessions()
@@ -314,8 +322,8 @@ def clear_all_sessions():
         "data": []
     }
 
-@router.delete("/chat/sessions/{session_id:path}")
-@router.delete("/chats/{session_id:path}")
+@sessions_router.delete("/chat/sessions/{session_id:path}")
+@sessions_router.delete("/chats/{session_id:path}")
 def delete_chat_session(session_id: str):
     """Delete a specific chat session."""
     clean_id = session_id.strip()

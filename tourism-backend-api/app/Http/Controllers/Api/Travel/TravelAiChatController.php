@@ -37,7 +37,16 @@ class TravelAiChatController extends Controller
         ]);
 
         $user = $request->user('sanctum') ?? $request->user();
-        $sessionId = $validated['session_id'] ?? ($user ? ('user_' . $user->id . '_' . date('Ymd')) : ('guest_' . Str::random(16)));
+        // Session IDs must be unguessable: the AI service loads history by session ID alone.
+        $sessionId = $validated['session_id'] ?? ($user ? ('user_' . $user->id . '_' . Str::random(32)) : ('guest_' . Str::random(32)));
+
+        // Legacy guessable IDs (user_<id>_<YYYYMMDD>, session_<8 hex>) are swapped for a random
+        // one; an owned conversation keeps its messages under the new ID (renamed below).
+        $legacySessionId = null;
+        if (!empty($validated['session_id']) && preg_match('/^#?(user_\d+_\d{8}|session_[0-9a-f]{8})$/', $validated['session_id'])) {
+            $legacySessionId = $validated['session_id'];
+            $sessionId = $user ? ('user_' . $user->id . '_' . Str::random(32)) : ('guest_' . Str::random(32));
+        }
 
         $context = [];
         if (!empty($validated['category'])) {
@@ -53,12 +62,16 @@ class TravelAiChatController extends Controller
         // Find or create AI Conversation (isolated by user so sessions never cross accounts)
         $conversation = null;
         try {
-            $conversation = AiConversation::where('session_id', $sessionId)->first();
+            $conversation = AiConversation::where('session_id', $legacySessionId ?? $sessionId)->first();
 
             // If session already belongs to another user, isolate by assigning a new session ID
             if ($conversation && $conversation->user_id && (!$user || (int)$conversation->user_id !== (int)$user->id)) {
-                $sessionId = $user ? ('user_' . $user->id . '_' . Str::random(12)) : ('guest_' . Str::random(16));
+                $sessionId = $user ? ('user_' . $user->id . '_' . Str::random(32)) : ('guest_' . Str::random(32));
                 $conversation = null;
+            }
+
+            if ($conversation && $legacySessionId) {
+                $conversation->update(['session_id' => $sessionId]);
             }
 
             if (!$conversation) {

@@ -12,8 +12,11 @@ export default function OAuthCallbackHandler() {
   const { showSuccess, showError } = useAlert();
 
   useEffect(() => {
-    const token = searchParams.get('token');
-    const rawUser = searchParams.get('user');
+    // The backend puts the login token in the URL fragment (#token=...), which is never sent to
+    // servers or written to access logs. Errors still arrive in the query string (?error=...).
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const token = hashParams.get('token');
+    const rawUser = hashParams.get('user');
     const error = searchParams.get('error');
     const isCallbackPath = location.pathname === '/auth/google/callback' || location.pathname === '/auth/callback';
 
@@ -66,7 +69,7 @@ export default function OAuthCallbackHandler() {
         navigate('/', { replace: true });
       }
     }
-  }, [searchParams, location.pathname, handleOAuthCallback, navigate, showSuccess, showError]);
+  }, [searchParams, location.hash, location.pathname, handleOAuthCallback, navigate, showSuccess, showError]);
 
   return null;
 }

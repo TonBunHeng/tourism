@@ -608,9 +608,11 @@ class PaymentService
      *
      * @param int|string $id Payment primary ID or payment_reference string.
      * @param array $verificationPayload Optional webhook or callback payload.
+     * @param bool $allowSimulation Caller opts in to sandbox simulated settlement. Only the
+     *             authenticated owner's verify endpoint may pass true; webhooks must never do so.
      * @return array Settle status and updated records.
      */
-    public function verifyAndSettlePayment(int|string $id, array $verificationPayload = []): array
+    public function verifyAndSettlePayment(int|string $id, array $verificationPayload = [], bool $allowSimulation = false): array
     {
         $inTx = $this->getDb()->inTransaction();
         if (!$inTx) {
@@ -656,8 +658,11 @@ class PaymentService
             $now = date('Y-m-d H:i:s');
             $providerTxId = $gatewayCheck['apv'] ?? $verificationPayload['provider_tx_id'] ?? $tranId;
 
-            $isPaidApproved = ($gatewayCheck['status'] === PaymentConfig::STATUS_PAID) ||
-                (!empty($verificationPayload['provider_tx_id']) && !$this->config->isProduction());
+            $isSimulatedPayment = $allowSimulation
+                && $this->config->allowsSimulation()
+                && !empty($verificationPayload['provider_tx_id']);
+
+            $isPaidApproved = ($gatewayCheck['status'] === PaymentConfig::STATUS_PAID) || $isSimulatedPayment;
 
             if ($isPaidApproved) {
                 // If running within Laravel framework with full business balance & commission workflow

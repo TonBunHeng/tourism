@@ -13,6 +13,33 @@ class UploadController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * Only these extensions may be stored on the public disk. Anything else (php, html, svg, js...)
+     * could be executed or rendered from the API origin.
+     */
+    private const ALLOWED_EXTENSIONS = [
+        'image' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'],
+        'video' => ['mp4', 'mov', 'webm', 'm4v', 'avi', 'mkv'],
+    ];
+
+    /**
+     * Resolve the media type ('image' or 'video') for an extension + sniffed MIME pair,
+     * or null when the pair is not an allowed upload.
+     */
+    private function resolveMediaType(string $extension, string $mime): ?string
+    {
+        $extension = strtolower($extension);
+        $mime = strtolower($mime);
+
+        foreach (self::ALLOWED_EXTENSIONS as $type => $extensions) {
+            if (in_array($extension, $extensions, true) && str_starts_with($mime, "{$type}/") && $mime !== 'image/svg+xml') {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
     public function upload(Request $request): JsonResponse
     {
         $folder = $request->input('folder', 'uploads');
@@ -31,11 +58,17 @@ class UploadController extends Controller
             }
 
             $mime = $file->getMimeType() ?: 'application/octet-stream';
-            $isVideo = str_starts_with($mime, 'video/') || in_array(strtolower($file->getClientOriginalExtension()), ['mp4', 'mov', 'webm', 'avi', 'mkv']);
-            $isImage = str_starts_with($mime, 'image/');
+            $extension = strtolower($file->getClientOriginalExtension());
+            $mediaType = $this->resolveMediaType($extension, $mime);
+
+            if ($mediaType === null) {
+                return $this->errorResponse('Unsupported file type. Allowed: images (jpg, png, gif, webp, avif) and videos (mp4, mov, webm, m4v, avi, mkv).', 422);
+            }
+
+            $isVideo = $mediaType === 'video';
+            $isImage = $mediaType === 'image';
 
             $originalName = $file->getClientOriginalName();
-            $extension = $file->getClientOriginalExtension() ?: ($isVideo ? 'mp4' : 'jpg');
             $filename = date('Ymd_His') . '_' . Str::random(8) . '.' . $extension;
 
             // Store explicitly on the public disk
@@ -73,10 +106,16 @@ class UploadController extends Controller
             $mediaType = $matches[1]; // 'image' or 'video'
             $extension = strtolower($matches[2]);
             if ($extension === 'jpeg') $extension = 'jpg';
-            $decodedData = base64_decode($matches[3]);
+            $decodedData = base64_decode($matches[3], true);
 
             if ($decodedData === false) {
                 return $this->errorResponse('Invalid base64 payload.', 400);
+            }
+
+            // Check the declared type against the actual bytes, not just the data: URI prefix.
+            $sniffedMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($decodedData) ?: 'application/octet-stream';
+            if ($this->resolveMediaType($extension, $sniffedMime) !== $mediaType) {
+                return $this->errorResponse('Unsupported or mismatched media type.', 422);
             }
 
             $filename = date('Ymd_His') . '_' . Str::random(8) . '.' . $extension;

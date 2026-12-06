@@ -7,7 +7,8 @@ import {
   MapPin,
   User,
   Trash2,
-  MessageSquare
+  MessageSquare,
+  Reply
 } from 'lucide-react';
 import { getStatusColor, renderStars } from '../../utils/StatusUtils';
 import { useLanguage } from '../../i18n';
@@ -140,6 +141,17 @@ export default function RatingsTable({
                         >
                           <Eye className="w-4 h-4" />
                         </button>
+                        {onReply && (
+                          <button
+                            type="button"
+                            onClick={() => onReply(review)}
+                            className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-[var(--color-info-bg)] dark:hover:bg-[var(--color-info-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
+                            title={t('ratings.tooltipReply', 'Reply')}
+                            aria-label={t('ratings.tooltipReply', 'Reply')}
+                          >
+                            <Reply className="w-4 h-4" />
+                          </button>
+                        )}
                         {onDelete && (
                           <button
                             type="button"
@@ -294,6 +306,17 @@ export default function RatingsTable({
                         >
                           <Eye className="w-4 h-4" />
                         </button>
+                        {onReply && (
+                          <button
+                            type="button"
+                            onClick={() => onReply(review)}
+                            className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-[var(--color-info-bg)] dark:hover:bg-[var(--color-info-dark-bg)] rounded-md transition-all active:scale-90 hover:scale-105 cursor-pointer"
+                            title={t('ratings.tooltipReply', 'Reply')}
+                            aria-label={t('ratings.tooltipReply', 'Reply')}
+                          >
+                            <Reply className="w-4 h-4" />
+                          </button>
+                        )}
                         {onDelete && (
                           <button
                             type="button"

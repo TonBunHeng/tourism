@@ -173,14 +173,14 @@ const Reports = {
   searchPlaceholder: "ស្វែងរករបាយការណ៍...",
 
   // Analytics Datasets
-  datasetAll: "ទិន្នន័យទាំងអស់ (សកល)",
+  datasetAll: "សំណុំទិន្នន័យទាំងអស់ (សកល)",
   datasetPayments: "ការទូទាត់ និងចំណូល",
   datasetPayouts: "ការទូទាត់ប្រាក់ជូនអាជីវកម្ម",
   datasetBookings: "ការកក់ និងការកក់ទុក",
-  datasetPlaces: "ទីកន្លែង និងរមណីយដ្ឋាន",
+  datasetPlaces: "ទីកន្លែង និងការទាក់ទាញ",
   datasetEvents: "ព្រឹត្តិការណ៍ និងពិធីបុណ្យ",
   datasetUsers: "អ្នកប្រើប្រាស់ និងគណនី",
-  datasetReviews: "ការវាយតម្លៃ និងមតិកែលម្អ",
+  datasetReviews: "ការវាយតម្លៃ និងមតិយោបល់",
   datasetCategories: "ប្រភេទ",
 
   // Modal Details
@@ -270,12 +270,6 @@ const Reports = {
   // Filters Toolbar
   filterAnalytics: "ច្រោះទិន្នន័យវិភាគ",
   recordsCount: "({count} កំណត់ត្រា)",
-  datasetAll: "សំណុំទិន្នន័យទាំងអស់ (សកល)",
-  datasetPlaces: "ទីកន្លែង និងការទាក់ទាញ",
-  datasetEvents: "ព្រឹត្តិការណ៍ និងពិធីបុណ្យ",
-  datasetUsers: "អ្នកប្រើប្រាស់ និងគណនី",
-  datasetReviews: "ការវាយតម្លៃ និងមតិយោបល់",
-  datasetCategories: "ប្រភេទ",
 
   statusAllOptions: "ស្ថានភាពទាំងអស់",
   statusActivePublished: "សកម្ម / បានផ្សព្វផ្សាយ",
