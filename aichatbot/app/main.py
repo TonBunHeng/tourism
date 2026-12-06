@@ -40,6 +40,7 @@ async def security_and_timing_middleware(request: Request, call_next):
 # Include API Routers under /api prefix
 app.include_router(health.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
+app.include_router(chat.sessions_router, prefix="/api")
 app.include_router(search.router, prefix="/api")
 app.include_router(summary.router, prefix="/api")
 app.include_router(tourism_routes.router, prefix="/api")
@@ -47,6 +48,7 @@ app.include_router(tourism_routes.router, prefix="/api")
 # Also include directly without /api prefix for maximum compatibility
 app.include_router(health.router)
 app.include_router(chat.router)
+app.include_router(chat.sessions_router)
 app.include_router(search.router)
 app.include_router(summary.router)
 app.include_router(tourism_routes.router)

@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     # Rate Limiting & Security
     RATE_LIMIT_PER_MINUTE: int = 60
     MAX_MESSAGE_LENGTH: int = 2000
+
+    # Shared secret for server-to-server session management routes (list/read/rename/delete
+    # conversations). Leave empty to disable those routes entirely; never expose it to browsers.
+    INTERNAL_API_KEY: str = ""
     
     # Directories & Database Paths
     BACKEND_DIR: str = DEFAULT_BACKEND_DIR
