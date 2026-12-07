@@ -41,12 +41,16 @@ cp .env.example .env          # set GEMINI_API_KEY
 
 ## Run (one terminal per service)
 
+Start MySQL first with `brew services run mysql` if it is stopped.
+
 ```bash
-cd tourism-backend-api && php artisan serve --host=0.0.0.0 --port=8000
+cd tourism-backend-api && composer run serve
 cd tourism-admin       && npm run dev -- --host 0.0.0.0 --port 5174
 cd tourism-travel      && npm run dev -- --host 0.0.0.0 --port 5175
 cd aichatbot           && DEBUG=true .venv/bin/python run.py
 ```
+
+Both frontends expect Laravel on port `8000`. If the pages load but API calls fail, check `/api/health` and a database-backed endpoint such as `/api/travel/places` at that port.
 
 ## URLs
 
