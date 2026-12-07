@@ -136,7 +136,7 @@ class GoogleAuthSecurityTest extends TestCase
     }
 
     #[DataProvider('oauthEndpoints')]
-    public function test_redirect_ignores_third_party_frontend_url(string $redirectUrl): void
+    public function test_redirect_ignores_third_party_frontend_url(string $redirectUrl, string $_callbackUrl): void
     {
         $response = $this->get($redirectUrl . '?frontend_url=' . urlencode('https://evil.example'));
         $state = $this->stateFromRedirect($response->headers->get('Location'));
