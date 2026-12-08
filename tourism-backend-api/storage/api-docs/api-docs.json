@@ -7,7 +7,7 @@
     },
     "servers": [
         {
-            "url": "http://localhost:8000/api"
+            "url": "http://192.168.1.134:8000/api"
         }
     ],
     "paths": {
@@ -4371,6 +4371,70 @@
                 ]
             }
         },
+        "/galleries/comments/{commentId}": {
+            "delete": {
+                "tags": [
+                    "Galleries"
+                ],
+                "summary": "DELETE api/galleries/comments/{commentId} (GalleryController deleteComment)",
+                "operationId": "delete_galleries_comments_commentId",
+                "parameters": [
+                    {
+                        "name": "commentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/galleries/comments/{commentId}/react": {
+            "post": {
+                "tags": [
+                    "Galleries"
+                ],
+                "summary": "POST api/galleries/comments/{commentId}/react (GalleryController reactComment)",
+                "operationId": "post_galleries_comments_commentId_react",
+                "parameters": [
+                    {
+                        "name": "commentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/galleries/{id}": {
             "get": {
                 "tags": [
@@ -4438,6 +4502,68 @@
                 ],
                 "summary": "DELETE api/galleries/{id} (GalleryController destroy)",
                 "operationId": "delete_galleries_id",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/galleries/{id}/comments": {
+            "get": {
+                "tags": [
+                    "Galleries"
+                ],
+                "summary": "GET api/galleries/{id}/comments (GalleryController comments)",
+                "operationId": "get_galleries_id_comments",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Galleries"
+                ],
+                "summary": "POST api/galleries/{id}/comments (GalleryController storeComment)",
+                "operationId": "post_galleries_id_comments",
                 "parameters": [
                     {
                         "name": "id",
@@ -5417,7 +5543,12 @@
                     "default": {
                         "description": "Error response"
                     }
-                }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
         "/payments/webhook": {
@@ -5462,7 +5593,12 @@
                     "default": {
                         "description": "Error response"
                     }
-                }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
         "/payments/{id}/retry": {
@@ -5489,7 +5625,12 @@
                     "default": {
                         "description": "Error response"
                     }
-                }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
         "/payments/{id}/status": {
@@ -5516,7 +5657,12 @@
                     "default": {
                         "description": "Error response"
                     }
-                }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
         "/payouts": {
@@ -8870,6 +9016,38 @@
                 ]
             }
         },
+        "/travel/galleries/comments/{commentId}/react": {
+            "post": {
+                "tags": [
+                    "Travel / Galleries"
+                ],
+                "summary": "POST api/travel/galleries/comments/{commentId}/react (TravelGalleryController reactComment)",
+                "operationId": "post_travel_galleries_comments_commentId_react",
+                "parameters": [
+                    {
+                        "name": "commentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/travel/galleries/{id}": {
             "get": {
                 "tags": [
@@ -8994,6 +9172,46 @@
                 ]
             }
         },
+        "/travel/galleries/{id}/comments/{commentId}/react": {
+            "post": {
+                "tags": [
+                    "Travel / Galleries"
+                ],
+                "summary": "POST api/travel/galleries/{id}/comments/{commentId}/react (TravelGalleryController reactComment)",
+                "operationId": "post_travel_galleries_id_comments_commentId_react",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "commentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/travel/galleries/{id}/like": {
             "post": {
                 "tags": [
@@ -9056,6 +9274,33 @@
                         "sanctum": []
                     }
                 ]
+            }
+        },
+        "/travel/galleries/{id}/media": {
+            "get": {
+                "tags": [
+                    "Travel / Galleries"
+                ],
+                "summary": "GET api/travel/galleries/{id}/media (TravelGalleryController media)",
+                "operationId": "get_travel_galleries_id_media",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful response"
+                    },
+                    "default": {
+                        "description": "Error response"
+                    }
+                }
             }
         },
         "/travel/galleries/{id}/replies": {
