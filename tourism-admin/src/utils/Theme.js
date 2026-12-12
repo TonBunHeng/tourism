@@ -1,4 +1,5 @@
 // src/utils/Theme.js
+import { runThemeTransition } from './themeTransition';
 
 export const THEME_CHANGE_EVENT = 'theme-changed';
 export const SIDEBAR_STYLE_CHANGE_EVENT = 'sidebar-style-changed';
@@ -90,14 +91,19 @@ export const applyTheme = (theme, { persist = true } = {}) => {
   );
 };
 
-/**
- * Toggle theme between 'light' and 'dark'.
- * @param {'light' | 'dark'} currentTheme 
- * @returns {'light' | 'dark'}
- */
-export const toggleTheme = (currentTheme) => {
-  const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-  applyTheme(nextTheme);
+// Animate explicit user selections; startup and server sync stay immediate.
+export const applyThemeWithTransition = (theme, event) => {
+  if (document.documentElement.classList.contains('dark') === isDarkTheme(theme)) {
+    applyTheme(theme);
+    return;
+  }
+  runThemeTransition(() => applyTheme(theme), event);
+};
+
+/** Toggle the resolved light/dark mode, including a system preference. */
+export const toggleTheme = (currentTheme, event) => {
+  const nextTheme = isDarkTheme(currentTheme) ? 'light' : 'dark';
+  applyThemeWithTransition(nextTheme, event);
   return nextTheme;
 };
 

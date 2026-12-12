@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import {
   getInitialTheme,
-  applyTheme,
+  applyThemeWithTransition,
   THEME_CHANGE_EVENT,
   isDarkTheme,
   SIDEBAR_STYLE_CHANGE_EVENT,
@@ -216,10 +216,9 @@ export default function Header({ toggleSidebar, isSidebarOpen, isExpanded, toggl
     return () => window.removeEventListener(SIDEBAR_STYLE_CHANGE_EVENT, onStyleChange);
   }, []);
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = (event) => {
     const nextMode = !isDarkMode;
-    setIsDarkMode(nextMode);
-    applyTheme(nextMode ? 'dark' : 'light');
+    applyThemeWithTransition(nextMode ? 'dark' : 'light', event);
   };
 
   useEffect(() => {

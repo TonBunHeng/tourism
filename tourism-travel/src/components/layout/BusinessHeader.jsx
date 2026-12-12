@@ -125,9 +125,8 @@ export default function BusinessHeader({
     return () => window.removeEventListener(THEME_CHANGE_EVENT, handleThemeChange);
   }, []);
 
-  const handleToggleTheme = () => {
-    const next = toggleTheme(isDarkMode ? 'dark' : 'light');
-    setIsDarkMode(isDarkTheme(next));
+  const handleToggleTheme = (event) => {
+    toggleTheme(isDarkMode ? 'dark' : 'light', event);
   };
 
   useEffect(() => {

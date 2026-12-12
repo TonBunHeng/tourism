@@ -1,3 +1,5 @@
+import { runThemeTransition } from './themeTransition';
+
 export const THEME_CHANGE_EVENT = 'theme-changed';
 
 export const getInitialTheme = () => {
@@ -44,8 +46,8 @@ export const applyTheme = (theme) => {
   );
 };
 
-export const toggleTheme = (currentTheme) => {
-  const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-  applyTheme(nextTheme);
+export const toggleTheme = (currentTheme, event) => {
+  const nextTheme = isDarkTheme(currentTheme) ? 'light' : 'dark';
+  runThemeTransition(() => applyTheme(nextTheme), event);
   return nextTheme;
 };

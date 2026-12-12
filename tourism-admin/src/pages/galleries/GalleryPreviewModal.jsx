@@ -14,6 +14,7 @@ import { useAlert } from '../../context/AlertContext';
 import galleryService from '../../services/galleryService';
 import { resolveBackendHost } from '../../services/api';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
+import { getYouTubeVideoId, getYouTubeEmbedUrl, getGallerySourceUrl } from '../../utils/galleryVideo';
 
 const VIDEO_EXT_RE = /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i;
 
@@ -96,6 +97,7 @@ export default function GalleryPreviewModal({ isOpen, media, onClose, onEdit }) 
 
   const isVideo = isVideoMedia(media);
   const videoSrc = resolveBackendHost(media.stream_url || media.url || '', '8000');
+  const youtubeId = getYouTubeVideoId(media.url);
 
   const handlePostComment = async (e) => {
     e.preventDefault();
@@ -332,7 +334,15 @@ export default function GalleryPreviewModal({ isOpen, media, onClose, onEdit }) 
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           {media.url && (
             <div className="w-full h-56 rounded-md overflow-hidden border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] shadow-sm bg-black flex items-center justify-center">
-              {isVideo ? (
+              {isVideo && youtubeId ? (
+                <iframe
+                  src={getYouTubeEmbedUrl(youtubeId)}
+                  title={media.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  className="w-full h-full bg-black"
+                />
+              ) : isVideo ? (
                 <video
                   key={videoSrc}
                   src={videoSrc}
@@ -359,6 +369,16 @@ export default function GalleryPreviewModal({ isOpen, media, onClose, onEdit }) 
               {t('gallery.labelTitle', 'Title')}
             </span>
             <p className="text-base font-semibold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] mt-1">{media.title}</p>
+            {getGallerySourceUrl(media.url) && (
+              <a
+                href={getGallerySourceUrl(media.url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block mt-1 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+              >
+                Media source and credits
+              </a>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">

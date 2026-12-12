@@ -189,8 +189,8 @@ export default function SettingsModal({
                 <div className="grid grid-cols-2 gap-3 max-w-xs">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (isDarkMode && onToggleTheme) onToggleTheme();
+                    onClick={(event) => {
+                      if (isDarkMode && onToggleTheme) onToggleTheme(event);
                     }}
                     className={`flex items-center justify-center space-x-2 p-2.5 rounded-md border text-xs font-semibold transition-all cursor-pointer ${
                       !isDarkMode
@@ -204,8 +204,8 @@ export default function SettingsModal({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!isDarkMode && onToggleTheme) onToggleTheme();
+                    onClick={(event) => {
+                      if (!isDarkMode && onToggleTheme) onToggleTheme(event);
                     }}
                     className={`flex items-center justify-center space-x-2 p-2.5 rounded-md border text-xs font-semibold transition-all cursor-pointer ${
                       isDarkMode

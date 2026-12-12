@@ -280,6 +280,38 @@ class BookingAndPaymentSystemTest extends TestCase
         $this->assertEquals(10.00, $balance->total_commission_paid);
     }
 
+    public function test_tickets_filter_lists_only_bookings_with_a_valid_voucher(): void
+    {
+        $make = fn (string $ref, string $status, string $payment) => Booking::create([
+            'user_id' => $this->tourist->id,
+            'business_id' => $this->business->id,
+            'booking_reference' => $ref,
+            'customer_name' => 'John Tourist',
+            'customer_email' => 'john.tourist@example.com',
+            'booking_date' => now()->toDateString(),
+            'total_price' => 20.00,
+            'payment_status' => $payment,
+            'status' => $status,
+        ]);
+        $make('BK-CONFIRMED', Booking::STATUS_CONFIRMED, Booking::PAYMENT_UNPAID);
+        $make('BK-COMPLETED-PAID', Booking::STATUS_COMPLETED, Booking::PAYMENT_PAID);
+        $make('BK-PENDING', Booking::STATUS_PENDING, Booking::PAYMENT_UNPAID);
+        $make('BK-CANCELLED-PAID', Booking::STATUS_CANCELLED, Booking::PAYMENT_PAID);
+
+        Sanctum::actingAs($this->tourist);
+
+        $refs = collect($this->getJson('/api/travel/bookings?tickets=1')
+            ->assertOk()
+            ->json('data.bookings'))
+            ->pluck('booking_reference')
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame(['BK-COMPLETED-PAID', 'BK-CONFIRMED'], $refs);
+        $this->assertCount(4, $this->getJson('/api/travel/bookings')->json('data.bookings'));
+    }
+
     public function test_staff_can_verify_qr_code_voucher(): void
     {
         $booking = Booking::create([

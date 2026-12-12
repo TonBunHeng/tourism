@@ -41,13 +41,13 @@ class GallerySeeder extends Seeder
 
         $pAngkorWat = Place::where('name', 'Angkor Wat')->first();
         $pBayon     = Place::where('name', 'Bayon Temple')->first();
-        $pTaProhm   = Place::where('name', 'Ta Prohm (Tomb Raider Temple)')->first();
+        $pTaProhm   = Place::where('name', 'Ta Prohm (Tomb Raider Temple)')->first() ?? Place::where('name', 'Ta Prohm Temple')->first();
         $pBanteaySr = Place::where('name', 'Banteay Srei (Citadel of Women)')->first();
         $pRoyalPal  = Place::where('name', 'Royal Palace & Silver Pagoda')->first();
         $pBokor     = Place::where('name', 'Bokor National Park')->first();
         $pSaracen   = Place::where('name', 'Saracen Bay (Koh Rong Sanloem)')->first();
         $pBousra    = Place::where('name', 'Bou Sra Double-Tier Waterfall')->first() ?? Place::where('name', 'like', '%Bou Sra%')->first();
-        $pYeakLaom  = Place::where('name', 'Yeak Laom Volcanic Lake')->first();
+        $pYeakLaom  = Place::where('name', 'Yeak Laom Volcanic Lake')->first() ?? Place::where('name', 'Yeak Laom Volcanic Crater Lake')->first();
         $pElephant  = Place::where('name', 'Kulen Elephant Forest Sanctuary')->first();
         $pKepCrab   = Place::where('name', 'Kep Crab Market (Phsar Kdam)')->first();
         $pBambooTr  = Place::where('name', 'Bamboo Train (Norry)')->first();
@@ -57,7 +57,7 @@ class GallerySeeder extends Seeder
             [
                 'title' => 'Dawn Reflections over Angkor Wat Lotus Towers',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1569154941061-e231b4725ef1?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Angkor_Wat_Sunrise_%28209237385%29.jpeg/1280px-Angkor_Wat_Sunrise_%28209237385%29.jpeg',
                 'category_id' => $cTemple,
                 'place_id' => $pAngkorWat?->id,
                 'file_size' => '4.2 MB',
@@ -72,7 +72,7 @@ class GallerySeeder extends Seeder
             [
                 'title' => 'Serene Stone Smiles of Avalokiteshvara at Bayon',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Stone_faces_in_Bayon%2C_Angkor.JPG/960px-Stone_faces_in_Bayon%2C_Angkor.JPG',
                 'category_id' => $cTemple,
                 'place_id' => $pBayon?->id,
                 'file_size' => '3.9 MB',
@@ -87,7 +87,7 @@ class GallerySeeder extends Seeder
             [
                 'title' => 'Giant Strangler Fig Roots Hugging Ta Prohm Corridor',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Tree_roots_and_temple%2C_Ta_Prohm%2C_Angkor%2C_Cambodia.jpg/960px-Tree_roots_and_temple%2C_Ta_Prohm%2C_Angkor%2C_Cambodia.jpg',
                 'category_id' => $cTemple,
                 'place_id' => $pTaProhm?->id,
                 'file_size' => '5.1 MB',
@@ -102,7 +102,7 @@ class GallerySeeder extends Seeder
             [
                 'title' => 'Intricate Pink Sandstone Bas-Reliefs of Banteay Srei',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://upload.wikimedia.org/wikipedia/commons/c/c3/Banteay_Srei_Cambodia.jpg',
                 'category_id' => $cTemple,
                 'place_id' => $pBanteaySr?->id,
                 'file_size' => '3.6 MB',
@@ -115,9 +115,10 @@ class GallerySeeder extends Seeder
             ],
             // 5. Royal Palace Phnom Penh
             [
-                'title' => 'Golden Spire Throne Hall of the Royal Palace at Sunset',
+                'title' => 'Royal Palace at Sunset in Phnom Penh',
+                'legacy_title' => 'Golden Spire Throne Hall of the Royal Palace at Sunset',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1508807526345-15e9b5f4eaff?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Royal_Palace_Sunset_-_Flickr_-_radkuch.13.jpg/960px-Royal_Palace_Sunset_-_Flickr_-_radkuch.13.jpg',
                 'category_id' => $cPalace,
                 'place_id' => $pRoyalPal?->id,
                 'file_size' => '4.8 MB',
@@ -130,9 +131,10 @@ class GallerySeeder extends Seeder
             ],
             // 6. Saracen Bay Koh Rong Sanloem
             [
-                'title' => 'Crystal Turquoise Shallows of Saracen Bay Beach',
+                'title' => 'Saracen Bay on Koh Rong Sanloem',
+                'legacy_title' => 'Crystal Turquoise Shallows of Saracen Bay Beach',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Estuary_on_Saracen_Bay%2C_Koh_Rong_Sanloem_-_2.jpg/960px-Estuary_on_Saracen_Bay%2C_Koh_Rong_Sanloem_-_2.jpg',
                 'category_id' => $cIsland,
                 'place_id' => $pSaracen?->id,
                 'file_size' => '3.4 MB',
@@ -145,9 +147,10 @@ class GallerySeeder extends Seeder
             ],
             // 7. Bousra Waterfall
             [
-                'title' => 'Thunderous Double Cascades of Bousra Waterfall in Rainy Season',
+                'title' => 'Bousra Waterfall in Mondulkiri',
+                'legacy_title' => 'Thunderous Double Cascades of Bousra Waterfall in Rainy Season',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Bousra_Waterfall.jpg/960px-Bousra_Waterfall.jpg',
                 'category_id' => $cNature,
                 'place_id' => $pBousra?->id,
                 'file_size' => '5.6 MB',
@@ -160,9 +163,10 @@ class GallerySeeder extends Seeder
             ],
             // 8. Yeak Laom Volcanic Lake
             [
-                'title' => 'Emerald Circular Crater Lake of Yeak Laom from Above',
+                'title' => 'Yeak Laom Crater Lake in Ratanakiri',
+                'legacy_title' => 'Emerald Circular Crater Lake of Yeak Laom from Above',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Yeak_Laom_Lake_in_Paranoma_-Photo_2016-.jpg/960px-Yeak_Laom_Lake_in_Paranoma_-Photo_2016-.jpg',
                 'category_id' => $cNature,
                 'place_id' => $pYeakLaom?->id,
                 'file_size' => '4.5 MB',
@@ -175,9 +179,10 @@ class GallerySeeder extends Seeder
             ],
             // 9. Bokor Mountain Fog
             [
-                'title' => 'Atmospheric Mist Rolling over Bokor Hill Station Plateau',
+                'title' => 'View from Bokor Hill Station',
+                'legacy_title' => 'Atmospheric Mist Rolling over Bokor Hill Station Plateau',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Scenic_View_from_Bokor_Hill_Station_-_Near_Kampot_-_Cambodia_-_04_%2848528869996%29.jpg/960px-Scenic_View_from_Bokor_Hill_Station_-_Near_Kampot_-_Cambodia_-_04_%2848528869996%29.jpg',
                 'category_id' => $cNature,
                 'place_id' => $pBokor?->id,
                 'file_size' => '4.1 MB',
@@ -190,9 +195,10 @@ class GallerySeeder extends Seeder
             ],
             // 10. Kulen Elephant Sanctuary
             [
-                'title' => 'Gentle Giants Grazing in Kulen Forest River Shallows',
+                'title' => 'Elephants Bathing at Kulen Elephant Forest',
+                'legacy_title' => 'Gentle Giants Grazing in Kulen Forest River Shallows',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/KEF_Elephants_Bath.jpg/960px-KEF_Elephants_Bath.jpg',
                 'category_id' => $cEco,
                 'place_id' => $pElephant?->id,
                 'file_size' => '4.9 MB',
@@ -205,9 +211,10 @@ class GallerySeeder extends Seeder
             ],
             // 11. Kep Crab Cooking
             [
-                'title' => 'Fresh Ocean Blue Crabs Wok-Tossed with Green Kampot Pepper',
+                'title' => 'Kep Crab with Green Kampot Pepper',
+                'legacy_title' => 'Fresh Ocean Blue Crabs Wok-Tossed with Green Kampot Pepper',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Fried_crab_with_green_pepper.jpg/960px-Fried_crab_with_green_pepper.jpg',
                 'category_id' => $cDining,
                 'place_id' => $pKepCrab?->id,
                 'file_size' => '3.7 MB',
@@ -222,7 +229,7 @@ class GallerySeeder extends Seeder
             [
                 'title' => 'Cinematic 4K Aerial Drone Flight across Angkor Park',
                 'type' => 'video',
-                'url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+                'url' => 'https://www.youtube.com/watch?v=Mpz0CMjGICg',
                 'category_id' => $cTemple,
                 'place_id' => $pAngkorWat?->id,
                 'file_size' => '48.5 MB',
@@ -235,9 +242,10 @@ class GallerySeeder extends Seeder
             ],
             // 13. Drone Video of Koh Rong Archipelago
             [
-                'title' => 'Island Paradise Aerial Drone Reel: Koh Rong & Sanloem',
+                'title' => 'Koh Rong Sanloem Island Aerial Drone Reel',
+                'legacy_title' => 'Island Paradise Aerial Drone Reel: Koh Rong & Sanloem',
                 'type' => 'video',
-                'url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+                'url' => 'https://www.youtube.com/watch?v=2w9P1yvAkBw',
                 'category_id' => $cIsland,
                 'place_id' => $pSaracen?->id,
                 'file_size' => '38.2 MB',
@@ -250,9 +258,10 @@ class GallerySeeder extends Seeder
             ],
             // 14. Apsara Celestial Dancer (Draft Media)
             [
-                'title' => 'Apsara Celestial Dancer Hand Gestures (Mudra) Study',
+                'title' => 'Khmer Apsara Dance in Siem Reap',
+                'legacy_title' => 'Apsara Celestial Dancer Hand Gestures (Mudra) Study',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Khmer_Apsara_dance.jpg/960px-Khmer_Apsara_dance.jpg',
                 'category_id' => $cCulture,
                 'place_id' => null,
                 'file_size' => '2.8 MB',
@@ -265,9 +274,10 @@ class GallerySeeder extends Seeder
             ],
             // 15. Mekong Floating Houses (Draft Media)
             [
-                'title' => 'Mekong River Floating Fish Farming Community at Dusk',
+                'title' => 'Floating Homes on the Mekong River',
+                'legacy_title' => 'Mekong River Floating Fish Farming Community at Dusk',
                 'type' => 'image',
-                'url' => 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1600&q=80',
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Mekong_floating_homes.jpg/960px-Mekong_floating_homes.jpg',
                 'category_id' => $cCulture,
                 'place_id' => null,
                 'file_size' => '3.1 MB',
@@ -280,9 +290,10 @@ class GallerySeeder extends Seeder
             ],
             // 16. Royal Ballet of Cambodia (Video)
             [
-                'title' => 'Royal Ballet of Cambodia - Sacred Apsara Dance in Angkor Courtyard',
+                'title' => 'Classical Khmer Dance in Siem Reap',
+                'legacy_title' => 'Royal Ballet of Cambodia - Sacred Apsara Dance in Angkor Courtyard',
                 'type' => 'video',
-                'url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+                'url' => 'https://upload.wikimedia.org/wikipedia/commons/6/67/Siem-Reap_Dance_of_Cambodia_%28video%29.webm',
                 'category_id' => $cArts,
                 'place_id' => $pAngkorWat?->id,
                 'file_size' => '32.4 MB',
@@ -295,9 +306,10 @@ class GallerySeeder extends Seeder
             ],
             // 17. Bousra Waterfall Canopy Drone Sweep (Video)
             [
-                'title' => 'Misty Cascades of Bousra Waterfall - 4K Drone Canopy Sweep',
+                'title' => 'Bousra Waterfall in Mondulkiri - Video',
+                'legacy_title' => 'Misty Cascades of Bousra Waterfall - 4K Drone Canopy Sweep',
                 'type' => 'video',
-                'url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+                'url' => 'https://www.youtube.com/watch?v=8_VbsaLxVhY',
                 'category_id' => $cNature,
                 'place_id' => $pBousra?->id,
                 'file_size' => '44.1 MB',
@@ -312,7 +324,7 @@ class GallerySeeder extends Seeder
             [
                 'title' => 'Golden Hour Sunset Cruise along Sisowath Quay & Tonle Sap Confluence',
                 'type' => 'video',
-                'url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+                'url' => 'https://www.youtube.com/watch?v=REOaGLN7oRc',
                 'category_id' => $cPalace,
                 'place_id' => $pRoyalPal?->id,
                 'file_size' => '28.6 MB',
@@ -325,9 +337,10 @@ class GallerySeeder extends Seeder
             ],
             // 19. Battambang Bamboo Train Countryside Ride (Video)
             [
-                'title' => 'Speeding on the Bamboo Train through Battambang Rice Paddies',
+                'title' => 'Riding the Bamboo Train in Battambang',
+                'legacy_title' => 'Speeding on the Bamboo Train through Battambang Rice Paddies',
                 'type' => 'video',
-                'url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
+                'url' => 'https://www.youtube.com/watch?v=ERPjUg2S0ko',
                 'category_id' => $cAdventure,
                 'place_id' => $pBambooTr?->id,
                 'file_size' => '26.8 MB',
@@ -340,9 +353,10 @@ class GallerySeeder extends Seeder
             ],
             // 20. Kulen Elephant Forest Bathing (Video)
             [
-                'title' => 'Elephant Bathing & River Splash in Kulen Mountain Rainforest',
+                'title' => 'Elephants at Kulen Elephant Forest Sanctuary',
+                'legacy_title' => 'Elephant Bathing & River Splash in Kulen Mountain Rainforest',
                 'type' => 'video',
-                'url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
+                'url' => 'https://www.youtube.com/watch?v=KRKuObiHf_Y',
                 'category_id' => $cEco,
                 'place_id' => $pElephant?->id,
                 'file_size' => '35.7 MB',
@@ -355,16 +369,140 @@ class GallerySeeder extends Seeder
             ],
         ];
 
+        // Additional destination photos use verified Wikimedia Commons files.
+        // Keep their engagement empty until visitors interact with them.
+        $additionalPhotos = [
+            [
+                'title' => 'Entrance of the National Museum of Cambodia',
+                'place_name' => 'National Museum of Cambodia',
+                'category_id' => $cCulture,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Entrance_of_the_National_Museum_of_Cambodia.jpg/960px-Entrance_of_the_National_Museum_of_Cambodia.jpg',
+                'tags' => ['NationalMuseum', 'PhnomPenh', 'KhmerHeritage'],
+            ],
+            [
+                'title' => 'Wat Phnom Pagoda in Phnom Penh',
+                'place_name' => 'Wat Phnom Historical Hill',
+                'category_id' => $cTemple,
+                'url' => 'https://upload.wikimedia.org/wikipedia/commons/0/03/Wat_Phnom_Doun_Penh.jpg',
+                'tags' => ['WatPhnom', 'PhnomPenh', 'Pagoda'],
+            ],
+            [
+                'title' => 'South Gate of Angkor Thom',
+                'place_name' => 'Angkor Thom South Gate',
+                'category_id' => $cTemple,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/20171126_South_gate_of_Angkor_Thom_4733_DxO.jpg/960px-20171126_South_gate_of_Angkor_Thom_4733_DxO.jpg',
+                'tags' => ['AngkorThom', 'SouthGate', 'SiemReap'],
+            ],
+            [
+                'title' => 'Pre Rup Temple at Angkor',
+                'place_name' => 'Pre Rup Temple',
+                'category_id' => $cTemple,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Pre_Rup%2C_Angkor%2C_Camboya%2C_2013-08-16%2C_DD_13.JPG/960px-Pre_Rup%2C_Angkor%2C_Camboya%2C_2013-08-16%2C_DD_13.JPG',
+                'tags' => ['PreRup', 'Angkor', 'KhmerArchitecture'],
+            ],
+            [
+                'title' => 'Phnom Kulen Waterfall',
+                'place_name' => 'Phnom Kulen National Park & Waterfall',
+                'category_id' => $cNature,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Phnom_Kulen_waterfall.jpg/960px-Phnom_Kulen_waterfall.jpg',
+                'tags' => ['PhnomKulen', 'Waterfall', 'SiemReap'],
+            ],
+            [
+                'title' => 'Phare Circus in Siem Reap',
+                'place_name' => 'Phare, The Cambodian Circus',
+                'category_id' => $cArts,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Phare_Circus%2C_Siem_Reap%2C_Cambodia_-_49633491216.jpg/960px-Phare_Circus%2C_Siem_Reap%2C_Cambodia_-_49633491216.jpg',
+                'tags' => ['PhareCircus', 'SiemReap', 'Performance'],
+            ],
+            [
+                'title' => 'Ancient Temple at Sambor Prei Kuk',
+                'place_name' => 'Sambor Prei Kuk',
+                'category_id' => $cTemple,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/One_of_many_temples_in_Sambor_Prei_Kuk.jpg/960px-One_of_many_temples_in_Sambor_Prei_Kuk.jpg',
+                'tags' => ['SamborPreiKuk', 'KampongThom', 'AncientTemple'],
+            ],
+            [
+                'title' => 'Silk Weaver at Work on Koh Dach',
+                'place_name' => 'Koh Dach Silk Weaving Island',
+                'category_id' => $cCulture,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Khmer_silk_weaving_Koh_dach.jpg/960px-Khmer_silk_weaving_Koh_dach.jpg',
+                'tags' => ['KohDach', 'SilkWeaving', 'KhmerCraft'],
+            ],
+            [
+                'title' => 'Prasat Preah Vihear Temple',
+                'place_name' => 'Prasat Preah Vihear',
+                'category_id' => $cTemple,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/03_Prasat_Preah_Vihear-nX-06478.jpg/960px-03_Prasat_Preah_Vihear-nX-06478.jpg',
+                'tags' => ['PreahVihear', 'KhmerTemple', 'Heritage'],
+            ],
+            [
+                'title' => 'Prasat Thom Pyramid at Koh Ker',
+                'place_name' => 'Koh Ker 7-Tiered Pyramid Temple',
+                'category_id' => $cTemple,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Koh_Ker_-_Prasat_Thom_-_Prang.jpg/960px-Koh_Ker_-_Prasat_Thom_-_Prang.jpg',
+                'tags' => ['KohKer', 'PrasatThom', 'PyramidTemple'],
+            ],
+            [
+                'title' => 'Phnom Penh Central Market from Above',
+                'place_name' => 'Central Market (Phsar Thmey)',
+                'category_id' => $cCulture,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Aerial_view_of_Phnom_Penh%27s_Central_Market_%28September_2021%29.jpg/960px-Aerial_view_of_Phnom_Penh%27s_Central_Market_%28September_2021%29.jpg',
+                'tags' => ['CentralMarket', 'PhnomPenh', 'CityView'],
+            ],
+            [
+                'title' => 'Stilt Houses in Kampong Phluk',
+                'place_name' => 'Kampong Phluk Stilt & Mangrove Village',
+                'category_id' => $cCulture,
+                'url' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Houses_on_the_water_in_Kampong_Phlouk.jpg/960px-Houses_on_the_water_in_Kampong_Phlouk.jpg',
+                'tags' => ['KampongPhluk', 'StiltHouses', 'VillageLife'],
+            ],
+        ];
+
+        $placeIds = Place::whereIn('name', array_column($additionalPhotos, 'place_name'))
+            ->pluck('id', 'name');
+
+        foreach ($additionalPhotos as $photo) {
+            $mediaItems[] = [
+                'title' => $photo['title'],
+                'type' => 'image',
+                'url' => $photo['url'],
+                'category_id' => $photo['category_id'],
+                'place_id' => $placeIds[$photo['place_name']] ?? null,
+                'file_size' => null,
+                'dimensions' => null,
+                'uploaded_by_user_id' => null,
+                'views_count' => 0,
+                'likes_count' => 0,
+                'status' => 'Published',
+                'tags' => $photo['tags'],
+                'seed_engagement' => false,
+            ];
+        }
+
         foreach ($mediaItems as $mData) {
             $tags = $mData['tags'] ?? [];
-            unset($mData['tags']);
+            $legacyTitle = $mData['legacy_title'] ?? null;
+            $seedEngagement = $mData['seed_engagement'] ?? true;
+            unset($mData['tags'], $mData['legacy_title'], $mData['seed_engagement']);
 
-            $media = GalleryMedia::updateOrCreate(
-                ['title' => $mData['title']],
-                $mData
-            );
+            // Match a previous seed title as well, so reseeding updates the existing row.
+            $media = GalleryMedia::where('title', $mData['title'])->first();
+            if (!$media && $legacyTitle) {
+                $media = GalleryMedia::where('title', $legacyTitle)->first();
+            }
+            $wasCreated = !$media;
+            if ($media) {
+                // Keep engagement and publication state when refreshing the seeded media.
+                $media->update([
+                    'title' => $mData['title'],
+                    'url' => $mData['url'],
+                    'place_id' => $mData['place_id'],
+                ]);
+            } else {
+                $media = GalleryMedia::create($mData);
+            }
 
-            foreach ($tags as $tag) {
+            foreach ($wasCreated ? $tags : [] as $tag) {
                 GalleryMediaTag::firstOrCreate([
                     'media_id' => $media->id,
                     'tag_name' => $tag,
@@ -372,7 +510,7 @@ class GallerySeeder extends Seeder
             }
 
             // Seed engaging user comments
-            if ($media->status === 'Published') {
+            if ($wasCreated && $seedEngagement && $media->status === 'Published') {
                 GalleryComment::firstOrCreate(
                     ['gallery_media_id' => $media->id, 'user_id' => $userVit->id],
                     [

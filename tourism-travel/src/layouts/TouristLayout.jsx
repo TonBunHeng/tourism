@@ -27,7 +27,7 @@ import {
   Map
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { toggleTheme, isDarkTheme, getInitialTheme } from '../utils/Theme';
+import { toggleTheme, isDarkTheme, getInitialTheme, THEME_CHANGE_EVENT } from '../utils/Theme';
 import notificationService from '../services/notificationService';
 import realtimeHub from '../utils/realtimeHub';
 import logoImg from '../assets/images/tourism_logo.png';
@@ -156,9 +156,14 @@ export default function TouristLayout() {
     };
   }, []);
 
-  const handleToggleTheme = () => {
-    const next = toggleTheme(theme);
-    setTheme(next);
+  useEffect(() => {
+    const handleThemeChange = (event) => setTheme(event.detail.theme);
+    window.addEventListener(THEME_CHANGE_EVENT, handleThemeChange);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, handleThemeChange);
+  }, []);
+
+  const handleToggleTheme = (event) => {
+    toggleTheme(theme, event);
   };
 
   const handleOpenDropdown = (menuKey) => {

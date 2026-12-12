@@ -116,4 +116,30 @@ class AiAssistantTest extends TestCase
         $convertResponse->assertStatus(200)
             ->assertJson(['success' => true]);
     }
+
+    public function test_ai_status_reports_online_when_ai_service_is_healthy(): void
+    {
+        Http::fake(['*/api/health' => Http::response([
+            'status' => 'healthy',
+            'service' => 'Angkor Verse AI API',
+            'gemini_available' => true,
+        ], 200)]);
+
+        $this->getJson('/api/travel/ai/status')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'online')
+            ->assertJsonPath('data.gemini_available', true);
+    }
+
+    public function test_ai_status_reports_offline_when_ai_service_is_unreachable(): void
+    {
+        Http::fake(function () {
+            throw new \Illuminate\Http\Client\ConnectionException('Connection refused');
+        });
+
+        $this->getJson('/api/travel/ai/status')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'offline')
+            ->assertJsonPath('data.gemini_available', false);
+    }
 }

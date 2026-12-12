@@ -59,6 +59,22 @@ class TravelBookingController extends Controller
             }
         }
 
+        // Tickets: bookings whose entry voucher is valid (same rule as the app's booking detail).
+        if ($request->boolean('tickets')) {
+            $query->whereNotNull('qr_code_token')
+                ->whereNotIn('status', [
+                    Booking::STATUS_CANCELLED,
+                    Booking::STATUS_REJECTED,
+                    Booking::STATUS_EXPIRED,
+                    Booking::STATUS_REFUND_PENDING,
+                    Booking::STATUS_REFUNDED,
+                ])
+                ->where(function ($q) {
+                    $q->whereIn('status', [Booking::STATUS_CONFIRMED, Booking::STATUS_IN_PROGRESS])
+                        ->orWhere('payment_status', Booking::PAYMENT_PAID);
+                });
+        }
+
         if ($type = $request->input('booking_type')) {
             $query->where('booking_type', $type);
         }

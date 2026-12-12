@@ -1,15 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Sun, Moon, Monitor } from 'lucide-react';
-import { getInitialTheme, applyTheme, THEME_CHANGE_EVENT } from '../../utils/Theme';
+import { getInitialTheme, applyThemeWithTransition, THEME_CHANGE_EVENT } from '../../utils/Theme';
 import { useLanguage } from '../../i18n';
 
 export default function PreferencesTab() {
   const { currentLang, setLanguage, t } = useLanguage();
   const [currentTheme, setCurrentTheme] = useState(() => getInitialTheme());
 
-  const handleThemeChange = (themeId) => {
-    setCurrentTheme(themeId);
-    applyTheme(themeId);
+  const handleThemeChange = (themeId, event) => {
+    applyThemeWithTransition(themeId, event);
   };
 
   useEffect(() => {
@@ -41,7 +40,7 @@ export default function PreferencesTab() {
               <button
                 key={theme.id}
                 type="button"
-                onClick={() => handleThemeChange(theme.id)}
+                onClick={(event) => handleThemeChange(theme.id, event)}
                 className={`p-3 sm:p-4 rounded-md border-2 transition-all text-center cursor-pointer ${
                   isSelected
                     ? 'border-[var(--color-input)] bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'

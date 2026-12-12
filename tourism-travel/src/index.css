@@ -1,6 +1,26 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The incoming theme expands over the old snapshot, keeping existing colors. */
+html.theme-transition::view-transition-old(root),
+html.theme-transition::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-transition::view-transition-old(root) { z-index: 1; }
+html.theme-transition::view-transition-new(root) { z-index: 2; }
+html.theme-transition::view-transition-group(root) { animation-duration: 600ms; }
+html.theme-transition::view-transition { pointer-events: none; }
+
+/* Capture final theme colors instead of intermediate hover/color transitions. */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: none !important;
+}
+
 @theme {
   /* Fonts matching angkorvers.vercel.app */
   --font-sans: 'Inter', 'Kantumruy Pro', system-ui, -apple-system, sans-serif;

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, Sun, Moon, ArrowRight, Ban, AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
-import { getInitialTheme, applyTheme, isDarkTheme, THEME_CHANGE_EVENT } from "../../utils/Theme";
+import { getInitialTheme, applyThemeWithTransition, isDarkTheme, THEME_CHANGE_EVENT } from "../../utils/Theme";
 import authService from "../../services/authService";
 import { useAlert } from "../../context/AlertContext";
 
@@ -71,10 +71,9 @@ export default function Login() {
     };
   }, []);
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = (event) => {
     const nextTheme = isDarkMode ? "light" : "dark";
-    applyTheme(nextTheme);
-    setIsDarkMode(!isDarkMode);
+    applyThemeWithTransition(nextTheme, event);
   };
 
   const handleChange = (e) => {

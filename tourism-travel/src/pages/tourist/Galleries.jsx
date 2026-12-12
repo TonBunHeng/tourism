@@ -21,6 +21,7 @@ import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import ModalPortal from '../../components/common/ModalPortal';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
+import { getYouTubeVideoId, getYouTubeEmbedUrl, getYouTubeThumbnailUrl, getGallerySourceUrl } from '../../utils/galleryVideo';
 
 const ITEMS_PER_PAGE = 9;
 const VIDEO_EXT_RE = /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i;
@@ -401,6 +402,7 @@ export default function Galleries() {
             {paginatedGalleries.map((photo) => {
               const photoUrl = getMediaUrl(photo);
               const isVideo = isVideoItem(photo);
+              const youtubeId = getYouTubeVideoId(photoUrl);
               return (
                 <div
                   key={photo.id}
@@ -421,7 +423,13 @@ export default function Galleries() {
                   className="group relative h-80 rounded-md overflow-hidden bg-slate-100 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-800 shadow-xs hover:shadow-2xl transition-all duration-300 cursor-pointer"
                 >
                   {photoUrl ? (
-                    isVideo ? (
+                    isVideo && youtubeId ? (
+                      <img
+                        src={getYouTubeThumbnailUrl(youtubeId)}
+                        alt={photo.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : isVideo ? (
                       <video
                         key={photoUrl}
                         data-gallery-card="true"
@@ -542,11 +550,24 @@ export default function Galleries() {
                   const activeUrl = getMediaUrl(activePhoto);
                   const activeStreamUrl = getStreamMediaUrl(activePhoto);
                   const activeIsVideo = isVideoItem(activePhoto);
+                  const youtubeId = getYouTubeVideoId(activeUrl);
                   if (!activeUrl) {
                     return (
                       <div className="w-full aspect-video rounded-md bg-slate-200/70 dark:bg-zinc-900 flex items-center justify-center text-slate-400 dark:text-zinc-500">
                         {activeIsVideo ? <Video size={40} /> : <Images size={40} />}
                       </div>
+                    );
+                  }
+                  if (activeIsVideo && youtubeId) {
+                    return (
+                      <iframe
+                        key={youtubeId}
+                        src={getYouTubeEmbedUrl(youtubeId)}
+                        title={activePhoto.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                        className="w-full aspect-video max-h-[70vh] rounded-md bg-zinc-900 shadow-xs"
+                      />
                     );
                   }
                   if (activeIsVideo && videoError) {
@@ -611,6 +632,16 @@ export default function Galleries() {
                       <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
                         {activePhoto.description}
                       </p>
+                    )}
+                    {getGallerySourceUrl(getMediaUrl(activePhoto)) && (
+                      <a
+                        href={getGallerySourceUrl(getMediaUrl(activePhoto))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                      >
+                        Media source and credits
+                      </a>
                     )}
                   </div>
 

@@ -9,7 +9,7 @@ import {
   Maximize2
 } from 'lucide-react';
 import {
-  applyTheme,
+  applyThemeWithTransition,
   applySidebarStyle,
   applyCompactSidebar,
   applyFontSize,
@@ -24,14 +24,14 @@ import { useLanguage } from '../../i18n';
 export default function AppearanceTab({ settings, setSettings }) {
   const { t } = useLanguage();
 
-  const handleChange = (field, value) => {
+  const handleChange = (field, value, event) => {
     setSettings((prev) => ({
       ...prev,
       [field]: value
     }));
 
     if (field === 'theme') {
-      applyTheme(value);
+      applyThemeWithTransition(value, event);
     } else if (field === 'sidebarStyle') {
       applySidebarStyle(value);
     } else if (field === 'compactSidebar') {
@@ -154,7 +154,7 @@ export default function AppearanceTab({ settings, setSettings }) {
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => handleChange('theme', opt.id)}
+                onClick={(event) => handleChange('theme', opt.id, event)}
                 className={`flex flex-col items-start p-4 rounded-md border text-left transition-all relative cursor-pointer ${
                   isSelected
                     ? 'border-[var(--color-primary)] bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)] ring-2 ring-[var(--color-primary)]/20'

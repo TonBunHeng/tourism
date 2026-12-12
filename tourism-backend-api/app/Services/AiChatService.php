@@ -380,16 +380,40 @@ class AiChatService
      */
     public function getStatus(): array
     {
+        // Ask the AI service itself (its /api/health route) whether it is up, instead of
+        // always answering "online": clients show their offline notice from this. The answer
+        // is cached briefly so screens that poll it do not each wait on a dead service.
+        $data = Cache::remember('ai_service_status', 15, function () {
+            try {
+                $response = Http::baseUrl($this->baseUrl)
+                    ->timeout(min($this->timeout, 2))
+                    ->connectTimeout(2)
+                    ->acceptJson()
+                    ->get('/api/health');
+
+                if ($response->successful()) {
+                    return [
+                        'status' => 'online',
+                        'service' => $response->json('service') ?? 'AngkorVerse AI Engine',
+                        'gemini_available' => (bool) $response->json('gemini_available', false),
+                    ];
+                }
+
+                Log::warning('AiChatService health check returned HTTP ' . $response->status());
+            } catch (\Throwable $e) {
+                Log::warning('AiChatService health check failed: ' . $e->getMessage());
+            }
+
+            return [
+                'status' => 'offline',
+                'service' => 'AngkorVerse AI Engine',
+                'gemini_available' => false,
+            ];
+        });
+
         return [
             'success' => true,
-            'data' => [
-                'status' => 'online',
-                'service' => 'AngkorVerse AI Engine',
-                'gemini_available' => true,
-                'weather_cache' => 'active',
-                'currency_cache' => 'active',
-                'version' => '2.5.0',
-            ],
+            'data' => $data,
         ];
     }
 

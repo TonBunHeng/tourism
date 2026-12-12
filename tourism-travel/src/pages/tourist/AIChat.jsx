@@ -23,6 +23,7 @@ import {
   DEFAULT_USER_PROFILE 
 } from '../../utils/chatUtils';
 import { setPageTitle } from '../../utils/PagesTitle';
+import { toggleTheme, THEME_CHANGE_EVENT } from '../../utils/Theme';
 
 export default function AIChat() {
   const { user, token } = useAuth();
@@ -150,11 +151,14 @@ export default function AIChat() {
   };
 
   // Sync dark theme with document root
-  const handleToggleTheme = () => {
-    const nextDark = !isDarkMode;
-    setIsDarkMode(nextDark);
-    localStorage.setItem('theme', nextDark ? 'dark' : 'light');
-    document.documentElement.classList.toggle('dark', nextDark);
+  useEffect(() => {
+    const handleThemeChange = (event) => setIsDarkMode(event.detail.isDark);
+    window.addEventListener(THEME_CHANGE_EVENT, handleThemeChange);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, handleThemeChange);
+  }, []);
+
+  const handleToggleTheme = (event) => {
+    toggleTheme(isDarkMode ? 'dark' : 'light', event);
   };
 
   // Sync language

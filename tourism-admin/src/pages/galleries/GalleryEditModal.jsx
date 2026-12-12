@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, ChevronDown, Upload, Trash2, Loader2 } from 'lucide-react';
 import uploadService from '../../services/uploadService';
 import { useLanguage } from '../../i18n';
+import { getYouTubeVideoId, getYouTubeEmbedUrl } from '../../utils/galleryVideo';
 
 export default function GalleryEditModal({
   isOpen,
@@ -109,7 +110,15 @@ export default function GalleryEditModal({
 
             {editingMedia.url ? (
               <div className="relative w-full h-44 rounded-md overflow-hidden border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-black/90 group shadow-sm">
-                {editingMedia.type === 'video' || /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(String(editingMedia.url).split('#')[0]) ? (
+                {getYouTubeVideoId(editingMedia.url) ? (
+                  <iframe
+                    src={getYouTubeEmbedUrl(getYouTubeVideoId(editingMedia.url))}
+                    title={editingMedia.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    className="w-full h-full bg-black"
+                  />
+                ) : editingMedia.type === 'video' || /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(String(editingMedia.url).split('#')[0]) ? (
                   <video
                     key={editingMedia.url}
                     src={editingMedia.url}
