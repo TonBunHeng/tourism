@@ -1,35 +1,16 @@
-import { useRef } from 'react';
-import { Download, FileSpreadsheet, BarChart2, Calendar, X } from 'lucide-react';
+import { Download, FileSpreadsheet, FileDown, BarChart2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../i18n';
+import DateRangeFilter from './DateRangeFilter';
 
 export default function ReportsHeader({
-  selectedDay,
-  setSelectedDay,
-  onSubmitFilter,
+  dateRange,
+  setDateRange,
   onResetFilter,
   onExportPDF,
-  onExportExcel,
-  isSubmitting,
-  isResetting
+  onExportExcel
 }) {
   const { t } = useLanguage();
-  const dateInputRef = useRef(null);
-
-  const handleOpenPicker = () => {
-    if (dateInputRef.current) {
-      if (typeof dateInputRef.current.showPicker === 'function') {
-        try {
-          dateInputRef.current.showPicker();
-        } catch {
-          dateInputRef.current.focus();
-        }
-      } else {
-        dateInputRef.current.focus();
-      }
-    }
-  };
-
   // Shared class so Submit / Reset / PDF / Excel are consistent in size
   const actionBtnClass =
     'flex items-center justify-center gap-1.5 md:gap-2 px-3.5 sm:px-4 py-2 text-xs md:text-sm font-medium rounded-md transition-colors cursor-pointer disabled:opacity-50 shrink-0';
@@ -56,45 +37,30 @@ export default function ReportsHeader({
             <span>{t('reports.btnAnalytics', 'Analytics')}</span>
           </Link>
 
-          {/* Date Filter Controls */}
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap w-full sm:w-auto">
-            {/* Styled Date Picker Button */}
-            <div
-              onClick={handleOpenPicker}
-              className="relative flex items-center justify-center gap-1.5 md:gap-2 px-3.5 py-2 text-xs md:text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] hover:bg-gray-100 dark:hover:bg-gray-800 text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] transition-colors shrink-0 cursor-pointer shadow-xs"
-            >
-              <input
-                ref={dateInputRef}
-                type="date"
-                value={selectedDay || ''}
-                onChange={(e) => {
-                  setSelectedDay(e.target.value);
-                  if (onSubmitFilter) onSubmitFilter(e.target.value);
-                }}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                title={selectedDay 
-                  ? t('reports.selectedDateTitle', { date: selectedDay }, `Selected Date: ${selectedDay}`) 
-                  : t('reports.selectDateFilterTitle', 'Select Date Filter')}
-              />
-              <Calendar className="w-4 h-4 text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] shrink-0" />
-              <span className="font-semibold text-xs md:text-sm tracking-tight text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
-                {selectedDay || t('reports.dateFilter', 'Date Filter')}
-              </span>
-              {selectedDay && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedDay('');
-                    if (onResetFilter) onResetFilter();
-                  }}
-                  className="relative z-20 p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-400 hover:text-red-500 cursor-pointer ml-1"
-                  title={t('reports.clearDate', 'Clear Date')}
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+          {/* Export Center: complete server-side exports, templates and history */}
+          <Link
+            to="/reports/exports"
+            title={t('reports.btnExportCenterHint', 'Complete exports, templates and report history')}
+            className="flex items-center justify-center gap-1.5 md:gap-2 px-4 py-2 text-xs md:text-sm font-medium rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] transition-colors shrink-0 cursor-pointer shadow-xs"
+          >
+            <FileDown className="w-4 h-4 shrink-0" />
+            <span>{t('reports.btnExportCenter', 'Export Center')}</span>
+          </Link>
+
+          {/* Date Range Filter */}
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <DateRangeFilter value={dateRange} onChange={setDateRange} className="w-full sm:w-auto" />
+            {dateRange.preset !== 'all' && (
+              <button
+                type="button"
+                onClick={onResetFilter}
+                className="p-2 rounded-md text-gray-400 hover:text-red-500 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer shrink-0"
+                title={t('reports.clearDate', 'Clear Date')}
+                aria-label={t('reports.clearDate', 'Clear Date')}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {/* Export PDF & Excel Row */}

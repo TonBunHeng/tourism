@@ -154,7 +154,7 @@ export default function ReportsStats({
       },
       {
         label: t('reports.statAverageScore', 'Average Score'),
-        value: avgRating ? `${avgRating} ★` : '4.9 ★',
+        value: avgRating ? `${avgRating} ★` : '—',
         subtext: t('reports.subtextAverageScore', 'Composite data quality score'),
         icon: Star,
         color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',

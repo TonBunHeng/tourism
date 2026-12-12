@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProvinceResource;
 use App\Models\Province;
+use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,6 +66,8 @@ class ProvinceController extends Controller
 
         $province = Province::create($validated);
 
+        AuditLogger::log('province_created', 'Province', $province->id, "Created province '{$province->name}'", null, $validated);
+
         return $this->successResponse(new ProvinceResource($province), 'Province created successfully.', 201);
     }
 
@@ -100,7 +103,10 @@ class ProvinceController extends Controller
             'rating' => 'sometimes|numeric|min:0|max:5',
         ]);
 
+        $oldValues = $province->only(array_keys($validated));
         $province->update($validated);
+
+        AuditLogger::log('province_updated', 'Province', $province->id, "Updated province '{$province->name}'", $oldValues, $validated);
 
         return $this->successResponse(new ProvinceResource($province), 'Province updated successfully.');
     }
@@ -113,7 +119,10 @@ class ProvinceController extends Controller
             return $this->errorResponse('Province not found.', 404);
         }
 
+        $snapshot = $province->only(['name', 'type', 'status', 'population', 'area']);
         $province->delete();
+
+        AuditLogger::log('province_deleted', 'Province', (int) $id, "Deleted province '{$snapshot['name']}'", $snapshot, null);
 
         return $this->successResponse(null, 'Province deleted successfully.');
     }

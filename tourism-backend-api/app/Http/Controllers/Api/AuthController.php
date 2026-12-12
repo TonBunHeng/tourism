@@ -524,6 +524,8 @@ class AuthController extends Controller
             'password_hash' => Hash::make($validated['new_password']),
         ]);
 
+        AuditLogger::log('password_updated', 'User', $user->id, "{$user->name} changed their password");
+
         return $this->successResponse(null, 'Password changed successfully.');
     }
 

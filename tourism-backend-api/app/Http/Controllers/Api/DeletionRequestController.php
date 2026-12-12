@@ -17,6 +17,7 @@ use App\Models\Review;
 use App\Models\Tour;
 use App\Models\Business;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -178,6 +179,20 @@ class DeletionRequestController extends Controller
 
         $delRequest->load(['user', 'processedBy', 'items']);
 
+        AuditLogger::log(
+            'deletion_request_created',
+            'DeletionRequest',
+            $delRequest->id,
+            "Submitted {$delRequest->request_type} deletion request #{$delRequest->id}",
+            null,
+            [
+                'request_type' => $delRequest->request_type,
+                'urgency' => $delRequest->urgency,
+                'reason' => $delRequest->reason,
+                'items' => $delRequest->items->map(fn ($i) => "{$i->item_type}#{$i->item_id} {$i->item_name}")->all(),
+            ]
+        );
+
         \App\Models\Notification::createNotification([
             'type' => 'deletion_request',
             'category' => 'Alerts',
@@ -231,6 +246,12 @@ class DeletionRequestController extends Controller
         ]);
 
         $newStatus = $validated['status'];
+        $oldStatus = $delRequest->status;
+
+        // Snapshot what is about to be removed: once deleted, the audit entry is the only record.
+        $targetSnapshot = $delRequest->request_type === 'account'
+            ? ['account' => $delRequest->user ? "User#{$delRequest->user->id} {$delRequest->user->name} <{$delRequest->user->email}>" : null]
+            : ['items' => $delRequest->items->map(fn ($i) => "{$i->item_type}#{$i->item_id} {$i->item_name}")->all()];
 
         // If Approved, actually execute deletion of target item or account
         if ($newStatus === 'approved') {
@@ -300,6 +321,22 @@ class DeletionRequestController extends Controller
         ]);
 
         $delRequest->load(['user', 'processedBy', 'items']);
+
+        $action = match ($newStatus) {
+            'approved' => 'deletion_request_approved',
+            'rejected' => 'deletion_request_rejected',
+            default => 'deletion_request_status_updated',
+        };
+        AuditLogger::log(
+            $action,
+            'DeletionRequest',
+            $delRequest->id,
+            $newStatus === 'approved'
+                ? "Approved deletion request #{$delRequest->id} and deleted the {$delRequest->request_type}"
+                : "Set deletion request #{$delRequest->id} to {$newStatus}",
+            ['status' => $oldStatus],
+            ['status' => $newStatus, 'admin_notes' => $validated['admin_notes'] ?? null] + $targetSnapshot
+        );
 
         return $this->successResponse(
             new DeletionRequestResource($delRequest),

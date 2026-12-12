@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SystemSettingResource;
 use App\Models\SystemSetting;
+use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -76,6 +77,10 @@ class SystemSettingController extends Controller
             'settings.*.description' => 'nullable|string|max:255',
         ]);
 
+        $before = SystemSetting::pluck('setting_value', 'setting_key')->all();
+        $changedOld = [];
+        $changedNew = [];
+
         foreach ($validated['settings'] as $item) {
             $rawVal = $item['value'] ?? null;
             $valStr = null;
@@ -89,6 +94,13 @@ class SystemSettingController extends Controller
                 }
             }
 
+            $oldStr = $before[$item['key']] ?? null;
+            if (!array_key_exists($item['key'], $before) || $oldStr !== $valStr) {
+                $isSecret = (bool) preg_match('/secret|password|token|api_?key|private/i', $item['key']);
+                $changedOld[$item['key']] = $isSecret ? '[hidden]' : $oldStr;
+                $changedNew[$item['key']] = $isSecret ? '[hidden]' : $valStr;
+            }
+
             SystemSetting::updateOrCreate(
                 ['setting_key' => $item['key']],
                 [
@@ -96,6 +108,17 @@ class SystemSettingController extends Controller
                     'setting_group' => $item['group'] ?? 'general',
                     'description' => $item['description'] ?? null,
                 ]
+            );
+        }
+
+        if (!empty($changedNew)) {
+            AuditLogger::log(
+                'settings_updated',
+                'SystemSetting',
+                null,
+                'Updated system settings: ' . implode(', ', array_keys($changedNew)),
+                $changedOld,
+                $changedNew
             );
         }
 

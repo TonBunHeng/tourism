@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BlockedIp;
 use App\Models\LoginAttempt;
 use App\Models\SecurityAlert;
+use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -126,7 +127,17 @@ class SecurityAlertController extends Controller
             return $this->errorResponse('Security alert not found.', 404);
         }
 
+        $snapshot = $alert->only(['type', 'email', 'ip_address', 'attempts', 'message']);
         $alert->delete();
+
+        AuditLogger::log(
+            'security_alert_deleted',
+            'SecurityAlert',
+            (int) $id,
+            "Deleted security alert #{$id} ({$snapshot['type']}, IP {$snapshot['ip_address']})",
+            $snapshot,
+            null
+        );
 
         return response()->json([
             'success' => true,
@@ -147,7 +158,17 @@ class SecurityAlertController extends Controller
      */
     public function clearAll(): JsonResponse
     {
+        $count = SecurityAlert::count();
         SecurityAlert::query()->delete();
+
+        AuditLogger::log(
+            'security_alerts_bulk_deleted',
+            'SecurityAlert',
+            null,
+            "Cleared all security alerts ({$count} removed)",
+            ['count' => $count],
+            null
+        );
 
         return response()->json([
             'success' => true,
@@ -187,6 +208,15 @@ class SecurityAlertController extends Controller
             ]
         );
 
+        AuditLogger::log(
+            'ip_blocked',
+            'BlockedIp',
+            $blocked->id,
+            "Blocked IP {$ip}",
+            null,
+            ['ip_address' => $ip, 'reason' => $reason]
+        );
+
         return $this->successResponse($blocked, "IP address {$ip} has been blocked successfully.");
     }
 
@@ -200,7 +230,19 @@ class SecurityAlertController extends Controller
         ]);
 
         $ip = trim($request->ip_address);
+        $existing = BlockedIp::where('ip_address', $ip)->first();
         BlockedIp::where('ip_address', $ip)->delete();
+
+        if ($existing) {
+            AuditLogger::log(
+                'ip_unblocked',
+                'BlockedIp',
+                $existing->id,
+                "Unblocked IP {$ip}",
+                ['ip_address' => $ip, 'reason' => $existing->reason, 'blocked_by' => $existing->blocked_by],
+                null
+            );
+        }
 
         return $this->successResponse(null, "IP address {$ip} has been unblocked.");
     }
@@ -275,7 +317,17 @@ class SecurityAlertController extends Controller
             return $this->errorResponse('Login attempt log not found.', 404);
         }
 
+        $snapshot = $attempt->only(['email', 'ip_address', 'success', 'failure_reason']);
         $attempt->delete();
+
+        AuditLogger::log(
+            'login_attempt_deleted',
+            'LoginAttempt',
+            (int) $id,
+            "Deleted login attempt record #{$id} ({$snapshot['email']}, IP {$snapshot['ip_address']})",
+            $snapshot,
+            null
+        );
 
         return response()->json([
             'success' => true,
@@ -293,7 +345,17 @@ class SecurityAlertController extends Controller
      */
     public function clearLoginAttempts(): JsonResponse
     {
+        $count = LoginAttempt::count();
         LoginAttempt::query()->delete();
+
+        AuditLogger::log(
+            'login_attempts_bulk_deleted',
+            'LoginAttempt',
+            null,
+            "Cleared all login attempt records ({$count} removed)",
+            ['count' => $count],
+            null
+        );
 
         return response()->json([
             'success' => true,

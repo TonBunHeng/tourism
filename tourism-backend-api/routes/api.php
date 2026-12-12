@@ -21,9 +21,11 @@ use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\GalleryController;
 use App\Http\Controllers\Api\Guide\GuideController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\AdminAnnouncementController;
 use App\Http\Controllers\Api\PlaceController;
 use App\Http\Controllers\Api\ProvinceController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\ReportExportController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SecurityAlertController;
 use App\Http\Controllers\Api\SyncController;
@@ -577,6 +579,23 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::get('/dashboard/stats', [DashboardController::class, 'index']);
     });
     Route::get('/reports/analytics', [ReportController::class, 'analytics'])->middleware('permission:reports');
+    Route::get('/reports/filter-options', [ReportController::class, 'filterOptions'])->middleware('permission:reports');
+    Route::get('/reports/insights', [ReportController::class, 'insights'])->middleware('permission:reports');
+
+    // Server-side report exports, report history and saved export templates.
+    // Each kind is checked again in the controller (datasets / insights: reports, audit: tracking).
+    Route::middleware('permission:reports,tracking')->prefix('reports')->group(function () {
+        Route::get('/exports', [ReportExportController::class, 'index']);
+        Route::post('/exports', [ReportExportController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/exports/{id}', [ReportExportController::class, 'show'])->whereNumber('id');
+        Route::post('/exports/{id}/rerun', [ReportExportController::class, 'rerun'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::get('/exports/{id}/download', [ReportExportController::class, 'download'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::delete('/exports/{id}', [ReportExportController::class, 'destroy'])->whereNumber('id');
+        Route::get('/templates', [ReportExportController::class, 'templates']);
+        Route::post('/templates', [ReportExportController::class, 'storeTemplate']);
+        Route::put('/templates/{id}', [ReportExportController::class, 'updateTemplate'])->whereNumber('id');
+        Route::delete('/templates/{id}', [ReportExportController::class, 'destroyTemplate'])->whereNumber('id');
+    });
     Route::get('/reviews/analytics', [ReviewController::class, 'analytics'])->middleware('permission:ratings');
     Route::get('/favorites/analytics', [FavoriteController::class, 'analytics'])->middleware('permission:favorites');
 
@@ -719,6 +738,18 @@ Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
         Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
         Route::delete('/notifications', [NotificationController::class, 'clearAll']);
     });
+
+    // Announcements: admin-composed broadcasts to user inboxes (and optionally email)
+    Route::prefix('admin/announcements')
+        ->middleware(['role:admin,super_admin', 'permission:notifications'])
+        ->group(function () {
+            Route::get('/', [AdminAnnouncementController::class, 'index']);
+            Route::post('/', [AdminAnnouncementController::class, 'store']);
+            Route::post('/preview', [AdminAnnouncementController::class, 'preview']);
+            Route::get('/lookup', [AdminAnnouncementController::class, 'lookup']);
+            Route::post('/{id}/cancel', [AdminAnnouncementController::class, 'cancel'])->whereNumber('id');
+            Route::post('/{id}/recall', [AdminAnnouncementController::class, 'recall'])->whereNumber('id');
+        });
 
     /*
     |--------------------------------------------------------------------------

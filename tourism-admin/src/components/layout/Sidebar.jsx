@@ -5,9 +5,9 @@ import tourism_app_icon from "../../assets/images/tourism_app_icon.png";
 import {
   LayoutGrid, MapPinned, Tags, Images, CalendarDays,
   Star, Heart, Trash2, Settings, LogOut,
-  Users, User, X, FileText, ShieldCheck, Bell, Globe, Building2,
+  Users, User, X, FileText, FileDown, ShieldCheck, Bell, Globe, Building2,
   CalendarCheck, Sparkles, UserCheck, ChevronDown, Compass, Activity,
-  CreditCard, DollarSign, ArrowUpRight, RotateCcw, Percent, LifeBuoy
+  CreditCard, DollarSign, ArrowUpRight, RotateCcw, Percent, LifeBuoy, Megaphone
 } from "lucide-react";
 import LogoutAlert from './LogoutAlert';
 import { normalizeRole } from '../../services/authService';
@@ -22,8 +22,10 @@ import {
 
 /* -------------------------------------------------------------------------- */
 /*  Navigation config                                                         */
-/*  requires: 'privileged' (full admin roles) | 'super_admin'                 */
+/*  requires: 'privileged' | 'super_admin' | 'full_admin' (admin roles,      */
+/*            checked in addition to permission)                            */
 /*  match:    extra pathnames that should mark the item as active             */
+/*  exclude:  pathnames under `match` that belong to another item              */
 /* -------------------------------------------------------------------------- */
 
 const NAV_SECTIONS = [
@@ -73,16 +75,10 @@ const NAV_SECTIONS = [
     title: 'Engagement',
     titleKey: 'sidebar.engagement',
     items: [
-      {
-        name: 'Reviews & Feedback',
-        key: 'sidebar.reviewsFeedback',
-        icon: Star,
-        children: [
-          { name: 'Ratings & Reviews', key: 'sidebar.ratingsReviews', icon: Star, path: '/ratings', match: ['/ratings', '/reviews'], permission: 'ratings' },
-          { name: 'Favorites', key: 'sidebar.favorites', icon: Heart, path: '/favorites', permission: 'favorites' },
-        ],
-      },
+      { name: 'Ratings & Reviews', key: 'sidebar.ratingsReviews', icon: Star, path: '/ratings', match: ['/ratings', '/reviews'], permission: 'ratings' },
+      { name: 'Favorites', key: 'sidebar.favorites', icon: Heart, path: '/favorites', permission: 'favorites' },
       { name: 'Notifications', key: 'sidebar.notifications', icon: Bell, path: '/notifications', permission: 'notifications' },
+      { name: 'Announcements', key: 'sidebar.announcements', icon: Megaphone, path: '/announcements', permission: 'notifications', requires: 'full_admin' },
       { name: 'Help Center & Support', key: 'sidebar.helpSupport', icon: LifeBuoy, path: '/support', permission: 'support' },
     ],
   },
@@ -105,9 +101,10 @@ const NAV_SECTIONS = [
         name: 'Reports & Analytics',
         key: 'sidebar.reportsAnalytics',
         icon: FileText,
-        permission: 'reports',
+        permission: ['reports', 'tracking'],
         children: [
-          { name: 'Reports', key: 'sidebar.reports', icon: FileText, path: '/reports', match: ['/reports'], permission: 'reports' },
+          { name: 'Reports', key: 'sidebar.reports', icon: FileText, path: '/reports', match: ['/reports'], exclude: ['/reports/exports'], permission: 'reports' },
+          { name: 'Export Center', key: 'sidebar.exportCenter', icon: FileDown, path: '/reports/exports', permission: ['reports', 'tracking'] },
         ],
       },
       { name: 'Profile', key: 'sidebar.profile', icon: User, path: '/profile' },
@@ -118,6 +115,7 @@ const NAV_SECTIONS = [
 ];
 
 const canAccess = (item, user) => {
+  if (item.requires === 'full_admin' && !['super_admin', 'admin'].includes(normalizeRole(user?.role))) return false;
   if (item.permission) return hasUserPermission(user, item.permission);
   if (item.requires === 'super_admin') return normalizeRole(user?.role) === 'super_admin';
   if (item.requires === 'privileged') return canUserAccessAdminPortal(user);
@@ -133,8 +131,10 @@ const filterNav = (items, user) =>
 
 const isItemActive = (item, pathname) => {
   if (!item.path) return false;
+  const under = (p) => pathname === p || pathname.startsWith(`${p}/`);
+  if (item.exclude?.some(under)) return false;
   const patterns = item.match ?? [item.path];
-  return patterns.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  return patterns.some(under);
 };
 
 const getDisplayRole = (normRole) => {

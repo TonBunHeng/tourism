@@ -130,6 +130,8 @@ const Tracking = {
   exportExcelSuccess: "ទិន្នន័យ \"ការតាមដានអ្នកប្រើប្រាស់\" ({count} ធាតុ) ត្រូវបាននាំចេញជា Excel ដោយជោគជ័យ។",
   exportExcelSuccessTitle: "បាននាំចេញជា Excel ដោយជោគជ័យ",
   exportExcelFailed: "មិនអាចបង្កើតតារាង Excel បានទេ។",
+  exportPdfTruncated: "PDF មានកំណត់ត្រាថ្មីបំផុត {count} ក្នុងចំណោម {total}។ ប្រើ Excel សម្រាប់កំណត់ហេតុពេញលេញ។",
+  exportExcelServerSuccess: "កំណត់ហេតុសវនកម្ម ({count} ជួរ) ត្រូវបាននាំចេញជា Excel។ ឯកសារនេះក៏ត្រូវបានរក្សាទុកក្នុងប្រវត្តិមជ្ឈមណ្ឌលនាំចេញផងដែរ។",
 };
 
 export default Tracking;

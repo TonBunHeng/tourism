@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import authService, { normalizeRole } from '../services/authService';
+import authService, { normalizeRole, isFullAdminRole } from '../services/authService';
 import { canUserAccessAdminPortal, hasUserPermission } from '../utils/permissions';
 import Forbidden from '../pages/error/Forbidden';
 
@@ -39,7 +39,7 @@ const checkRolePermission = (user, allowedRoles, requiredPermission) => {
  * so navigation between routes happens instantly with ZERO artificial loading delays.
  * Background verification syncs authoritative state without blocking the user.
  */
-export default function ProtectedRoute({ allowedRoles, requiredPermission }) {
+export default function ProtectedRoute({ allowedRoles, requiredPermission, requireFullAdmin = false }) {
   const location = useLocation();
 
   // Instant synchronous authentication state from localStorage
@@ -54,8 +54,10 @@ export default function ProtectedRoute({ allowedRoles, requiredPermission }) {
   const isAuthenticated = Boolean(token && user);
   const isAllowedRole = useMemo(() => {
     if (!isAuthenticated) return false;
+    // Admin / Super Admin only, on top of any module permission (e.g. announcements).
+    if (requireFullAdmin && !isFullAdminRole(user?.role)) return false;
     return checkRolePermission(user, allowedRoles || DEFAULT_ALLOWED_ROLES, requiredPermission);
-  }, [isAuthenticated, user, allowedRoles, requiredPermission]);
+  }, [isAuthenticated, user, allowedRoles, requiredPermission, requireFullAdmin]);
 
   useEffect(() => {
     let isMounted = true;

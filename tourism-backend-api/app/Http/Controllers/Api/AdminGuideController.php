@@ -127,6 +127,14 @@ class AdminGuideController extends Controller
             'verified' => true,
         ]);
 
+        AuditLogger::log(
+            action: 'guide.created',
+            entityType: 'User',
+            entityId: $user->id,
+            description: "Created tour guide account '{$user->name}' ({$user->email})",
+            newValues: $user->only(['name', 'email', 'phone', 'status', 'location', 'license_no', 'daily_rate'])
+        );
+
         return $this->successResponse($this->formatAdminGuide($user), 'Guide created successfully.', 201);
     }
 

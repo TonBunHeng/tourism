@@ -28,7 +28,9 @@ import Settings from '../pages/settings/Settings';
 import Profile from '../pages/profiles/Profile';
 import Reports from '../pages/reports/Reports';
 import ReportsAnalytics from '../pages/reports/ReportsAnalytics';
+import ReportExports from '../pages/reports/exports/ReportExports';
 import Notifications from '../pages/notifications/Notifications';
+import Announcements from '../pages/announcements/Announcements';
 import Security from '../pages/security/Security';
 import SecurityAnalytics from '../pages/security/SecurityAnalytics';
 import Businesses from '../pages/businesses/Businesses';
@@ -105,6 +107,9 @@ const AppRoutes = () => {
             <Route element={<ProtectedRoute requiredPermission="notifications" />}>
               <Route path="/notifications" element={<Notifications />} />
             </Route>
+            <Route element={<ProtectedRoute requiredPermission="notifications" requireFullAdmin />}>
+              <Route path="/announcements" element={<Announcements />} />
+            </Route>
             <Route element={<ProtectedRoute requiredPermission="support" />}>
               <Route path="/support" element={<HelpSupport />} />
             </Route>
@@ -121,6 +126,10 @@ const AppRoutes = () => {
             <Route element={<ProtectedRoute requiredPermission="reports" />}>
               <Route path="/reports" element={<Reports />} />
               <Route path="/reports/analytics" element={<ReportsAnalytics />} />
+            </Route>
+            {/* Export Center: datasets / detailed reports need "reports", audit-log exports need "tracking" */}
+            <Route element={<ProtectedRoute requiredPermission={['reports', 'tracking']} />}>
+              <Route path="/reports/exports" element={<ReportExports />} />
             </Route>
             <Route element={<ProtectedRoute requiredPermission="security" />}>
               <Route path="/security" element={<Security />} />

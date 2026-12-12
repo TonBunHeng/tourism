@@ -78,3 +78,39 @@ php artisan serve --host=0.0.0.0 --port=8000   # or: composer run serve
 ```
 
 Run tests with `php artisan test`. Seeded login accounts are listed in the [root README](../README.md#seeded-accounts).
+
+## Report exports (Phase 4)
+
+Run `php artisan migrate` to create `report_templates` and `report_exports`. Files are
+generated synchronously into the private `local` storage disk. PHP must have `zip`,
+`xmlwriter`, and `mbstring` enabled. No queue worker or extra spreadsheet package is needed.
+
+- `GET/POST /api/reports/exports`: history and generation; use `kind` (`datasets`,
+  `insights`, `audit`), `format` (`xlsx`, `csv`), and `params`, or a `template_id`.
+- `GET/DELETE /api/reports/exports/{id}`: inspect or remove a file and its history row.
+- `GET /api/reports/exports/{id}/download`: authenticated download.
+- `POST /api/reports/exports/{id}/rerun`: generate a new file using stored settings.
+- `GET/POST /api/reports/templates`, `PUT/DELETE /api/reports/templates/{id}`: saved settings.
+
+Raw data streams in database batches of 1,000 rows. Excel starts a continuation sheet
+after 200,000 data rows; CSV has no application row cap. Workbooks are limited to 250
+sheets and generation has a 300-second PHP time budget; an exceeded limit fails the
+export instead of offering a partial file. Detailed reports preserve the Analytics
+section's intentional top-N lists and summaries. CSV protects text cells against formula
+execution and includes a UTF-8 BOM for Khmer text.
+
+Run Laravel's scheduler (`php artisan schedule:work` locally, or `schedule:run` every
+minute in deployment). `reports:prune-exports` runs daily at 02:30 in the configured
+application timezone, deleting expired files and retaining their history. Downloads
+enforce the 30-day expiry even before cleanup runs. Cleanup also marks requests stuck
+in processing for more than an hour as failed. To run cleanup manually:
+
+```bash
+php artisan reports:prune-exports
+```
+
+Regression checks (SQLite in memory and a fake storage disk; no local data changes):
+
+```bash
+php artisan test --filter='ReportExportTest|UserTrackingTest|RolePermissionTest'
+```

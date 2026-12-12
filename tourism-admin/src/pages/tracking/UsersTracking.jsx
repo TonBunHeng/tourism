@@ -4,7 +4,8 @@ import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
 import authService, { isSuperAdminRole } from '../../services/authService';
 import userTrackingService from '../../services/userTrackingService';
-import { exportToPDF, exportToExcel, formatExportLabel, formatExportDateTime } from '../../utils/exportReports';
+import reportService, { getReportError, saveBlob } from '../../services/reportService';
+import { exportToPDF, formatExportLabel, formatExportDateTime } from '../../utils/exportReports';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import TrackingHeader from './TrackingHeader';
 import TrackingStats from './TrackingStats';
@@ -204,6 +205,7 @@ export default function UsersTracking() {
       };
       const res = await userTrackingService.getExportData(params);
       const items = res?.data || [];
+      const pdfTruncated = Boolean(res?.meta?.truncated);
 
       if (items.length === 0) {
         showError(t('tracking.noRecordsToExport', 'No records found to export.'), t('tracking.exportFailedTitle', 'Export Failed'));
@@ -226,7 +228,9 @@ export default function UsersTracking() {
       const todayStr = new Date().toISOString().slice(0, 10);
       const result = exportToPDF({
         title: t('tracking.exportPdfDocTitle', 'Users Tracking & Activity History Report'),
-        subtitle: `User CRUD operations and action history across all platform roles (${items.length} records).`,
+        subtitle: pdfTruncated
+          ? `Newest ${items.length} of ${res.meta.total} matching records. Use Excel for the complete log.`
+          : `User CRUD operations and action history across all platform roles (${items.length} records).`,
         headers,
         rows,
         filename: `Users_Tracking_Report_${todayStr}.pdf`,
@@ -250,7 +254,9 @@ export default function UsersTracking() {
 
       if (result.success) {
         showSuccess(
-          t('tracking.exportPdfSuccess', 'The "Users Tracking" dataset ({count} items) has been exported to PDF successfully.', { count: items.length }),
+          pdfTruncated
+            ? t('tracking.exportPdfTruncated', 'The PDF holds the newest {count} of {total} records. Use Excel for the complete log.', { count: items.length, total: res.meta.total })
+            : t('tracking.exportPdfSuccess', 'The "Users Tracking" dataset ({count} items) has been exported to PDF successfully.', { count: items.length }),
           t('tracking.exportPdfSuccessTitle', 'PDF Exported Successfully')
         );
       } else {
@@ -290,51 +296,31 @@ export default function UsersTracking() {
     if (!confirmed) return;
 
     try {
-      const params = {
-        role: roleFilter !== 'all' ? roleFilter : undefined,
-        action: actionFilter !== 'all' ? actionFilter : undefined,
-        period: periodFilter !== 'all' ? periodFilter : undefined,
-        search: searchTerm ? searchTerm.trim() : undefined,
-      };
-      const res = await userTrackingService.getExportData(params);
-      const items = res?.data || [];
-
-      if (items.length === 0) {
-        showError(t('tracking.noRecordsToExport', 'No records found to export.'), t('tracking.exportFailedTitle', 'Export Failed'));
-        return;
-      }
-
-      const formattedItems = items.map(item => ({
-        'ID': item.ID || '',
-        'Date & Time': formatExportDateTime(item.Timestamp, ''),
-        'User / Initiator': item.User || '',
-        'Role': formatExportLabel(item.Role, 'User'),
-        'Action': formatExportLabel(item.Action, 'Action'),
-        'Target Item': item.Entity || '',
-        'Description': item.Description || '',
-        'IP Address': item['IP Address'] || '',
-      }));
-
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const result = exportToExcel({
-        data: formattedItems,
-        sheetName: t('tracking.exportExcelSheetName', 'Users Tracking'),
-        title: 'Users Tracking & Activity History Report',
-        subtitle: `Total Records: ${formattedItems.length}  |  Role Filter: ${roleFilter === 'all' ? 'All Roles' : formatExportLabel(roleFilter)}  |  Generated: ${new Date().toLocaleString()}`,
-        filename: `Users_Tracking_Report_${todayStr}.xlsx`
+      // Built on the server with every matching row (no row limit) and kept in the
+      // Export Center history. The period is the page's own rolling period.
+      const res = await reportService.createExport({
+        kind: 'audit',
+        format: 'xlsx',
+        params: {
+          range: 'all',
+          period: periodFilter !== 'all' ? periodFilter : undefined,
+          role: roleFilter !== 'all' ? roleFilter : undefined,
+          action: actionFilter !== 'all' ? actionFilter : undefined,
+          search: searchTerm ? searchTerm.trim() : undefined,
+        },
       });
+      const exp = res?.data;
+      if (!exp || exp.status !== 'ready') throw new Error(exp?.error);
 
-      if (result.success) {
-        showSuccess(
-          t('tracking.exportExcelSuccess', 'The "Users Tracking" dataset ({count} items) has been exported to Excel successfully.', { count: items.length }),
-          t('tracking.exportExcelSuccessTitle', 'Excel Exported Successfully')
-        );
-      } else {
-        showError(result.error || t('tracking.exportExcelFailed', 'Failed to generate Excel spreadsheet.'), t('tracking.exportFailedTitle', 'Export Failed'));
-      }
+      const file = await reportService.downloadExport(exp.id);
+      saveBlob(file, exp.file_name || `audit-log-${exp.id}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+      showSuccess(
+        t('tracking.exportExcelServerSuccess', 'The audit log ({count} rows) has been exported to Excel. The file is also kept in the Export Center history.', { count: (exp.row_count ?? 0).toLocaleString() }),
+        t('tracking.exportExcelSuccessTitle', 'Excel Exported Successfully')
+      );
     } catch (err) {
-      console.error('Excel Export Error:', err);
-      showError(err.message || t('tracking.exportExcelFailed', 'An unexpected error occurred during Excel export.'), t('tracking.exportFailedTitle', 'Export Failed'));
+      showError(getReportError(err, t('tracking.exportExcelFailed', 'An unexpected error occurred during Excel export.')), t('tracking.exportFailedTitle', 'Export Failed'));
     }
   };
 

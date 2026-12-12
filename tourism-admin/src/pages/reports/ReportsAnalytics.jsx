@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   ArrowLeft,
   FileText,
@@ -7,27 +7,24 @@ import {
   Layers,
   CheckCircle2,
   Clock,
-  Archive,
   Star,
-  Sparkles,
-  Download,
   Filter,
   RotateCcw,
   ChevronDown,
   TrendingUp,
-  Database,
-  Server,
+  TrendingDown,
   DollarSign,
   ArrowUpRight,
-  CreditCard
+  CreditCard,
+  XCircle,
+  Info,
+  AlertTriangle
 } from 'lucide-react';
 import {
   AreaChart,
   Area,
-  ComposedChart,
   BarChart,
   Bar,
-  Legend,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -38,255 +35,151 @@ import {
   Pie
 } from 'recharts';
 import { Link } from 'react-router-dom';
-import placeService from '../../services/placeService';
-import eventService from '../../services/eventService';
-import userService from '../../services/userService';
-import reviewService from '../../services/reviewService';
-import categoryService from '../../services/categoryService';
-import bookingService from '../../services/bookingService';
-import paymentService from '../../services/paymentService';
-import payoutService from '../../services/payoutService';
 import reportService from '../../services/reportService';
-import { getPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
+import DateRangeFilter from './DateRangeFilter';
+import { getRangeLabel, isRangeComplete, formatDateSpan } from './reportRange';
+import ReportInsights from './insights/ReportInsights';
 
-export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
+const DEFAULT_RANGE = { preset: 'this_year', from: '', to: '' };
+
+const DATASET_OPTIONS = [
+  { value: 'payments', key: 'reports.datasetPayments', fallback: 'Payments & Revenue' },
+  { value: 'payouts', key: 'reports.datasetPayouts', fallback: 'Payout Settlements' },
+  { value: 'bookings', key: 'reports.datasetBookings', fallback: 'Bookings & Reservations' },
+  { value: 'places', key: 'reports.datasetPlaces', fallback: 'Places & Attractions' },
+  { value: 'events', key: 'reports.datasetEvents', fallback: 'Events & Festivals' },
+  { value: 'tours', key: 'reports.datasetTours', fallback: 'Tours' },
+  { value: 'users', key: 'reports.datasetUsers', fallback: 'Users & Accounts' },
+  { value: 'reviews', key: 'reports.datasetReviews', fallback: 'Ratings & Reviews' },
+  { value: 'categories', key: 'reports.datasetCategories', fallback: 'Categories' }
+];
+
+// KPI that counts new records of a dataset, used for its "change vs previous period".
+const NEW_RECORD_KPI = { places: 'new_places', events: 'new_events', tours: 'new_tours', users: 'new_users', reviews: 'reviews' };
+
+const TONES = {
+  info: { color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]', bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]' },
+  success: { color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]', bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]' },
+  warning: { color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]', bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]' },
+  danger: { color: 'text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)]', bg: 'bg-[var(--color-danger-bg)] dark:bg-[var(--color-danger-dark-bg)]' },
+  purple: { color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]', bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]' }
+};
+
+const money = (v) => `$${Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const num = (v) => Number(v || 0).toLocaleString();
+const pctText = (v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
+const orDash = (v, format) => (v === null || v === undefined ? '—' : format(v));
+
+const selectClass = 'appearance-none w-full sm:w-auto pl-3.5 pr-8 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent cursor-pointer shadow-xs';
+
+function FilterSelect({ value, onChange, label, children }) {
+  return (
+    <div className="relative w-full sm:w-auto">
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} title={label} className={selectClass}>
+        {children}
+      </select>
+      <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
+    </div>
+  );
+}
+
+/** "+12% / −3 pts" against the previous period; green when the move is good. */
+function ChangeBadge({ value, isRate, invert, previousLabel, t }) {
+  const muted = 'text-[11px] text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)]';
+  if (value === null || value === undefined) {
+    return <span className={muted} title={previousLabel}>{t('reports.changeNotAvailable', 'No earlier data to compare')}</span>;
+  }
+  if (value === 0) {
+    return <span className={muted} title={previousLabel}>{t('reports.changeNone', 'No change vs previous period')}</span>;
+  }
+  const up = value > 0;
+  const good = invert ? !up : up;
+  const Icon = up ? TrendingUp : TrendingDown;
+  const signed = `${up ? '+' : '−'}${Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: 1 })}`;
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px]" title={previousLabel}>
+      <span className={`inline-flex items-center gap-0.5 font-semibold ${good ? 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]' : 'text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)]'}`}>
+        <Icon className="w-3 h-3" />
+        {isRate ? t('reports.changePoints', { value: signed }, `${signed} pts`) : `${signed}%`}
+      </span>
+      <span className="text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)]">
+        {t('reports.vsPreviousPeriod', 'vs previous period')}
+      </span>
+    </span>
+  );
+}
+
+export default function ReportsAnalytics() {
   const { t } = useLanguage();
-  const [timeframe, setTimeframe] = useState('Year');
+  const [range, setRange] = useState(DEFAULT_RANGE);
   const [selectedDataset, setSelectedDataset] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [provinceId, setProvinceId] = useState('');
+  const [businessId, setBusinessId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [bookingType, setBookingType] = useState('');
+  const [filterOptions, setFilterOptions] = useState({ provinces: [], businesses: [], categories: [], booking_types: [] });
 
-  const cachedFromReports = getPageCache('reports_datasets');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [apiAnalytics, setApiAnalytics] = useState(null);
   const [reportsChartTab, setReportsChartTab] = useState('dataset');
+  const latestRequest = useRef(0);
 
-  const timeframeLabel = useMemo(() => {
-    switch (timeframe) {
-      case 'Day': return t('reports.tfToday', 'Today');
-      case 'Week': return t('reports.tfThisWeek', 'This Week');
-      case 'Month': return t('reports.tfThisMonth', 'This Month');
-      case 'Year':
-      default: return t('reports.tfYear', String(new Date().getFullYear()));
-    }
-  }, [timeframe, t]);
+  const rangeReady = isRangeComplete(range);
+  const timeframeLabel = useMemo(() => getRangeLabel(range, t), [range, t]);
 
-  // Raw dataset holders
-  const [datasets, setDatasets] = useState(() => {
-    if (initialDatasets && typeof initialDatasets === 'object') {
-      return {
-        payments: Array.isArray(initialDatasets.payments) ? initialDatasets.payments : [],
-        payouts: Array.isArray(initialDatasets.payouts) ? initialDatasets.payouts : [],
-        bookings: Array.isArray(initialDatasets.bookings) ? initialDatasets.bookings : [],
-        places: Array.isArray(initialDatasets.places) ? initialDatasets.places : [],
-        events: Array.isArray(initialDatasets.events) ? initialDatasets.events : [],
-        users: Array.isArray(initialDatasets.users) ? initialDatasets.users : [],
-        reviews: Array.isArray(initialDatasets.reviews) ? initialDatasets.reviews : [],
-        categories: Array.isArray(initialDatasets.categories) ? initialDatasets.categories : []
-      };
-    }
-    if (cachedFromReports) {
-      return {
-        payments: cachedFromReports.payments || [],
-        payouts: cachedFromReports.payouts || [],
-        bookings: cachedFromReports.bookings || [],
-        places: cachedFromReports.places || [],
-        events: cachedFromReports.events || [],
-        users: cachedFromReports.users || [],
-        reviews: cachedFromReports.reviews || [],
-        categories: cachedFromReports.categories || []
-      };
-    }
-    return {
-      payments: [],
-      payouts: [],
-      bookings: [],
-      places: [],
-      events: [],
-      users: [],
-      reviews: [],
-      categories: []
-    };
-  });
-
-  // Sync prop datasets or load directly if loaded as a standalone page
   useEffect(() => {
-    if (initialDatasets && typeof initialDatasets === 'object') {
-      setDatasets({
-        payments: Array.isArray(initialDatasets.payments) ? initialDatasets.payments : [],
-        payouts: Array.isArray(initialDatasets.payouts) ? initialDatasets.payouts : [],
-        bookings: Array.isArray(initialDatasets.bookings) ? initialDatasets.bookings : [],
-        places: Array.isArray(initialDatasets.places) ? initialDatasets.places : [],
-        events: Array.isArray(initialDatasets.events) ? initialDatasets.events : [],
-        users: Array.isArray(initialDatasets.users) ? initialDatasets.users : [],
-        reviews: Array.isArray(initialDatasets.reviews) ? initialDatasets.reviews : [],
-        categories: Array.isArray(initialDatasets.categories) ? initialDatasets.categories : []
-      });
-    } else if (!cachedFromReports) {
-      const loadAllData = async () => {
-        setIsLoading(true);
-        try {
-          const [placesRes, eventsRes, usersRes, reviewsRes, categoriesRes, bookingsRes, paymentsRes, payoutsRes] = await Promise.allSettled([
-            placeService.getPlaces({ per_page: 100 }),
-            eventService.getEvents({ per_page: 100 }),
-            userService.getUsers({ per_page: 100 }),
-            reviewService.getReviews({ per_page: 100 }),
-            categoryService.getCategories({ per_page: 100 }),
-            bookingService.getBookings({ per_page: 100 }),
-            paymentService.getPayments({ per_page: 100 }),
-            payoutService.getPayouts({ per_page: 100 })
-          ]);
-
-          const extractArray = (resVal) => {
-            if (!resVal) return [];
-            if (Array.isArray(resVal)) return resVal;
-            if (Array.isArray(resVal.data)) return resVal.data;
-            if (Array.isArray(resVal.data?.data)) return resVal.data.data;
-            if (Array.isArray(resVal.data?.bookings)) return resVal.data.bookings;
-            if (Array.isArray(resVal.data?.payments)) return resVal.data.payments;
-            if (Array.isArray(resVal.data?.payouts)) return resVal.data.payouts;
-            return [];
-          };
-
-          const rawPlaces = placesRes.status === 'fulfilled' ? extractArray(placesRes.value) : [];
-          const rawEvents = eventsRes.status === 'fulfilled' ? extractArray(eventsRes.value) : [];
-          const rawUsers = usersRes.status === 'fulfilled' ? extractArray(usersRes.value) : [];
-          const rawReviews = reviewsRes.status === 'fulfilled' ? extractArray(reviewsRes.value) : [];
-          const rawCategories = categoriesRes.status === 'fulfilled' ? extractArray(categoriesRes.value) : [];
-          const rawBookings = bookingsRes.status === 'fulfilled' ? extractArray(bookingsRes.value) : [];
-          const rawPayments = paymentsRes.status === 'fulfilled' ? extractArray(paymentsRes.value) : [];
-          const rawPayouts = payoutsRes.status === 'fulfilled' ? extractArray(payoutsRes.value) : [];
-
-          const formattedPlaces = rawPlaces.map(p => ({
-            id: p.id,
-            name: p.name || 'Unnamed Place',
-            category: p.category_name || (typeof p.category === 'object' ? p.category?.name : p.category) || 'General',
-            province: p.province_name || (typeof p.province === 'object' ? p.province?.name : p.province) || '—',
-            rating: Number(p.rating || 0),
-            reviews: Number(p.reviews_count || 0),
-            status: p.status || 'Unknown',
-            createdAt: p.created_at ? String(p.created_at).split('T')[0] : null,
-            type: 'Place'
-          }));
-
-          const formattedEvents = rawEvents.map(e => ({
-            id: e.id,
-            title: e.title || 'Event',
-            name: e.title || 'Event',
-            location: e.location || '—',
-            startDate: e.start_date ? String(e.start_date).split('T')[0] : (e.created_at ? String(e.created_at).split('T')[0] : null),
-            endDate: e.end_date ? String(e.end_date).split('T')[0] : null,
-            attendees: Number(e.attendees_count || 0),
-            status: e.status || 'Unknown',
-            createdAt: e.created_at ? String(e.created_at).split('T')[0] : null,
-            type: 'Event'
-          }));
-
-          const formattedUsers = rawUsers.map(u => ({
-            id: u.id,
-            name: u.name || 'User',
-            email: u.email || '',
-            role: u.role || 'User',
-            joinedDate: u.created_at ? String(u.created_at).split('T')[0] : null,
-            createdAt: u.created_at ? String(u.created_at).split('T')[0] : null,
-            status: u.status || 'Unknown',
-            type: 'User'
-          }));
-
-          const formattedReviews = rawReviews.map(r => ({
-            id: r.id,
-            name: `${r.place_name || (typeof r.place === 'object' ? r.place?.name : 'Attraction')} Review`,
-            userName: r.user_name || (typeof r.user === 'object' ? r.user?.name : r.user) || 'Traveler',
-            rating: Number(r.rating || 0),
-            comment: r.comment || '',
-            date: r.created_at ? String(r.created_at).split('T')[0] : null,
-            createdAt: r.created_at ? String(r.created_at).split('T')[0] : null,
-            status: r.status || 'Unknown',
-            type: 'Review'
-          }));
-
-          const formattedCategories = rawCategories.map(c => ({
-            id: c.id,
-            name: c.name || 'Category',
-            description: c.description || '',
-            totalPlaces: Number(c.places_count || 0),
-            status: c.status || 'Unknown',
-            createdAt: c.created_at ? String(c.created_at).split('T')[0] : null,
-            type: 'Category'
-          }));
-
-          const formattedBookings = rawBookings.map(b => ({
-            id: b.id,
-            booking_code: b.booking_code || `BK-${b.id}`,
-            service_name: b.service?.name || b.service_name || 'Experience',
-            total_price: Number(b.total_price || 0),
-            status: b.status || 'Unknown',
-            createdAt: b.created_at ? String(b.created_at).split('T')[0] : null,
-            date: b.booking_date || (b.created_at ? String(b.created_at).split('T')[0] : null),
-            type: 'Booking'
-          }));
-
-          const formattedPayments = rawPayments.map(p => ({
-            id: p.id,
-            payment_reference: p.payment_reference || `PAY-${p.id}`,
-            amount: Number(p.amount || 0),
-            payment_method: String(p.payment_method || 'KHQR').toUpperCase(),
-            status: p.status || 'Unknown',
-            createdAt: p.paid_at ? String(p.paid_at).split('T')[0] : (p.created_at ? String(p.created_at).split('T')[0] : null),
-            date: p.paid_at ? String(p.paid_at).split('T')[0] : (p.created_at ? String(p.created_at).split('T')[0] : null),
-            type: 'Payment'
-          }));
-
-          const formattedPayouts = rawPayouts.map(po => ({
-            id: po.id,
-            payout_reference: po.settlement_reference || po.payout_reference || `PO-${po.id}`,
-            amount: Number(po.amount || 0),
-            bank_name: po.bank_name || 'Bank Transfer',
-            status: po.status || 'Unknown',
-            createdAt: po.created_at ? String(po.created_at).split('T')[0] : null,
-            date: po.created_at ? String(po.created_at).split('T')[0] : null,
-            type: 'Payout'
-          }));
-
-          setDatasets({
-            payments: formattedPayments,
-            payouts: formattedPayouts,
-            bookings: formattedBookings,
-            places: formattedPlaces,
-            events: formattedEvents,
-            users: formattedUsers,
-            reviews: formattedReviews,
-            categories: formattedCategories
-          });
-        } catch (e) {
-          console.warn('Failed to load datasets for Reports Analytics', e);
-        } finally {
-          setIsLoading(false);
+    reportService.getFilterOptions()
+      .then((res) => {
+        if (res?.success && res?.data) {
+          setFilterOptions((prev) => ({ ...prev, ...res.data }));
         }
-      };
-      loadAllData();
+      })
+      .catch((e) => console.warn('Could not load report filter options:', e));
+  }, []);
+
+  // Range and location / business / category / booking-type filters, shared with the detailed reports.
+  const scopeParams = useMemo(() => {
+    const params = { range: range.preset };
+    if (range.preset === 'custom') {
+      params.from = range.from;
+      params.to = range.to;
     }
-  }, [initialDatasets]);
+    if (provinceId) params.province_id = provinceId;
+    if (businessId) params.business_id = businessId;
+    if (categoryId) params.category_id = categoryId;
+    if (bookingType) params.booking_type = bookingType;
+    return params;
+  }, [range, provinceId, businessId, categoryId, bookingType]);
 
   const fetchServerAnalytics = useCallback(() => {
-    reportService.getAnalytics({
-      timeframe: timeframe.toLowerCase(),
-      range: timeframe.toLowerCase(),
-      dataset: selectedDataset,
-      status: statusFilter
-    })
-      .then(res => {
+    if (!rangeReady) return;
+    const params = { ...scopeParams, dataset: selectedDataset === 'ALL' ? 'all' : selectedDataset };
+    if (statusFilter !== 'ALL') params.status = statusFilter;
+
+    // Only the newest request may update the page, so quick filter changes cannot show stale numbers.
+    const requestId = ++latestRequest.current;
+    reportService.getAnalytics(params)
+      .then((res) => {
+        if (requestId !== latestRequest.current) return;
         if (res?.success && res?.data) {
           setApiAnalytics(res.data);
+          setLoadError('');
         }
       })
       .catch((e) => {
+        if (requestId !== latestRequest.current) return;
         console.warn('Could not fetch server reports analytics:', e);
+        setLoadError(t('reports.analyticsLoadError', 'Could not load report analytics. Please try again.'));
+      })
+      .finally(() => {
+        if (requestId === latestRequest.current) setIsLoading(false);
       });
-  }, [timeframe, selectedDataset, statusFilter]);
+  }, [scopeParams, rangeReady, selectedDataset, statusFilter, t]);
 
-  // Fetch server analytics
   useEffect(() => {
     fetchServerAnalytics();
   }, [fetchServerAnalytics]);
@@ -294,488 +187,216 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
   useRealtimeSync(
     fetchServerAnalytics,
     25000,
-    ['booking_updated', 'payment_updated', 'payout_updated', 'place_updated', 'event_updated', 'user_updated', 'review_updated', 'category_updated']
+    ['booking_updated', 'payment_updated', 'payout_updated', 'place_updated', 'event_updated', 'tour_updated', 'user_updated', 'review_updated', 'category_updated']
   );
 
-  const payments = useMemo(() => (Array.isArray(datasets.payments) ? datasets.payments : []), [datasets.payments]);
-  const payouts = useMemo(() => (Array.isArray(datasets.payouts) ? datasets.payouts : []), [datasets.payouts]);
-  const bookings = useMemo(() => (Array.isArray(datasets.bookings) ? datasets.bookings : []), [datasets.bookings]);
-  const places = useMemo(() => (Array.isArray(datasets.places) ? datasets.places : []), [datasets.places]);
-  const events = useMemo(() => (Array.isArray(datasets.events) ? datasets.events : []), [datasets.events]);
-  const users = useMemo(() => (Array.isArray(datasets.users) ? datasets.users : []), [datasets.users]);
-  const reviews = useMemo(() => (Array.isArray(datasets.reviews) ? datasets.reviews : []), [datasets.reviews]);
-  const categories = useMemo(() => (Array.isArray(datasets.categories) ? datasets.categories : []), [datasets.categories]);
+  const kpis = apiAnalytics?.kpis?.current || null;
+  const change = apiAnalytics?.kpis?.change || null;
+  const previousRange = apiAnalytics?.range?.previous || null;
+  const previousLabel = previousRange ? t('reports.comparedWith', { period: formatDateSpan(previousRange.from, previousRange.to) }, `Compared with ${formatDateSpan(previousRange.from, previousRange.to)}`) : '';
+  const granularity = apiAnalytics?.range?.granularity || 'month';
+  const excludedDatasets = apiAnalytics?.filters?.excluded_datasets || [];
+  const datasetExcluded = selectedDataset !== 'ALL' && excludedDatasets.includes(selectedDataset);
 
-  // Current dataset items based on selection
-  const currentDatasetItems = useMemo(() => {
-    switch (selectedDataset) {
-      case 'payments': return payments;
-      case 'payouts': return payouts;
-      case 'bookings': return bookings;
-      case 'places': return places;
-      case 'events': return events;
-      case 'users': return users;
-      case 'reviews': return reviews;
-      case 'categories': return categories;
-      default: return [...payments, ...payouts, ...bookings, ...places, ...events, ...users, ...reviews, ...categories];
-    }
-  }, [selectedDataset, payments, payouts, bookings, places, events, users, reviews, categories]);
+  const datasetName = useCallback((key) => {
+    const option = DATASET_OPTIONS.find((o) => o.value === key);
+    return option ? t(option.key, option.fallback) : key;
+  }, [t]);
 
-  // Filter items by status and timeframe
-  const filteredItems = useMemo(() => {
-    let items = currentDatasetItems;
-    if (statusFilter !== 'ALL') {
-      items = items.filter(item => {
-        const s = (item.status || '').toLowerCase();
-        if (statusFilter === 'Active') return s === 'active' || s === 'published' || s === 'approved';
-        if (statusFilter === 'Pending') return s === 'pending' || s === 'upcoming';
-        if (statusFilter === 'Archived') return s === 'archived' || s === 'inactive' || s === 'completed';
-        return true;
-      });
-    }
+  // Records created in each period, split by status (server-side, follows every filter).
+  const monthlyData = useMemo(() => (apiAnalytics?.record_trends || []).map((item) => {
+    const active = Number(item.active ?? 0);
+    const other = Number(item.pending ?? 0) + Number(item.other ?? 0);
+    return { month: item.label, label: item.label, recordsIngested: active + other, active, other };
+  }), [apiAnalytics]);
 
-    const now = new Date();
-    if (timeframe === 'Day') {
-      const dayFiltered = items.filter(item => {
-        const dStr = item.createdAt || item.startDate || item.joinedDate || item.date;
-        if (!dStr) return false;
-        const d = new Date(dStr);
-        return !isNaN(d.getTime()) && d <= now && now - d <= 24 * 60 * 60 * 1000;
-      });
-      return dayFiltered;
-    } else if (timeframe === 'Week') {
-      const weekFiltered = items.filter(item => {
-        const dStr = item.createdAt || item.startDate || item.joinedDate || item.date;
-        if (!dStr) return false;
-        const d = new Date(dStr);
-        return !isNaN(d.getTime()) && d <= now && now - d <= 7 * 24 * 60 * 60 * 1000;
-      });
-      return weekFiltered;
-    } else if (timeframe === 'Month') {
-      const monthFiltered = items.filter(item => {
-        const dStr = item.createdAt || item.startDate || item.joinedDate || item.date;
-        if (!dStr) return false;
-        const d = new Date(dStr);
-        return !isNaN(d.getTime()) && d <= now && now - d <= 30 * 24 * 60 * 60 * 1000;
-      });
-      return monthFiltered;
-    } else if (timeframe === 'Year') {
-      const yearFiltered = items.filter(item => {
-        const dStr = item.createdAt || item.startDate || item.joinedDate || item.date;
-        if (!dStr) return true;
-        const d = new Date(dStr);
-        return !isNaN(d.getTime()) && d.getFullYear() === now.getFullYear();
-      });
-      return yearFiltered;
-    }
-
-    return items;
-  }, [currentDatasetItems, statusFilter, timeframe]);
-
-  const totalRecords = filteredItems.length;
-  const globalTotalRecords = payments.length + payouts.length + bookings.length + places.length + events.length + users.length + reviews.length + categories.length;
-
-  // Active items and operational breakdown calculation
-  const { activeCount, activePct, pendingCount, archivedCount } = useMemo(() => {
-    const itemsToCheck = currentDatasetItems;
-    if (itemsToCheck.length === 0) return { activeCount: 0, activePct: 0, pendingCount: 0, archivedCount: 0 };
-    let active = 0;
-    let pending = 0;
-    let archived = 0;
-    itemsToCheck.forEach(item => {
-      const s = (item.status || 'active').toLowerCase();
-      if (s === 'active' || s === 'published' || s === 'approved' || s === 'paid' || s === 'completed' || s === 'confirmed') {
-        active += 1;
-      } else if (s === 'pending' || s === 'upcoming') {
-        pending += 1;
-      } else {
-        archived += 1;
-      }
-    });
-    return {
-      activeCount: active,
-      activePct: Math.round((active / itemsToCheck.length) * 100),
-      pendingCount: pending,
-      archivedCount: archived
-    };
-  }, [currentDatasetItems]);
-
-  const healthStatus = useMemo(() => {
-    if (activePct >= 80) return { label: t('reports.healthOptimal', 'Optimal Health'), color: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
-    if (activePct >= 60) return { label: t('reports.healthGood', 'Good Standing'), color: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800' };
-    return { label: t('reports.healthAttention', 'Attention Needed'), color: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
-  }, [activePct, t]);
-
-  // Quality & Rating score
-  const avgScore = useMemo(() => {
-    const rated = [
-      ...places.map(p => Number(p.rating)),
-      ...reviews.map(r => Number(r.rating))
-    ].filter(r => !isNaN(r) && r > 0);
-    return rated.length > 0
-      ? (rated.reduce((sum, r) => sum + r, 0) / rated.length).toFixed(1)
-      : '0.0';
-  }, [places, reviews]);
-
-  // Real Ingestion Trends dynamically partitioned by Day, Week, Month, or Year
-  const monthlyData = useMemo(() => {
-    let labels = [];
-    let getBucketIndex = (d) => 0;
-
-    if (timeframe === 'Day') {
-      labels = ['12 AM', '4 AM', '8 AM', '12 PM', '4 PM', '8 PM'];
-      getBucketIndex = (d) => Math.min(5, Math.max(0, Math.floor(d.getHours() / 4)));
-    } else if (timeframe === 'Week') {
-      labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      getBucketIndex = (d) => (d.getDay() + 6) % 7;
-    } else if (timeframe === 'Month') {
-      labels = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
-      getBucketIndex = (d) => Math.min(3, Math.max(0, Math.floor((d.getDate() - 1) / 7)));
-    } else {
-      labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      getBucketIndex = (d) => d.getMonth();
-    }
-
-    if (apiAnalytics?.monthly_trends && Array.isArray(apiAnalytics.monthly_trends) && apiAnalytics.monthly_trends.length === labels.length) {
-      let run = 0;
-      return apiAnalytics.monthly_trends.map((item, idx) => {
-        const label = labels[idx];
-        const count = Number(item.recordsIngested ?? item.count ?? 0);
-        const active = Number(item.active ?? Math.round(count * 0.8));
-        const other = Math.max(0, count - active);
-        run += count;
-        return {
-          month: label,
-          label: label,
-          period: label,
-          recordsIngested: count,
-          active,
-          other,
-          cumulative: run
-        };
-      });
-    }
-
-    const bucketItems = labels.map(() => []);
-    filteredItems.forEach(item => {
-      const dStr = item.createdAt || item.startDate || item.joinedDate || item.date;
-      if (dStr) {
-        const d = new Date(dStr);
-        if (!isNaN(d.getTime())) {
-          const idx = getBucketIndex(d);
-          if (idx >= 0 && idx < labels.length) {
-            bucketItems[idx].push(item);
-          }
-        }
-      }
-    });
-
-    let runningIngested = 0;
-    return labels.map((label, idx) => {
-      const itemsInBucket = bucketItems[idx];
-      let active = 0;
-      let other = 0;
-
-      itemsInBucket.forEach(item => {
-        const s = (item.status || 'active').toLowerCase();
-        if (s === 'active' || s === 'published' || s === 'approved' || s === 'paid' || s === 'completed' || s === 'confirmed') {
-          active += 1;
-        } else {
-          other += 1;
-        }
-      });
-
-      const count = active + other;
-      runningIngested += count;
-
-      return {
-        month: label,
-        label: label,
-        period: label,
-        recordsIngested: count,
-        active,
-        other,
-        cumulative: runningIngested
-      };
-    });
-  }, [apiAnalytics, filteredItems, timeframe]);
+  const totalRecords = useMemo(
+    () => Object.values(apiAnalytics?.record_totals || {}).reduce((sum, n) => sum + Number(n || 0), 0),
+    [apiAnalytics]
+  );
 
   const peakMonth = useMemo(() => {
-    return monthlyData.reduce((max, curr) => curr.recordsIngested > max.count ? { name: curr.month, count: curr.recordsIngested } : max, { name: monthlyData[0]?.month || 'Jan', count: 0 });
+    return monthlyData.reduce((max, curr) => curr.recordsIngested > max.count ? { name: curr.month, count: curr.recordsIngested } : max, { name: monthlyData[0]?.month || '—', count: 0 });
   }, [monthlyData]);
 
-  // Platform Traffic Trends from server (with timeframe-aligned fallback from local datasets)
-  const trafficData = useMemo(() => {
-    if (Array.isArray(apiAnalytics?.traffic_trends) && apiAnalytics.traffic_trends.length > 0) {
-      return apiAnalytics.traffic_trends.map((item) => ({
-        label: item.label || item.month,
-        sessionTraffic: Number(item.sessionTraffic ?? 0),
-        activityTraffic: Number(item.activityTraffic ?? 0),
-        totalTraffic: Number(item.totalTraffic ?? (Number(item.sessionTraffic ?? 0) + Number(item.activityTraffic ?? 0))),
-      }));
-    }
+  const trafficData = useMemo(() => (apiAnalytics?.traffic_trends || []).map((item) => ({
+    label: item.label,
+    sessionTraffic: Number(item.sessionTraffic ?? 0),
+    activityTraffic: Number(item.activityTraffic ?? 0),
+    totalTraffic: Number(item.totalTraffic ?? (Number(item.sessionTraffic ?? 0) + Number(item.activityTraffic ?? 0)))
+  })), [apiAnalytics]);
 
-    return monthlyData.map((item) => ({
-      label: item.month,
-      sessionTraffic: Number(item.other ?? 0),
-      activityTraffic: Number(item.active ?? 0),
-      totalTraffic: Number(item.recordsIngested ?? 0),
-    }));
-  }, [apiAnalytics, monthlyData]);
+  const totalTrafficCount = Number(apiAnalytics?.traffic_summary?.total_traffic || 0);
 
-  const totalTrafficCount = useMemo(() => {
-    if (apiAnalytics?.traffic_summary?.total_traffic !== undefined) {
-      return Number(apiAnalytics.traffic_summary.total_traffic) || 0;
-    }
-    return trafficData.reduce((sum, item) => sum + (item.totalTraffic || 0), 0);
-  }, [apiAnalytics, trafficData]);
-
-  // Composition Breakdown
+  // Breakdown of the selected dataset (or of all datasets) for the range.
   const compositionData = useMemo(() => {
-    const palette = ['bg-emerald-500', 'bg-cyan-500', 'bg-[#003E83]', 'bg-purple-500', 'bg-amber-500', 'bg-rose-500', 'bg-indigo-500', 'bg-slate-500'];
-    const fillColors = ['#10b981', '#06b6d4', '#003E83', '#a855f7', '#f59e0b', '#f43f5e', '#6366f1', '#64748b'];
-
-    if (selectedDataset === 'ALL') {
-      const total = globalTotalRecords || 1;
-      return [
-        { name: t('reports.datasetPayments', 'Payments & Revenue'), count: payments.length, percentage: Math.round((payments.length / total) * 100), color: palette[0], fillColor: fillColors[0] },
-        { name: t('reports.datasetBookings', 'Bookings & Reservations'), count: bookings.length, percentage: Math.round((bookings.length / total) * 100), color: palette[1], fillColor: fillColors[1] },
-        { name: t('reports.datasetPlaces', 'Places & Attractions'), count: places.length, percentage: Math.round((places.length / total) * 100), color: palette[2], fillColor: fillColors[2] },
-        { name: t('reports.datasetEvents', 'Events & Festivals'), count: events.length, percentage: Math.round((events.length / total) * 100), color: palette[3], fillColor: fillColors[3] },
-        { name: t('reports.datasetUsers', 'Users & Accounts'), count: users.length, percentage: Math.round((users.length / total) * 100), color: palette[4], fillColor: fillColors[4] },
-        { name: t('reports.datasetReviews', 'Ratings & Reviews'), count: reviews.length, percentage: Math.round((reviews.length / total) * 100), color: palette[5], fillColor: fillColors[5] },
-        { name: t('reports.datasetPayouts', 'Payout Settlements'), count: payouts.length, percentage: Math.round((payouts.length / total) * 100), color: palette[6], fillColor: fillColors[6] },
-        { name: t('reports.datasetCategories', 'Categories'), count: categories.length, percentage: Math.round((categories.length / total) * 100), color: palette[7], fillColor: fillColors[7] }
-      ].filter(item => item.count > 0);
-    }
-
-    const map = {};
-    if (selectedDataset === 'payments') {
-      payments.forEach(p => {
-        const key = p.payment_method || 'KHQR';
-        map[key] = (map[key] || 0) + 1;
-      });
-    } else if (selectedDataset === 'payouts') {
-      payouts.forEach(po => {
-        const key = po.bank_name || po.status || 'Bank Settlement';
-        map[key] = (map[key] || 0) + 1;
-      });
-    } else if (selectedDataset === 'bookings') {
-      bookings.forEach(b => {
-        const key = b.status || 'Active';
-        map[key] = (map[key] || 0) + 1;
-      });
-    } else if (selectedDataset === 'places') {
-      places.forEach(p => {
-        const key = p.category || 'General';
-        map[key] = (map[key] || 0) + 1;
-      });
-    } else if (selectedDataset === 'events') {
-      events.forEach(e => {
-        const key = e.status || 'Upcoming';
-        map[key] = (map[key] || 0) + 1;
-      });
-    } else if (selectedDataset === 'users') {
-      users.forEach(u => {
-        const key = u.role || 'User';
-        map[key] = (map[key] || 0) + 1;
-      });
-    } else if (selectedDataset === 'reviews') {
-      reviews.forEach(r => {
-        const key = `${r.rating ?? 0} Stars`;
-        map[key] = (map[key] || 0) + 1;
-      });
-    } else if (selectedDataset === 'categories') {
-      categories.forEach(c => {
-        const key = c.name || 'Category';
-        map[key] = (map[key] || 0) + 1;
-      });
-    }
-
-    const total = currentDatasetItems.length || 1;
-    return Object.entries(map).map(([name, count], idx) => ({
-      name,
-      count,
-      percentage: Math.round((count / total) * 100),
-      color: palette[idx % palette.length],
-      fillColor: fillColors[idx % fillColors.length]
+    const key = selectedDataset === 'ALL' ? 'all' : selectedDataset;
+    return (apiAnalytics?.distribution?.[key] || []).map((row) => ({
+      name: row.key ? datasetName(row.key) : row.name,
+      count: Number(row.count) || 0,
+      percentage: Number(row.percentage) || 0,
+      fillColor: row.color || '#003E83'
     }));
-  }, [selectedDataset, globalTotalRecords, payments, payouts, bookings, places, events, users, reviews, categories, currentDatasetItems, t]);
+  }, [apiAnalytics, selectedDataset, datasetName]);
 
-  // Operational Status Breakdown Data (for Donut Hub)
+  const statusCounts = useMemo(() => {
+    const byKey = {};
+    (apiAnalytics?.status_breakdown || []).forEach((s) => { byKey[s.key] = s; });
+    return byKey;
+  }, [apiAnalytics]);
+  const activeCount = Number(statusCounts.active?.count || 0);
+  const pendingCount = Number(statusCounts.pending?.count || 0);
+  const otherCount = Number(statusCounts.other?.count || 0);
+  const activePct = Math.round(Number(statusCounts.active?.percentage || 0));
+
   const statusBreakdownData = useMemo(() => {
-    const total = currentDatasetItems.length || 1;
-    return [
-      { name: t('reports.statusActivePublished', 'Active / Published'), count: activeCount, percentage: Math.round((activeCount / total) * 100), color: '#10b981', bgClass: 'bg-emerald-500' },
-      { name: t('reports.statusPendingReview', 'Pending / Review'), count: pendingCount, percentage: Math.round((pendingCount / total) * 100), color: '#f59e0b', bgClass: 'bg-amber-500' },
-      { name: t('reports.statusArchivedInactive', 'Archived / Inactive'), count: archivedCount, percentage: Math.round((archivedCount / total) * 100), color: '#94a3b8', bgClass: 'bg-gray-400' }
-    ].filter(item => item.count > 0 || currentDatasetItems.length === 0);
-  }, [currentDatasetItems, activeCount, pendingCount, archivedCount, t]);
+    const labels = {
+      active: t('reports.statusGroupActive', 'Active / Settled'),
+      pending: t('reports.statusGroupPending', 'Pending'),
+      other: t('reports.statusGroupOther', 'Other (cancelled, inactive, completed)')
+    };
+    return (apiAnalytics?.status_breakdown || [])
+      .map((s) => ({ name: labels[s.key] || s.label, count: Number(s.count) || 0, percentage: Math.round(Number(s.percentage) || 0), color: s.color }))
+      .filter((s) => s.count > 0 || totalRecords === 0);
+  }, [apiAnalytics, totalRecords, t]);
 
-  const isFilterActive = timeframe !== 'Year' || selectedDataset !== 'ALL' || statusFilter !== 'ALL';
+  const filtersActive = Boolean(provinceId || businessId || categoryId || bookingType);
+  const isFilterActive = range.preset !== DEFAULT_RANGE.preset || selectedDataset !== 'ALL' || statusFilter !== 'ALL' || filtersActive;
 
   const handleReset = () => {
-    setTimeframe('Year');
+    setRange(DEFAULT_RANGE);
     setSelectedDataset('ALL');
     setStatusFilter('ALL');
+    setProvinceId('');
+    setBusinessId('');
+    setCategoryId('');
+    setBookingType('');
   };
 
   const stats = useMemo(() => {
+    if (!kpis) return [];
+    const card = (label, value, subtext, icon, tone, changeKey = null, invert = false) => ({
+      label,
+      value,
+      subtext,
+      icon,
+      tone,
+      hasChange: Boolean(change) && changeKey !== null,
+      change: change && changeKey ? change[changeKey] : null,
+      isRate: Boolean(changeKey && changeKey.endsWith('_rate')),
+      invert
+    });
+
+    const bookingsCard = card(
+      t('reports.kpiBookings', 'Bookings'),
+      orDash(kpis.bookings, num),
+      t('reports.subtextBookings', { completed: kpis.bookings_completed ?? 0, cancelled: kpis.bookings_cancelled ?? 0 }),
+      FileText, 'info', 'bookings'
+    );
+    const revenueCard = card(
+      t('reports.kpiPaidRevenue', 'Paid Revenue'),
+      orDash(kpis.revenue, money),
+      t('reports.subtextPaidRevenue', { paid: kpis.payments_paid ?? 0, total: kpis.payments ?? 0, rate: kpis.payment_success_rate ?? 0 }),
+      DollarSign, 'success', 'revenue'
+    );
+    const commissionCard = card(
+      t('reports.kpiCommission', 'Platform Commission'),
+      orDash(kpis.commission, money),
+      t('reports.subtextCommission', 'From recorded commission transactions'),
+      TrendingUp, 'warning', 'commission'
+    );
+    const disbursedCard = card(
+      t('reports.statDisbursedPayouts', 'Disbursed to Businesses'),
+      orDash(kpis.payouts_disbursed, money),
+      t('reports.subtextPayoutsCount', { count: kpis.payouts ?? 0 }),
+      ArrowUpRight, 'purple', 'payouts_disbursed'
+    );
+
     if (selectedDataset === 'payments') {
-      const totalAmount = payments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-      const paidAmount = payments
-        .filter(item => ['paid', 'active', 'completed', 'confirmed'].includes(String(item.status || '').toLowerCase()))
-        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
       return [
-        {
-          label: t('reports.statGrossVolume', 'Gross Payment Volume'),
-          value: `$${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: `${payments.length} transactions processed`,
-          icon: DollarSign,
-          color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
-          bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
-        },
-        {
-          label: t('reports.statSettledRevenue', 'Settled Platform Revenue'),
-          value: `$${paidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: `${activePct}% clearance & settlement rate`,
-          icon: CheckCircle2,
-          color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]',
-          bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'
-        },
-        {
-          label: 'Platform Commission (~10%)',
-          value: `$${Number(apiAnalytics?.overview?.total_commission || (paidAmount * 0.1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: 'Net operational platform commission',
-          icon: TrendingUp,
-          color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
-          bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
-        },
-        {
-          label: 'Active Transactions',
-          value: `${activeCount} / ${payments.length}`,
-          subtext: 'Paid & verified transactions',
-          icon: CreditCard,
-          color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
-          bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
-        }
+        revenueCard,
+        card(t('reports.kpiPayments', 'Payments'), orDash(kpis.payments, num),
+          t('reports.subtextPaymentsSplit', { paid: kpis.payments_paid ?? 0, pending: kpis.payments_pending ?? 0, failed: kpis.payments_failed ?? 0 }),
+          CreditCard, 'info', 'payments'),
+        card(t('reports.kpiPaymentSuccess', 'Payment Success Rate'), orDash(kpis.payment_success_rate, pctText),
+          t('reports.subtextPaymentSuccess', 'Paid out of all payments created in this period'),
+          CheckCircle2, 'success', 'payment_success_rate'),
+        commissionCard
       ];
     }
 
     if (selectedDataset === 'payouts') {
-      const totalAmount = payouts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-      const disbursedAmount = payouts
-        .filter(item => ['approved', 'completed', 'active'].includes(String(item.status || '').toLowerCase()))
-        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
       return [
-        {
-          label: t('reports.statTotalPayouts', 'Total Settlement Capital'),
-          value: `$${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: `${payouts.length} settlement requests`,
-          icon: DollarSign,
-          color: 'text-indigo-600 dark:text-indigo-400',
-          bg: 'bg-indigo-50 dark:bg-indigo-950/50'
-        },
-        {
-          label: t('reports.statDisbursedPayouts', 'Disbursed to Businesses'),
-          value: `$${disbursedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: `${activePct}% approved & transferred`,
-          icon: CheckCircle2,
-          color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
-          bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
-        },
-        {
-          label: 'Pending Requests',
-          value: `${pendingCount}`,
-          subtext: 'Awaiting administrative sign-off',
-          icon: ArrowUpRight,
-          color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
-          bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
-        },
-        {
-          label: 'Settlement Efficiency',
-          value: `${activePct}%`,
-          subtext: 'Disbursed settlement speed',
-          icon: Activity,
-          color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
-          bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
-        }
+        disbursedCard,
+        card(t('reports.kpiPendingPayouts', 'Pending Payout Requests'), orDash(kpis.payouts_pending_amount, money),
+          t('reports.subtextPendingPayouts', 'Requested in this period, awaiting approval'),
+          Clock, 'warning', 'payouts_pending_amount', true),
+        card(t('reports.kpiPayoutRequests', 'Payout Requests'), orDash(kpis.payouts, num),
+          t('reports.subtextPayoutRequests', 'Created in this period'),
+          FileText, 'info', 'payouts'),
+        card(t('reports.kpiRefunded', 'Refunded to Customers'), orDash(kpis.refunded_amount, money),
+          t('reports.subtextRefunds', { count: kpis.refunds ?? 0 }),
+          XCircle, 'danger', 'refunded_amount', true)
       ];
     }
 
-    // Default global stats (with financial summary if server API provided overview)
-    if (apiAnalytics?.overview?.total_revenue !== undefined) {
+    if (selectedDataset === 'bookings') {
       return [
-        {
-          label: t('reports.kpiTotalIngested', 'Total Ingested Records'),
-          value: (apiAnalytics.overview.total_ingested || totalRecords).toLocaleString(),
-          subtext: `${globalTotalRecords.toLocaleString()} global records in DB`,
-          icon: FileText,
-          color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]',
-          bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'
-        },
-        {
-          label: 'Gross Payment Volume',
-          value: `$${Number(apiAnalytics.overview.total_revenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: `${apiAnalytics.overview.total_payments || payments.length} tourist transactions`,
-          icon: DollarSign,
-          color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
-          bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
-        },
-        {
-          label: 'Platform Net Commission',
-          value: `$${Number(apiAnalytics.overview.total_commission || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: 'Calculated platform revenue fee',
-          icon: TrendingUp,
-          color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
-          bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
-        },
-        {
-          label: 'Disbursed to Businesses',
-          value: `$${Number(apiAnalytics.overview.total_payouts_disbursed || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          subtext: `${apiAnalytics.overview.total_payouts || payouts.length} partner settlements`,
-          icon: ArrowUpRight,
-          color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
-          bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
-        }
+        bookingsCard,
+        card(t('reports.kpiBookedValue', 'Booked Value'), orDash(kpis.booked_value, money),
+          t('reports.subtextAvgBooking', { value: orDash(kpis.avg_booking_value, money) }),
+          DollarSign, 'success', 'booked_value'),
+        card(t('reports.kpiCompletionRate', 'Completion Rate'), orDash(kpis.completion_rate, pctText),
+          t('reports.subtextCompletedCount', { count: kpis.bookings_completed ?? 0 }),
+          CheckCircle2, 'info', 'completion_rate'),
+        card(t('reports.kpiCancellationRate', 'Cancellation Rate'), orDash(kpis.cancellation_rate, pctText),
+          t('reports.subtextCancelledCount', { count: kpis.bookings_cancelled ?? 0 }),
+          XCircle, 'danger', 'cancellation_rate', true)
       ];
     }
 
-    return [
-      {
-        label: t('reports.kpiTotalIngested', 'Total Ingested Records'),
-        value: totalRecords.toLocaleString(),
-        subtext: t('reports.subtextTotalIngested', { count: globalTotalRecords.toLocaleString() }, `${globalTotalRecords.toLocaleString()} global records in DB`),
-        icon: FileText,
-        color: 'text-[var(--color-info-text)] dark:text-[var(--color-info-dark-text)]',
-        bg: 'bg-[var(--color-info-bg)] dark:bg-[var(--color-info-dark-bg)]'
-      },
-      {
-        label: t('reports.kpiActiveRecords', 'Active System Records'),
-        value: `${activePct}%`,
-        subtext: t('reports.subtextActiveRecords', { count: activeCount.toLocaleString() }, `${activeCount.toLocaleString()} active/published entities`),
-        icon: CheckCircle2,
-        color: 'text-[var(--color-success-text)] dark:text-[var(--color-success-dark-text)]',
-        bg: 'bg-[var(--color-success-bg)] dark:bg-[var(--color-success-dark-bg)]'
-      },
-      {
-        label: t('reports.kpiQualityIndex', 'Dataset Quality Index'),
-        value: `${avgScore} ★`,
-        subtext: t('reports.subtextQualityIndex', 'Average destination & feedback rating'),
-        icon: Star,
-        color: 'text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]',
-        bg: 'bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)]'
-      },
-      {
-        label: t('reports.kpiSchemaScope', 'Database Schema Scope'),
-        value: t('reports.valueSchemaScope', { count: Object.keys(datasets).length }, `${Object.keys(datasets).length} Core Tables`),
-        subtext: t('reports.subtextSchemaScope', 'Places, Events, Users, Reviews, Categories'),
-        icon: Layers,
-        color: 'text-[var(--color-purple-badge-text)] dark:text-[var(--color-purple-badge-dark-text)]',
-        bg: 'bg-[var(--color-purple-badge-bg)] dark:bg-[var(--color-purple-badge-dark-bg)]'
-      }
-    ];
-  }, [selectedDataset, payments, payouts, totalRecords, globalTotalRecords, activeCount, activePct, pendingCount, avgScore, apiAnalytics, datasets, t]);
+    if (selectedDataset !== 'ALL') {
+      // Record datasets: counts follow the status filter, so the change is shown only without one.
+      const newKey = statusFilter === 'ALL' ? (NEW_RECORD_KPI[selectedDataset] || null) : null;
+      const fourth = selectedDataset === 'reviews'
+        ? card(t('reports.kpiAverageRating', 'Average Rating'), orDash(kpis.avg_rating, (v) => `${v} ★`),
+          t('reports.subtextAverageRating', 'From reviews written in this period'),
+          Star, 'warning', 'avg_rating')
+        : card(t('reports.kpiOtherCount', 'Other Status'), num(otherCount),
+          t('reports.subtextOtherCount', 'Cancelled, inactive or completed'),
+          Layers, 'purple');
+      return [
+        card(t('reports.kpiNewRecords', 'New in Period'), num(totalRecords),
+          t('reports.subtextNewRecords', { dataset: datasetName(selectedDataset) }),
+          FileText, 'info', newKey),
+        card(t('reports.kpiActiveShare', 'Active Share'), pctText(activePct),
+          t('reports.subtextActiveCount', { count: activeCount }),
+          CheckCircle2, 'success'),
+        card(t('reports.kpiPendingCount', 'Pending'), num(pendingCount),
+          t('reports.subtextPendingCount', 'Waiting for review or approval'),
+          Clock, 'warning'),
+        fourth
+      ];
+    }
+
+    return [bookingsCard, revenueCard, commissionCard, disbursedCard];
+  }, [kpis, change, selectedDataset, statusFilter, totalRecords, activePct, activeCount, pendingCount, otherCount, datasetName, t]);
+
+  const velocitySubtitle = {
+    hour: t('reports.chartVelocityHourly', 'Hourly distribution of active/published vs pending records'),
+    day: t('reports.chartVelocityDaily', 'Daily distribution of active/published vs pending records'),
+    week: t('reports.chartVelocityWeekly', 'Weekly distribution of active/published vs pending records'),
+    month: t('reports.chartVelocityMonthly', 'Monthly distribution of active/published vs pending records'),
+    year: t('reports.chartVelocityYearly', 'Yearly distribution of active vs pending records')
+  }[granularity];
+
+  const trafficSubtitle = {
+    hour: t('reports.chartTrafficHourly', 'Hourly login sessions vs platform engagement traffic'),
+    day: t('reports.chartTrafficDaily', 'Daily login sessions vs platform engagement traffic'),
+    week: t('reports.chartTrafficWeekly', 'Weekly login sessions vs platform engagement traffic'),
+    month: t('reports.chartTrafficMonthly', 'Monthly login sessions vs platform engagement traffic'),
+    year: t('reports.chartTrafficYearly', 'Yearly login sessions vs platform engagement traffic')
+  }[granularity];
 
   return (
     <div className="flex flex-col">
@@ -803,40 +424,10 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
         </div>
       </div>
 
-      {/* 2. Top 4 KPI Metrics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
-        {stats.map((stat, index) => {
-          const IconComponent = stat.icon;
-          return (
-            <div
-              key={index}
-              className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md p-4 shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] flex flex-col justify-between"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-medium truncate">
-                    {stat.label}
-                  </p>
-                  <p className="text-lg md:text-xl font-bold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] mt-1 tracking-tight">
-                    {stat.value}
-                  </p>
-                </div>
-                <div className={`p-2 rounded-md shrink-0 ${stat.bg}`}>
-                  <IconComponent className={`w-4 h-4 md:w-5 md:h-5 ${stat.color}`} />
-                </div>
-              </div>
-              <p className="text-[11px] text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] mt-2">
-                {stat.subtext}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 3. Analytics Filters Toolbar */}
-      <div className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] px-4 md:px-6 py-3.5 mb-6 sm:mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-2">
+      {/* 2. Analytics Filters Toolbar */}
+      <div className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] px-4 md:px-6 py-3.5 mb-6 sm:mb-8 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
             <Filter className="w-4 h-4 text-[#003E83] dark:text-blue-400 shrink-0" />
             <span className="text-sm font-bold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)]">
               {t('reports.filterAnalytics', 'Filter Analytics')}
@@ -846,57 +437,8 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {/* Dataset Selector */}
-            <div className="relative w-full sm:w-auto">
-              <select
-                value={selectedDataset}
-                onChange={(e) => setSelectedDataset(e.target.value)}
-                className="appearance-none w-full sm:w-auto pl-3.5 pr-8 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent cursor-pointer shadow-xs"
-              >
-                <option value="ALL">{t('reports.datasetAll', 'All Datasets (Global)')}</option>
-                <option value="payments">{t('reports.datasetPayments', 'Payments & Revenue')}</option>
-                <option value="payouts">{t('reports.datasetPayouts', 'Payout Settlements')}</option>
-                <option value="bookings">{t('reports.datasetBookings', 'Bookings & Reservations')}</option>
-                <option value="places">{t('reports.datasetPlaces', 'Places & Attractions')}</option>
-                <option value="events">{t('reports.datasetEvents', 'Events & Festivals')}</option>
-                <option value="users">{t('reports.datasetUsers', 'Users & Accounts')}</option>
-                <option value="reviews">{t('reports.datasetReviews', 'Ratings & Reviews')}</option>
-                <option value="categories">{t('reports.datasetCategories', 'Categories')}</option>
-              </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
-            </div>
-
-            {/* Status Selector */}
-            <div className="relative w-full sm:w-auto">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="appearance-none w-full sm:w-auto pl-3.5 pr-8 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent cursor-pointer shadow-xs"
-              >
-                <option value="ALL">{t('reports.statusAllOptions', 'All Statuses')}</option>
-                <option value="Active">{t('reports.statusActivePublished', 'Active / Published')}</option>
-                <option value="Pending">{t('reports.statusPendingUpcoming', 'Pending / Upcoming')}</option>
-                <option value="Archived">{t('reports.statusArchivedInactive', 'Archived / Inactive')}</option>
-              </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
-            </div>
-
-            {/* Timeframe Selector Dropdown */}
-            <div className="relative w-full sm:w-auto">
-              <select
-                value={timeframe === '2026' ? 'Year' : (timeframe || 'Year')}
-                onChange={(e) => setTimeframe(e.target.value)}
-                className="appearance-none w-full sm:w-auto pl-3.5 pr-8 py-2 border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-input)] focus:border-transparent cursor-pointer shadow-xs"
-              >
-                <option value="Year">{t('reports.tfYear', 'Year')}</option>
-                <option value="Month">{t('reports.tfMonth', 'Month')}</option>
-                <option value="Week">{t('reports.tfWeek', 'Week')}</option>
-                <option value="Day">{t('reports.tfDay', 'Day')}</option>
-              </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] pointer-events-none" />
-            </div>
-
+          <div className="flex flex-wrap items-center gap-2">
+            <DateRangeFilter value={range} onChange={setRange} />
             {isFilterActive && (
               <button
                 type="button"
@@ -909,10 +451,130 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
             )}
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <FilterSelect value={selectedDataset} onChange={setSelectedDataset} label={t('reports.filterDataset', 'Dataset')}>
+            <option value="ALL">{t('reports.datasetAll', 'All Datasets (Global)')}</option>
+            {DATASET_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{t(o.key, o.fallback)}</option>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect value={statusFilter} onChange={setStatusFilter} label={t('reports.statusScopeHint', 'Status narrows the record charts. Money figures keep their own status rules.')}>
+            <option value="ALL">{t('reports.statusAllOptions', 'All Statuses')}</option>
+            <option value="active">{t('reports.statusGroupActive', 'Active / Settled')}</option>
+            <option value="pending">{t('reports.statusGroupPending', 'Pending')}</option>
+            <option value="other">{t('reports.statusGroupOther', 'Other (cancelled, inactive, completed)')}</option>
+          </FilterSelect>
+
+          <FilterSelect value={provinceId} onChange={setProvinceId} label={t('reports.filterProvince', 'Province')}>
+            <option value="">{t('reports.allProvinces', 'All Provinces')}</option>
+            {filterOptions.provinces.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect value={businessId} onChange={setBusinessId} label={t('reports.filterBusiness', 'Business')}>
+            <option value="">{t('reports.allBusinesses', 'All Businesses')}</option>
+            {filterOptions.businesses.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect value={categoryId} onChange={setCategoryId} label={t('reports.filterCategory', 'Category')}>
+            <option value="">{t('reports.allCategories', 'All Categories')}</option>
+            {filterOptions.categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect value={bookingType} onChange={setBookingType} label={t('reports.filterBookingType', 'Booking type')}>
+            <option value="">{t('reports.allBookingTypes', 'All Booking Types')}</option>
+            {filterOptions.booking_types.map((type) => (
+              <option key={type} value={type}>{type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ')}</option>
+            ))}
+          </FilterSelect>
+        </div>
+
+        {/* Notes about what the numbers cover */}
+        <div className="flex flex-col gap-1.5 text-[11px] text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)]">
+          {!rangeReady && (
+            <p className="flex items-center gap-1.5 text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              {t('reports.customRangeIncomplete', 'Pick a start and end date (start before end) to update the report.')}
+            </p>
+          )}
+          {loadError && (
+            <p className="flex items-center gap-1.5 text-[var(--color-danger-text)] dark:text-[var(--color-danger-dark-text)]">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              {loadError}
+            </p>
+          )}
+          {apiAnalytics?.range && (
+            <p className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              {t('reports.showingPeriod', { period: formatDateSpan(apiAnalytics.range.from, apiAnalytics.range.to) }, `Showing ${formatDateSpan(apiAnalytics.range.from, apiAnalytics.range.to)}`)}
+              {previousLabel && <span>· {previousLabel}</span>}
+            </p>
+          )}
+          {filtersActive && excludedDatasets.length > 0 && (
+            <p className="flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              {datasetExcluded
+                ? t('reports.datasetNotFilterable', { dataset: datasetName(selectedDataset) }, `${datasetName(selectedDataset)} cannot be narrowed by the chosen filters, so nothing is shown.`)
+                : t('reports.excludedDatasets', { list: excludedDatasets.map(datasetName).join(', ') }, `Not included with these filters: ${excludedDatasets.map(datasetName).join(', ')}`)}
+            </p>
+          )}
+          {statusFilter !== 'ALL' && (
+            <p className="flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              {t('reports.statusScopeHint', 'Status narrows the record charts. Money figures keep their own status rules.')}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* 3. Top 4 KPI Metrics Cards */}
+      <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8 transition-opacity ${isLoading ? 'opacity-60' : ''}`}>
+        {stats.length === 0 && [0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-[112px] rounded-md bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] animate-pulse" />
+        ))}
+        {stats.map((stat) => {
+          const IconComponent = stat.icon;
+          const tone = TONES[stat.tone] || TONES.info;
+          return (
+            <div
+              key={stat.label}
+              className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md p-4 shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] font-medium truncate">
+                    {stat.label}
+                  </p>
+                  <p className="text-lg md:text-xl font-bold text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] mt-1 tracking-tight">
+                    {stat.value}
+                  </p>
+                </div>
+                <div className={`p-2 rounded-md shrink-0 ${tone.bg}`}>
+                  <IconComponent className={`w-4 h-4 md:w-5 md:h-5 ${tone.color}`} />
+                </div>
+              </div>
+              {stat.hasChange && (
+                <div className="mt-1.5">
+                  <ChangeBadge value={stat.change} isRate={stat.isRate} invert={stat.invert} previousLabel={previousLabel} t={t} />
+                </div>
+              )}
+              <p className="text-[11px] text-[var(--color-text-muted-light)] dark:text-[var(--color-text-secondary-dark)] mt-1.5">
+                {stat.subtext}
+              </p>
+            </div>
+          );
+        })}
       </div>
 
       {/* 4. Balanced Side-by-Side Analytics Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6 sm:mb-8">
+      <div className={`grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6 sm:mb-8 transition-opacity ${isLoading ? 'opacity-60' : ''}`}>
         
         {/* Chart 1: Record Ingestion Velocity */}
         <div className="bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] p-4 sm:p-5 flex flex-col justify-between">
@@ -925,13 +587,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
                   <span>{t('reports.chartVelocityTitle', { timeframe: timeframeLabel }, `Record Ingestion Velocity (${timeframeLabel})`)}</span>
                 </h3>
                 <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mt-0.5">
-                  {timeframe === 'Day' 
-                    ? t('reports.chartVelocityHourly', 'Hourly distribution of active/published vs pending records') 
-                    : timeframe === 'Week' 
-                      ? t('reports.chartVelocityDaily', 'Daily distribution of active/published vs pending records') 
-                      : timeframe === 'Month' 
-                        ? t('reports.chartVelocityWeekly', 'Weekly distribution of active/published vs pending records') 
-                        : t('reports.chartVelocityMonthly', 'Monthly distribution of active/published vs pending records')}
+                  {velocitySubtitle}
                 </p>
               </div>
               <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md border border-blue-100 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-950/40 text-[#003E83] dark:text-blue-400 shrink-0 self-start sm:self-center">
@@ -947,11 +603,17 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
               </span>
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <span className="w-2.5 h-2.5 rounded-xs bg-[#003E83]" />
-                <span>{t('reports.legendPendingReview', 'Pending / Review')}</span>
+                <span>{t('reports.legendPendingReview', 'Pending & Other')}</span>
               </span>
             </div>
 
-            <div className="h-[250px] w-full">
+            <div className="h-[250px] w-full relative">
+              {monthlyData.every((m) => m.recordsIngested === 0) && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-gray-400 text-xs pointer-events-none">
+                  <Activity className="w-8 h-8 mb-2 stroke-1 text-gray-300 dark:text-zinc-600" />
+                  <p>{t('reports.noDataForPeriod', 'No data for this period')}</p>
+                </div>
+              )}
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
@@ -1011,7 +673,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
                     }}
                   />
                   <Bar dataKey="active" stackId="recs" fill="#10b981" radius={[0, 0, 0, 0]} name={t('reports.legendActivePublished', 'Active / Published')} barSize={16} isAnimationActive={true} animationDuration={800} />
-                  <Bar dataKey="other" stackId="recs" fill="#003E83" radius={[3, 3, 0, 0]} name={t('reports.legendPendingReview', 'Pending / Review')} barSize={16} isAnimationActive={true} animationDuration={800} />
+                  <Bar dataKey="other" stackId="recs" fill="#003E83" radius={[3, 3, 0, 0]} name={t('reports.legendPendingReview', 'Pending & Other')} barSize={16} isAnimationActive={true} animationDuration={800} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -1227,7 +889,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
       </div>
 
       {/* 5. Platform Traffic Overview Chart */}
-      <div className="w-full bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] p-4 sm:p-6 mb-6 sm:mb-8 transition-opacity duration-200">
+      <div className={`w-full bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] rounded-md shadow-xs border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] p-4 sm:p-6 mb-6 sm:mb-8 transition-opacity duration-200 ${isLoading ? 'opacity-60' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)]">
           <div>
             <h3 className="font-semibold text-sm md:text-base text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] flex items-center gap-2">
@@ -1235,13 +897,7 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
               <span>{t('reports.chartTrafficTitle', { timeframe: timeframeLabel }, `Platform Traffic Overview (${timeframeLabel})`)}</span>
             </h3>
             <p className="text-xs text-[var(--color-text-secondary-light)] dark:text-[var(--color-text-secondary-dark)] mt-0.5">
-              {timeframe === 'Day'
-                ? t('reports.chartTrafficHourly', 'Hourly login sessions vs platform engagement traffic')
-                : timeframe === 'Week'
-                  ? t('reports.chartTrafficDaily', 'Daily login sessions vs platform engagement traffic')
-                  : timeframe === 'Month'
-                    ? t('reports.chartTrafficWeekly', 'Weekly login sessions vs platform engagement traffic')
-                    : t('reports.chartTrafficMonthly', 'Monthly login sessions vs platform engagement traffic')}
+              {trafficSubtitle}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1264,7 +920,13 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
           </span>
         </div>
 
-        <div className="h-72 w-full">
+        <div className="h-72 w-full relative">
+          {trafficData.every((d) => (d.totalTraffic || 0) === 0) && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-gray-400 text-xs pointer-events-none">
+              <Activity className="w-8 h-8 mb-2 stroke-1 text-gray-300 dark:text-zinc-600" />
+              <p>{t('reports.noDataForPeriod', 'No data for this period')}</p>
+            </div>
+          )}
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={trafficData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
               <defs>
@@ -1361,6 +1023,9 @@ export default function ReportsAnalytics({ datasets: initialDatasets = null }) {
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* 6. Detailed reports (phase 3) */}
+      <ReportInsights params={scopeParams} ready={rangeReady} t={t} />
     </div>
   );
 }

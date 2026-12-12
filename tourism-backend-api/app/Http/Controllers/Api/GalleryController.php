@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\GalleryMedia;
 use App\Models\GalleryMediaTag;
 use App\Models\Place;
+use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use App\Traits\HandlesGalleryComments;
 use Illuminate\Http\JsonResponse;
@@ -119,6 +120,15 @@ class GalleryController extends Controller
 
         $media->load(['category', 'place', 'uploader', 'tags']);
 
+        AuditLogger::log(
+            'gallery_media_created',
+            'GalleryMedia',
+            $media->id,
+            "Uploaded {$media->type} '{$media->title}'",
+            null,
+            $validated + ['tags' => $tags]
+        );
+
         return $this->successResponse(new GalleryMediaResource($media), 'Media uploaded successfully.', 201);
     }
 
@@ -167,7 +177,11 @@ class GalleryController extends Controller
             'tags.*' => 'string|max:50',
         ]);
 
+        $oldValues = $media->only(array_diff(array_keys($validated), ['tags']));
+        $newValues = $validated;
+
         if (isset($validated['tags'])) {
+            $oldValues['tags'] = GalleryMediaTag::where('media_id', $media->id)->pluck('tag_name')->all();
             GalleryMediaTag::where('media_id', $media->id)->delete();
             foreach ($validated['tags'] as $tagName) {
                 GalleryMediaTag::create([
@@ -181,6 +195,15 @@ class GalleryController extends Controller
         $media->update($validated);
         $media->load(['category', 'place', 'uploader', 'tags']);
 
+        AuditLogger::log(
+            'gallery_media_updated',
+            'GalleryMedia',
+            $media->id,
+            "Updated gallery item '{$media->title}'",
+            $oldValues,
+            $newValues
+        );
+
         return $this->successResponse(new GalleryMediaResource($media), 'Gallery item updated successfully.');
     }
 
@@ -192,8 +215,18 @@ class GalleryController extends Controller
             return $this->errorResponse('Gallery item not found.', 404);
         }
 
+        $snapshot = $media->only(['title', 'type', 'url', 'category_id', 'place_id', 'status', 'uploaded_by_user_id']);
         GalleryMediaTag::where('media_id', $media->id)->delete();
         $media->delete();
+
+        AuditLogger::log(
+            'gallery_media_deleted',
+            'GalleryMedia',
+            (int) $id,
+            "Deleted gallery item '{$snapshot['title']}'",
+            $snapshot,
+            null
+        );
 
         return $this->successResponse(null, 'Gallery item deleted successfully.');
     }

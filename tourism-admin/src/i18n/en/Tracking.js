@@ -130,6 +130,8 @@ const Tracking = {
   exportExcelSuccess: "The \"Users Tracking\" dataset ({count} items) has been exported to Excel successfully.",
   exportExcelSuccessTitle: "Excel Exported Successfully",
   exportExcelFailed: "Failed to generate Excel spreadsheet.",
+  exportPdfTruncated: "The PDF holds the newest {count} of {total} records. Use Excel for the complete log.",
+  exportExcelServerSuccess: "The audit log ({count} rows) has been exported to Excel. The file is also kept in the Export Center history.",
 };
 
 export default Tracking;

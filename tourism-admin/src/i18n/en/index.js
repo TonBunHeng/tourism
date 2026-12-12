@@ -26,6 +26,9 @@ import Reports from './Reports.js';
 import Profile from './Profile.js';
 import Settings from './Settings.js';
 import Support from './Support.js';
+import Announcements from './Announcements.js';
+import ReportInsights from './ReportInsights.js';
+import ReportExports from './ReportExports.js';
 
 const en = {
   common: Common,
@@ -56,6 +59,9 @@ const en = {
   profile: Profile,
   settings: Settings,
   support: Support,
+  announcements: Announcements,
+  reportInsights: ReportInsights,
+  reportExports: ReportExports,
 };
 
 export default en;

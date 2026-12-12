@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Services\AuditLogger;
+use App\Services\Reports\AuditLogFilters;
 use App\Models\User;
 use App\Traits\ApiResponse;
 use Carbon\Carbon;
@@ -16,6 +18,9 @@ class UserTrackingController extends Controller
 {
     use ApiResponse;
 
+    /** Rows returned for the client-built PDF. Complete files come from the report exports. */
+    private const EXPORT_PREVIEW_LIMIT = 1000;
+
     /**
      * Display a listing of user tracking and activity audit logs.
      * Accessible by Administrators and Super Administrators.
@@ -25,96 +30,10 @@ class UserTrackingController extends Controller
         $query = AuditLog::with(['user:id,name,email,avatar,role,status'])
             ->orderBy('created_at', 'desc');
 
-        $trackedRoles = ['super_admin', 'admin', 'guide_editor', 'tourism_content_editor', 'business_owner'];
-
-        // Filter by user role (Admin Staff, Content Editors, Business Owners only)
-        if ($request->filled('role') && $request->role !== 'all') {
-            $role = User::normalizeRole($request->role);
-            if ($role === 'admin' || $role === 'super_admin') {
-                $query->where(function ($q) {
-                    $q->whereIn('user_role', ['admin', 'super_admin', 'Administrator', 'Super Admin'])
-                      ->orWhereHas('user', function ($uq) {
-                          $uq->whereIn('role', ['admin', 'super_admin']);
-                      });
-                });
-            } else {
-                $query->where(function ($q) use ($role) {
-                    $q->where('user_role', $role)
-                      ->orWhereHas('user', function ($uq) use ($role) {
-                          $uq->where('role', $role);
-                      });
-                });
-            }
-        } else {
-            $query->where(function ($q) use ($trackedRoles) {
-                $q->whereIn('user_role', $trackedRoles)
-                  ->orWhereHas('user', function ($uq) use ($trackedRoles) {
-                      $uq->whereIn('role', $trackedRoles);
-                  });
-            });
-        }
-
-        // Filter by action category / keyword
-        if ($request->filled('action') && $request->action !== 'all') {
-            $actionFilter = $request->action;
-            if ($actionFilter === 'create') {
-                $query->where(fn($q) => $q->where('action', 'like', '%create%')->orWhere('action', 'like', '%store%'));
-            } elseif ($actionFilter === 'update') {
-                $query->where(fn($q) => $q->where('action', 'like', '%update%')->orWhere('action', 'like', '%edit%')->orWhere('action', 'like', '%status%'));
-            } elseif ($actionFilter === 'delete') {
-                $query->where(fn($q) => $q->where('action', 'like', '%delete%')->orWhere('action', 'like', '%destroy%')->orWhere('action', 'like', '%purge%'));
-            } elseif ($actionFilter === 'approve') {
-                $query->where(fn($q) => $q->where('action', 'like', '%approve%')->orWhere('action', 'like', '%verify%')->orWhere('action', 'like', '%activate%'));
-            } elseif ($actionFilter === 'reject') {
-                $query->where(fn($q) => $q->where('action', 'like', '%reject%')->orWhere('action', 'like', '%suspend%'));
-            } elseif ($actionFilter === 'auth') {
-                $query->where(fn($q) => $q->where('action', 'like', '%login%')->orWhere('action', 'like', '%logout%')->orWhere('action', 'like', '%auth%'));
-            } else {
-                $query->where('action', 'like', "%{$actionFilter}%");
-            }
-        }
-
-        // Filter by target entity type
-        if ($request->filled('entity_type') && $request->entity_type !== 'all') {
-            $query->where('entity_type', $request->entity_type);
-        }
-
-        // Filter by specific user ID
-        if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        // Filter by period (today, 7d, 30d)
-        if ($request->filled('period')) {
-            $period = $request->period;
-            if ($period === 'today') {
-                $query->whereDate('created_at', Carbon::today());
-            } elseif ($period === '7d') {
-                $query->where('created_at', '>=', Carbon::now()->subDays(7));
-            } elseif ($period === '30d') {
-                $query->where('created_at', '>=', Carbon::now()->subDays(30));
-            }
-        }
-
-        // Custom Date Range
-        if ($request->filled('date_from')) {
-            $query->where('created_at', '>=', Carbon::parse($request->date_from)->startOfDay());
-        }
-        if ($request->filled('date_to')) {
-            $query->where('created_at', '<=', Carbon::parse($request->date_to)->endOfDay());
-        }
-
-        // Search text across user name, action, description, entity, and IP
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('user_name', 'like', "%{$search}%")
-                  ->orWhere('action', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%")
-                  ->orWhere('entity_type', 'like', "%{$search}%")
-                  ->orWhere('ip_address', 'like', "%{$search}%");
-            });
-        }
+        $request->validate(AuditLogFilters::rules());
+        $trackedRoles = AuditLogFilters::TRACKED_ROLES;
+        AuditLogFilters::apply($query, $request->only(['role', 'action', 'entity_type', 'user_id', 'search']));
+        AuditLogFilters::applyDates($query, $request->only(['period', 'date_from', 'date_to']));
 
         // Calculate summary counters for tracked roles
         $adminActions = AuditLog::whereIn('user_role', ['admin', 'Administrator', 'super_admin', 'Super Admin'])
@@ -267,6 +186,16 @@ class UserTrackingController extends Controller
         $log = AuditLog::create($validated);
         $log->load('user:id,name,email,avatar,role,status');
 
+        // Manual entries can name any user as the actor, so record who really wrote it.
+        AuditLogger::log(
+            'audit_log_entry_created',
+            'AuditLog',
+            $log->id,
+            "Manually added audit entry #{$log->id} ({$log->action}) attributed to {$log->user_name}",
+            null,
+            $log->only(['action', 'entity_type', 'entity_id', 'description', 'user_id', 'user_name'])
+        );
+
         return $this->successResponse($log, 'Tracking audit entry created successfully.', 201);
     }
 
@@ -290,8 +219,18 @@ class UserTrackingController extends Controller
             'new_values' => 'nullable|array',
         ]);
 
+        $oldValues = $log->only(array_keys($validated));
         $log->update($validated);
         $log->load('user:id,name,email,avatar,role,status');
+
+        AuditLogger::log(
+            'audit_log_entry_updated',
+            'AuditLog',
+            $log->id,
+            "Edited audit entry #{$log->id}",
+            $oldValues,
+            $validated
+        );
 
         return $this->successResponse($log, 'Tracking audit entry updated successfully.');
     }
@@ -307,7 +246,18 @@ class UserTrackingController extends Controller
             return $this->errorResponse('Tracking audit log not found.', 404);
         }
 
+        $snapshot = $log->only(['user_id', 'user_name', 'user_role', 'action', 'entity_type', 'entity_id', 'description', 'ip_address', 'created_at']);
+        $snapshot['created_at'] = $log->created_at?->toIso8601String();
         $log->delete();
+
+        AuditLogger::log(
+            'audit_log_entry_deleted',
+            'AuditLog',
+            (int) $id,
+            "Deleted audit entry #{$id} ({$snapshot['action']} by {$snapshot['user_name']})",
+            $snapshot,
+            null
+        );
 
         return $this->successResponse(null, 'Tracking audit entry deleted permanently.');
     }
@@ -334,6 +284,20 @@ class UserTrackingController extends Controller
 
         $deletedCount = $query->delete();
 
+        // Written after the purge so this record survives it.
+        AuditLogger::log(
+            'audit_logs_bulk_deleted',
+            'AuditLog',
+            null,
+            "Cleared {$deletedCount} audit entries",
+            null,
+            [
+                'deleted_count' => $deletedCount,
+                'role' => $request->input('role', 'all'),
+                'older_than_days' => $request->input('older_than_days'),
+            ]
+        );
+
         return $this->successResponse([
             'deleted_count' => $deletedCount,
         ], "Successfully cleared {$deletedCount} tracking audit records.");
@@ -346,72 +310,13 @@ class UserTrackingController extends Controller
     {
         $query = AuditLog::with('user:id,name,email,role')
             ->orderBy('created_at', 'desc')
-            ->limit(1000);
+            ->limit(self::EXPORT_PREVIEW_LIMIT);
 
-        $trackedRoles = ['super_admin', 'admin', 'guide_editor', 'tourism_content_editor', 'business_owner'];
-
-        if ($request->filled('role') && $request->role !== 'all') {
-            $role = User::normalizeRole($request->role);
-            if ($role === 'admin' || $role === 'super_admin') {
-                $query->where(function ($q) {
-                    $q->whereIn('user_role', ['admin', 'super_admin', 'Administrator', 'Super Admin'])
-                      ->orWhereHas('user', fn($uq) => $uq->whereIn('role', ['admin', 'super_admin']));
-                });
-            } else {
-                $query->where(function ($q) use ($role) {
-                    $q->where('user_role', $role)
-                      ->orWhereHas('user', function ($uq) use ($role) {
-                          $uq->where('role', $role);
-                      });
-                });
-            }
-        } else {
-            $query->where(function ($q) use ($trackedRoles) {
-                $q->whereIn('user_role', $trackedRoles)
-                  ->orWhereHas('user', fn($uq) => $uq->whereIn('role', $trackedRoles));
-            });
-        }
-
-        if ($request->filled('action') && $request->action !== 'all') {
-            $actionFilter = $request->action;
-            if ($actionFilter === 'create') {
-                $query->where(fn($q) => $q->where('action', 'like', '%create%')->orWhere('action', 'like', '%store%')->orWhere('action', 'like', '%add%'));
-            } elseif ($actionFilter === 'update') {
-                $query->where(fn($q) => $q->where('action', 'like', '%update%')->orWhere('action', 'like', '%edit%')->orWhere('action', 'like', '%modify%'));
-            } elseif ($actionFilter === 'delete') {
-                $query->where(fn($q) => $q->where('action', 'like', '%delete%')->orWhere('action', 'like', '%destroy%')->orWhere('action', 'like', '%remove%'));
-            } elseif ($actionFilter === 'approve') {
-                $query->where(fn($q) => $q->where('action', 'like', '%approve%')->orWhere('action', 'like', '%publish%')->orWhere('action', 'like', '%verify%'));
-            } elseif ($actionFilter === 'reject') {
-                $query->where(fn($q) => $q->where('action', 'like', '%reject%')->orWhere('action', 'like', '%suspend%')->orWhere('action', 'like', '%ban%'));
-            } elseif ($actionFilter === 'auth') {
-                $query->where(fn($q) => $q->where('action', 'like', '%login%')->orWhere('action', 'like', '%logout%')->orWhere('action', 'like', '%auth%'));
-            } else {
-                $query->where('action', 'like', "%{$actionFilter}%");
-            }
-        }
-
-        // Filter by period (today, 7d, 30d)
-        if ($request->filled('period')) {
-            $period = $request->period;
-            if ($period === 'today') {
-                $query->whereDate('created_at', Carbon::today());
-            } elseif ($period === '7d') {
-                $query->where('created_at', '>=', Carbon::now()->subDays(7));
-            } elseif ($period === '30d') {
-                $query->where('created_at', '>=', Carbon::now()->subDays(30));
-            }
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('user_name', 'like', "%{$search}%")
-                  ->orWhere('action', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%")
-                  ->orWhere('entity_type', 'like', "%{$search}%");
-            });
-        }
+        // Same filters as the list, so the PDF holds what the admin sees.
+        $request->validate(AuditLogFilters::rules());
+        AuditLogFilters::apply($query, $request->only(['role', 'action', 'entity_type', 'user_id', 'search']));
+        AuditLogFilters::applyDates($query, $request->only(['period', 'date_from', 'date_to']));
+        $total = (clone $query)->toBase()->getCountForPagination();
 
         $records = $query->get()->map(function ($log) {
             return [
@@ -426,6 +331,10 @@ class UserTrackingController extends Controller
             ];
         });
 
-        return $this->successResponse($records, 'User tracking records exported successfully.');
+        return $this->successResponse($records, 'User tracking records exported successfully.', 200, [
+            'total' => $total,
+            'limit' => self::EXPORT_PREVIEW_LIMIT,
+            'truncated' => $total > self::EXPORT_PREVIEW_LIMIT,
+        ]);
     }
 }

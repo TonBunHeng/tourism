@@ -7,6 +7,7 @@ use App\Http\Resources\Travel\TravelGalleryCommentResource;
 use App\Models\GalleryComment;
 use App\Models\GalleryCommentReaction;
 use App\Models\GalleryMedia;
+use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -157,7 +158,21 @@ trait HandlesGalleryComments
             return $this->errorResponse('Unauthorized. You do not have permission to delete this comment.', 403);
         }
 
+        $isModeration = $comment->user_id !== $user->id;
+        $snapshot = $comment->only(['gallery_media_id', 'user_id', 'comment']);
         $comment->delete();
+
+        // Users removing their own comments is not an admin action; moderators removing others' is.
+        if ($isModeration) {
+            AuditLogger::log(
+                'gallery_comment_deleted',
+                'GalleryComment',
+                (int) $commentId,
+                "Removed comment #{$commentId} by User#{$snapshot['user_id']} on gallery item #{$snapshot['gallery_media_id']}",
+                $snapshot,
+                null
+            );
+        }
 
         return $this->successResponse(null, 'Comment deleted successfully.');
     }

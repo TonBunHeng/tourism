@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileText, FileSpreadsheet } from 'lucide-react';
+import { FileText, FileSpreadsheet, AlertTriangle } from 'lucide-react';
 import ReportsHeader from './ReportsHeader';
 import ReportsStats from './ReportsStats';
 import ReportsTable from './ReportsTable';
@@ -19,6 +19,46 @@ import { useSearch } from '../../context/SearchContext';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import { useLanguage } from '../../i18n';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
+import { resolveRangeDates, isInRange, getRangeLabel } from './reportRange';
+
+const PAGE_SIZE = 100;
+// Up to 5,000 rows per dataset; anything beyond that is reported in the incomplete-data banner.
+const MAX_PAGES = 50;
+const PARALLEL_PAGES = 5;
+
+const pageRows = (resVal) => {
+  if (!resVal) return [];
+  if (Array.isArray(resVal)) return resVal;
+  if (Array.isArray(resVal.data)) return resVal.data;
+  if (Array.isArray(resVal.data?.data)) return resVal.data.data;
+  for (const key of ['bookings', 'tours', 'payments', 'payouts']) {
+    if (Array.isArray(resVal.data?.[key])) return resVal.data[key];
+  }
+  return [];
+};
+const pageMeta = (resVal) => resVal?.meta || resVal?.data?.pagination || resVal?.pagination || {};
+
+/**
+ * Loads every page of a list endpoint (up to MAX_PAGES) and returns one response
+ * shaped { data: rows, meta: { total } }. Pages that fail are skipped, and the
+ * shortfall then shows up as loaded < total.
+ */
+async function fetchAllPages(fetchPage) {
+  const first = await fetchPage({ per_page: PAGE_SIZE, page: 1 });
+  const meta = pageMeta(first);
+  const lastPage = Math.min(Number(meta.last_page) || 1, MAX_PAGES);
+  const rows = [...pageRows(first)];
+  for (let page = 2; page <= lastPage; page += PARALLEL_PAGES) {
+    const batch = [];
+    for (let p = page; p < page + PARALLEL_PAGES && p <= lastPage; p += 1) {
+      batch.push(fetchPage({ per_page: PAGE_SIZE, page: p }));
+    }
+    const results = await Promise.allSettled(batch);
+    results.forEach((r) => { if (r.status === 'fulfilled') rows.push(...pageRows(r.value)); });
+  }
+  const total = Number(meta.total);
+  return { data: rows, meta: { total: Number.isFinite(total) ? total : rows.length } };
+}
 
 const VALID_TABS = ['all', 'payments', 'payouts', 'bookings', 'places', 'events', 'tours', 'users', 'reviews', 'categories'];
 
@@ -73,13 +113,12 @@ export default function Reports() {
     }
   }, [activeTab, setPlaceholder, t, placeholder]);
 
-  const [selectedDay, setSelectedDay] = useState('');
-  const [appliedDay, setAppliedDay] = useState('');
+  const [dateRange, setDateRange] = useState({ preset: 'all', from: '', to: '' });
   const [statusFilter, setStatusFilter] = useState('All');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
   const { showConfirm, showSuccess, showError } = useAlert();
   const [totalExports, setTotalExports] = useState(0);
+  // { datasetKey: { loaded, total } } for datasets where the API holds more rows than were loaded.
+  const [truncated, setTruncated] = useState({});
 
   const [isLoading, setIsLoading] = useState(() => !getPageCache('reports_datasets'));
 
@@ -102,15 +141,15 @@ export default function Reports() {
     }
     try {
       const [placesRes, eventsRes, usersRes, reviewsRes, categoriesRes, bookingsRes, toursRes, paymentsRes, payoutsRes] = await Promise.allSettled([
-        placeService.getPlaces({ per_page: 100, all: true }),
-        eventService.getEvents({ per_page: 100, all: true }),
-        userService.getUsers({ per_page: 100, all: true }),
-        reviewService.getReviews({ per_page: 100, all: true }),
-        categoryService.getCategories({ per_page: 100, all: true }),
-        bookingService.getBookings({ per_page: 100, all: true }),
-        tourService.getTours({ per_page: 100, all: true }),
-        paymentService.getPayments({ per_page: 100, all: true }),
-        payoutService.getPayouts({ per_page: 100, all: true })
+        fetchAllPages((params) => placeService.getPlaces(params)),
+        fetchAllPages((params) => eventService.getEvents(params)),
+        fetchAllPages((params) => userService.getUsers(params)),
+        fetchAllPages((params) => reviewService.getReviews(params)),
+        fetchAllPages((params) => categoryService.getCategories(params)),
+        fetchAllPages((params) => bookingService.getBookings(params)),
+        fetchAllPages((params) => tourService.getTours(params)),
+        fetchAllPages((params) => paymentService.getPayments(params)),
+        fetchAllPages((params) => payoutService.getPayouts(params))
       ]);
 
       const extractArray = (resVal) => {
@@ -124,6 +163,22 @@ export default function Reports() {
         if (Array.isArray(resVal.data?.payouts)) return resVal.data.payouts;
         return [];
       };
+
+      // Server-side totals, when the endpoint reports them, so cut-off datasets can be flagged.
+      const reportedTotal = (res) => {
+        if (res?.status !== 'fulfilled') return null;
+        const v = res.value;
+        const total = v?.meta?.total ?? v?.data?.pagination?.total ?? v?.pagination?.total;
+        return total !== undefined && total !== null && Number.isFinite(Number(total)) ? Number(total) : null;
+      };
+      const nextTruncated = {};
+      [['places', placesRes], ['events', eventsRes], ['users', usersRes], ['reviews', reviewsRes], ['categories', categoriesRes],
+        ['bookings', bookingsRes], ['tours', toursRes], ['payments', paymentsRes], ['payouts', payoutsRes]].forEach(([key, res]) => {
+        const loaded = res.status === 'fulfilled' ? extractArray(res.value).length : 0;
+        const total = reportedTotal(res);
+        if (total !== null && total > loaded) nextTruncated[key] = { loaded, total };
+      });
+      setTruncated(nextTruncated);
 
       const rawPlaces = placesRes.status === 'fulfilled' ? extractArray(placesRes.value) : [];
       const rawEvents = eventsRes.status === 'fulfilled' ? extractArray(eventsRes.value) : [];
@@ -420,19 +475,17 @@ export default function Reports() {
 
   const currentDataset = datasets[activeTab] || datasets.all || [];
 
-  const filteredData = currentDataset.filter(item => {
+  const rangeBounds = resolveRangeDates(dateRange);
+  const rangeLabel = getRangeLabel(dateRange, t);
+
+  // Date range, search and status filters, shared by the table and every export.
+  const matchesFilters = (item) => {
     const itemDate = item.date || item.createdAt || item.startDate || item.joinedDate || item.booking_date;
 
-    let matchesDate = true;
-    const activeDate = appliedDay || selectedDay;
-    if (itemDate && activeDate) {
-      const itemDateStr = String(itemDate);
-      if (item.startDate && item.endDate) {
-        matchesDate = activeDate >= String(item.startDate) && activeDate <= String(item.endDate);
-      } else {
-        matchesDate = itemDateStr === activeDate || itemDateStr.startsWith(activeDate);
-      }
-    }
+    // Events count when their run overlaps the range; other rows by their own date.
+    const matchesDate = item.startDate && item.endDate
+      ? isInRange(rangeBounds, item.startDate, item.endDate)
+      : isInRange(rangeBounds, itemDate);
 
     const term = (searchTerm || '').trim().toLowerCase();
     const matchesSearch = !term || Object.values(item).some(val =>
@@ -455,7 +508,9 @@ export default function Reports() {
     }
 
     return matchesDate && matchesSearch && matchesStatus;
-  });
+  };
+
+  const filteredData = currentDataset.filter(matchesFilters);
 
   const handleTabChange = (tabId) => {
     const validTab = VALID_TABS.includes(tabId) ? tabId : 'all';
@@ -469,25 +524,21 @@ export default function Reports() {
     }
   };
 
-  const handleSubmitFilter = () => {
-    setAppliedDay(selectedDay);
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-    }, 250);
-  };
-
   const handleResetFilter = () => {
-    setSelectedDay('');
-    setAppliedDay('');
+    setDateRange({ preset: 'all', from: '', to: '' });
     setSearchTerm('');
     setStatusFilter('All');
-    setIsResetting(true);
-    setTimeout(() => {
-      setIsResetting(false);
-    }, 250);
     loadAllReportsData();
   };
+
+  // Datasets in the current tab that the browser only partly loaded.
+  const truncatedKeys = Object.keys(truncated).filter((key) => activeTab === 'all' || key === activeTab);
+  const truncatedSummary = truncatedKeys
+    .map((key) => `${key} (${truncated[key].loaded} / ${truncated[key].total})`)
+    .join(', ');
+  const truncationNote = truncatedKeys.length > 0
+    ? ' ' + t('reports.truncatedExportNote', { list: truncatedSummary })
+    : '';
 
   const handleOpenExportPDF = async () => {
     const tabName = activeTab === 'all'
@@ -497,7 +548,7 @@ export default function Reports() {
 
     const confirmed = await showConfirm({
       title: t('reports.exportPdfConfirmation', 'Export PDF Report Confirmation'),
-      message: t('reports.confirmPdfExportMessage', { tab: tabName, count: recordCount }, `Are you sure you want to export the "${tabName}" dataset (${recordCount} items) as a styled PDF document?`),
+      message: t('reports.confirmPdfExportMessage', { tab: tabName, count: recordCount }, `Are you sure you want to export the "${tabName}" dataset (${recordCount} items) as a styled PDF document?`) + truncationNote,
       confirmText: t('reports.btnExportPdf', 'Export PDF'),
       cancelText: t('common.cancel', 'Cancel'),
       type: 'danger',
@@ -559,7 +610,7 @@ export default function Reports() {
 
       const result = exportToPDF({
         title: `${tabName.toUpperCase()} DATASET REPORT`,
-        subtitle: `Consolidated dataset export for "${tabName}" with active search and status filters applied.`,
+        subtitle: `Consolidated dataset export for "${tabName}" with active search and status filters applied. Period: ${rangeLabel}.`,
         headers,
         rows,
         summaryCards: [
@@ -599,7 +650,7 @@ export default function Reports() {
 
     const confirmed = await showConfirm({
       title: t('reports.exportExcelConfirmation', 'Export Excel Spreadsheet Confirmation'),
-      message: t('reports.confirmExcelExportMessage', { tab: tabName, count: recordCount }, `Are you sure you want to export the "${tabName}" dataset (${recordCount} items) as an Excel spreadsheet?`) + (activeTab === 'all' ? t('reports.excelMasterNote', ' This will generate a comprehensive workbook with all datasets in separate sheets.') : ''),
+      message: t('reports.confirmExcelExportMessage', { tab: tabName, count: recordCount }, `Are you sure you want to export the "${tabName}" dataset (${recordCount} items) as an Excel spreadsheet?`) + (activeTab === 'all' ? t('reports.excelMasterNote', ' This will generate a comprehensive workbook with all datasets in separate sheets.') : '') + truncationNote,
       confirmText: t('reports.btnExportExcel', 'Export Excel'),
       cancelText: t('common.cancel', 'Cancel'),
       type: 'success',
@@ -633,7 +684,7 @@ export default function Reports() {
           },
           {
             name: 'Payments & Revenue',
-            data: (datasets.payments || []).map(p => ({
+            data: (datasets.payments || []).filter(matchesFilters).map(p => ({
               'Payment ID': p.id,
               'Payment Reference': p.payment_reference,
               'Booking Code': p.booking_code,
@@ -648,7 +699,7 @@ export default function Reports() {
           },
           {
             name: 'Payout Settlements',
-            data: (datasets.payouts || []).map(po => ({
+            data: (datasets.payouts || []).filter(matchesFilters).map(po => ({
               'Payout ID': po.id,
               'Payout Reference': po.payout_reference,
               'Business Partner': po.business_name,
@@ -662,7 +713,7 @@ export default function Reports() {
           },
           {
             name: 'Places',
-            data: datasets.places.map(p => ({
+            data: datasets.places.filter(matchesFilters).map(p => ({
               'ID': p.id,
               'Place Name': p.name,
               'Category': p.category,
@@ -676,7 +727,7 @@ export default function Reports() {
           },
           {
             name: 'Events',
-            data: datasets.events.map(e => ({
+            data: datasets.events.filter(matchesFilters).map(e => ({
               'ID': e.id,
               'Event Title': e.title,
               'Location': e.location,
@@ -688,7 +739,7 @@ export default function Reports() {
           },
           {
             name: 'Tours',
-            data: datasets.tours.map(t => ({
+            data: datasets.tours.filter(matchesFilters).map(t => ({
               'ID': t.id,
               'Tour Title': t.title,
               'Destination': t.destination,
@@ -701,7 +752,7 @@ export default function Reports() {
           },
           {
             name: 'Bookings',
-            data: datasets.bookings.map(b => ({
+            data: datasets.bookings.filter(matchesFilters).map(b => ({
               'ID': b.id,
               'Booking Code': b.booking_code,
               'Guest': b.customer_name || 'Traveler',
@@ -715,7 +766,7 @@ export default function Reports() {
           },
           {
             name: 'Users',
-            data: datasets.users.map(u => ({
+            data: datasets.users.filter(matchesFilters).map(u => ({
               'User ID': u.id,
               'Full Name': u.name,
               'Email': u.email,
@@ -727,7 +778,7 @@ export default function Reports() {
           },
           {
             name: 'Reviews',
-            data: datasets.reviews.map(r => ({
+            data: datasets.reviews.filter(matchesFilters).map(r => ({
               'ID': r.id,
               'Reviewer': r.userName,
               'Target Place': r.placeName,
@@ -739,7 +790,7 @@ export default function Reports() {
           },
           {
             name: 'Categories',
-            data: datasets.categories.map(c => ({
+            data: datasets.categories.filter(matchesFilters).map(c => ({
               'ID': c.id,
               'Category Name': c.name,
               'Description': c.description,
@@ -768,7 +819,7 @@ export default function Reports() {
           data: cleanTabData,
           sheetName: `${activeTab.toUpperCase()} Report`,
           title: `${tabName} Dataset Report`,
-          subtitle: `Filter: ${statusFilter}  |  Total Records: ${recordCount}  |  Generated: ${new Date().toLocaleString()}`,
+          subtitle: `Period: ${rangeLabel}  |  Filter: ${statusFilter}  |  Total Records: ${recordCount}  |  Generated: ${new Date().toLocaleString()}`,
           filename: `Tourism_${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}_Report_${todayStr}.xlsx`
         });
       }
@@ -801,30 +852,36 @@ export default function Reports() {
   const ratedItems = filteredData.filter(i => Number(i.rating) > 0);
   const avgRating = ratedItems.length > 0
     ? (ratedItems.reduce((acc, curr) => acc + Number(curr.rating), 0) / ratedItems.length).toFixed(1)
-    : '4.9';
+    : null;
 
   return (
     <div className="flex flex-col">
 
       <ReportsHeader
-        selectedDay={selectedDay}
-        setSelectedDay={setSelectedDay}
-        onSubmitFilter={handleSubmitFilter}
+        dateRange={dateRange}
+        setDateRange={setDateRange}
         onResetFilter={handleResetFilter}
         onExportPDF={handleOpenExportPDF}
         onExportExcel={handleOpenExportExcel}
-        isSubmitting={isSubmitting}
-        isResetting={isResetting}
       />
 
       <ReportsStats
         totalCount={totalCount}
         activeCount={activeCount}
-        avgRating={avgRating || '4.9'}
+        avgRating={avgRating}
         totalExports={totalExports}
         activeTab={activeTab}
         data={filteredData}
       />
+
+      {truncatedKeys.length > 0 && (
+        <div className="mb-4 p-3 rounded-md border border-[var(--color-warning-border)] dark:border-[var(--color-warning-dark-border)] bg-[var(--color-warning-bg)] dark:bg-[var(--color-warning-dark-bg)] flex items-start gap-2 text-xs text-[var(--color-warning-text)] dark:text-[var(--color-warning-dark-text)]">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-px" />
+          <span>
+            {t('reports.truncatedBanner', { list: truncatedSummary })}
+          </span>
+        </div>
+      )}
 
       <ReportsTable
         activeTab={activeTab}

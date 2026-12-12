@@ -42,6 +42,7 @@ export const SearchProvider = ({ children }) => {
     if (path.includes('/support')) return 'Search support items...';
     if (path.includes('/reports')) return 'Search reports...';
     if (path.includes('/security')) return 'Search security incidents...';
+    if (path.includes('/announcements')) return 'Search announcements...';
     if (path.includes('/notifications')) return 'Search notifications...';
     if (path.includes('/deletion-requests')) return 'Search requests...';
     if (path.includes('/settings')) return 'Search settings...';

@@ -10,6 +10,7 @@ use App\Models\Place;
 use App\Models\Review;
 use App\Models\ReviewImage;
 use App\Models\ReviewReply;
+use App\Services\AuditLogger;
 use App\Traits\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -326,6 +327,15 @@ class ReviewController extends Controller
 
         $review->load(['user', 'place', 'images', 'replies.user']);
 
+        AuditLogger::log(
+            'review_created',
+            'Review',
+            $review->id,
+            "Created a {$review->rating}-star review for '{$review->place?->name}'",
+            null,
+            ['place_id' => $review->place_id, 'rating' => $review->rating, 'title' => $review->title]
+        );
+
         return $this->successResponse(new ReviewResource($review), 'Review submitted successfully.', 201);
     }
 
@@ -356,10 +366,20 @@ class ReviewController extends Controller
             'is_verified' => 'sometimes|boolean',
         ]);
 
+        $oldValues = $review->only(array_keys($validated));
         $review->update($validated);
         $this->updatePlaceRating($review->place_id);
 
         $review->load(['user', 'place', 'images', 'replies.user']);
+
+        AuditLogger::log(
+            'review_updated',
+            'Review',
+            $review->id,
+            "Edited review #{$review->id} by {$review->user?->name} on '{$review->place?->name}'",
+            $oldValues,
+            $validated
+        );
 
         return $this->successResponse(new ReviewResource($review), 'Review updated successfully.');
     }
@@ -376,10 +396,25 @@ class ReviewController extends Controller
             'status' => ['required', Rule::in(['Approved', 'Pending', 'Rejected', 'Flagged'])],
         ]);
 
+        $oldStatus = $review->status;
         $review->update(['status' => $validated['status']]);
         $this->updatePlaceRating($review->place_id);
 
         $review->load(['user', 'place', 'images', 'replies.user']);
+
+        $action = match ($validated['status']) {
+            'Approved' => 'review_approved',
+            'Rejected' => 'review_rejected',
+            default => 'review_status_updated',
+        };
+        AuditLogger::log(
+            $action,
+            'Review',
+            $review->id,
+            "Changed review #{$review->id} by {$review->user?->name} from {$oldStatus} to {$validated['status']}",
+            ['status' => $oldStatus],
+            ['status' => $validated['status']]
+        );
 
         return $this->successResponse(new ReviewResource($review), 'Review status updated successfully.');
     }
@@ -409,6 +444,15 @@ class ReviewController extends Controller
 
         $reply->load('user');
 
+        AuditLogger::log(
+            'review_reply_created',
+            'ReviewReply',
+            $reply->id,
+            "Replied to review #{$review->id}",
+            null,
+            ['review_id' => $review->id, 'comment' => mb_substr($validated['comment'], 0, 500)]
+        );
+
         return $this->successResponse(new ReviewReplyResource($reply), 'Reply added successfully.', 201);
     }
 
@@ -421,7 +465,24 @@ class ReviewController extends Controller
         }
 
         $placeId = $review->place_id;
+        $snapshot = [
+            'user' => $review->user ? "User#{$review->user->id} {$review->user->name}" : null,
+            'place_id' => $placeId,
+            'rating' => $review->rating,
+            'title' => $review->title,
+            'comment' => mb_substr((string) $review->comment, 0, 500),
+            'status' => $review->status,
+        ];
         $review->delete();
+
+        AuditLogger::log(
+            'review_deleted',
+            'Review',
+            (int) $id,
+            "Deleted review #{$id} by " . ($snapshot['user'] ?? 'unknown user'),
+            $snapshot,
+            null
+        );
 
         $this->updatePlaceRating($placeId);
 

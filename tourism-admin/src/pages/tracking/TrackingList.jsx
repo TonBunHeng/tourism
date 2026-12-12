@@ -22,7 +22,7 @@ export default function TrackingList({
         icon: PlusCircle,
       };
     }
-    if (act.includes('approve') || act.includes('verify') || act.includes('activate')) {
+    if (act.includes('approve') || act.includes('verify') || act.includes('activate') || act.includes('unblock')) {
       return {
         label: action.replace(/_/g, ' ').toUpperCase(),
         style: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800/50',

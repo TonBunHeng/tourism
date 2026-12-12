@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import {
   Bell,
   CheckCheck,
@@ -16,7 +16,8 @@ import {
   Users,
   Loader2,
   Calendar,
-  AlertTriangle
+  AlertTriangle,
+  Megaphone
 } from 'lucide-react';
 import { useAlert } from '../../context/AlertContext';
 import { useSearch } from '../../context/SearchContext';
@@ -27,6 +28,7 @@ import SimplePagination from '../../components/common/SimplePagination';
 import SearchInput from '../../components/common/SearchInput';
 import { getPageCache, setPageCache } from '../../utils/pageCache';
 import useRealtimeSync from '../../hooks/useRealtimeSync';
+import authService, { isFullAdminRole } from '../../services/authService';
 
 const NOTIFICATION_CATEGORIES = ['All', 'Alerts', 'Reviews', 'Messages', 'Users', 'System'];
 
@@ -421,6 +423,15 @@ export default function Notifications() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            {isFullAdminRole(authService.getCurrentUser()?.role) && (
+              <Link
+                to="/announcements"
+                className="py-2 px-3.5 rounded-md border border-[var(--color-border-subtle-light)] dark:border-[var(--color-border-dark)] bg-[var(--color-white)] dark:bg-[var(--color-bg-dark)] hover:bg-[var(--color-surface-hover-light)] dark:hover:bg-[var(--color-surface-hover-dark)] text-xs font-medium text-[var(--color-text-primary-light)] dark:text-[var(--color-white)] flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                <Megaphone className="w-4 h-4" />
+                <span>{t('announcements.newAnnouncement')}</span>
+              </Link>
+            )}
             {unreadCount > 0 && (
               <button
                 type="button"
